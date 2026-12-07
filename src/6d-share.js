@@ -78,7 +78,7 @@ document.addEventListener('click', async (ev) => {
   else if (id === 'runCard') { const u = await makeRunCard(); showShare(u, 'Run card'); }
 });
 
-// ================= seed codes (daily and shared rifts) =================
+// ================= rift codes (a server rift travels to the other players as one) =================
 const MOD_L = { swift: 'S', brutal: 'B', horde: 'H', elite: 'E', glass: 'G', dark: 'L', volatile: 'V', drain: 'D', frenzy: 'F' };
 const riftCode = (tier, mods, seed) => `HD-${tier}-${mods.map((m) => MOD_L[m]).join('')}-${(seed >>> 0).toString(36).toUpperCase()}`;
 function parseRiftCode(code) {
@@ -89,37 +89,5 @@ function parseRiftCode(code) {
   const tier = clamp(+m[1], 1, 30), seed = parseInt(m[3], 36) >>> 0;
   return seed ? { tier, mods, seed, code: riftCode(tier, mods, seed) } : null;
 }
-// Challenge links: a rift code can travel as a link (?rift=HD-4-SB-1A2B3C). A code is also found inside any pasted text,
-// so a whole message or link can go straight into the "Play a code" box.
-const findRiftCode = (text) => { const m = String(text || '').toUpperCase().match(/HD-\d{1,2}-[SBHEGLVDF]{1,3}-[0-9A-Z]{1,8}/); return m ? parseRiftCode(m[0]) : null; };
 const canLink = () => /^https?:$/.test(location.protocol) && !window.claude;
 const playUrl = () => location.origin + location.pathname;
-const riftLink = (code) => `${playUrl()}?rift=${code}`;
-let pendingRift = null;
-try { pendingRift = findRiftCode(new URLSearchParams(location.search).get('rift')); } catch (err) { pendingRift = null; }
-function announcePendingRift() {
-  if (!pendingRift) return;
-  toast(`A friend's rift is waiting: ${pendingRift.code} (tier ${pendingRift.tier}). Walk to the Delve and choose Rift Trials to race it.`, 'var(--brass)', true);
-}
-function copyChallenge(code, secs) {
-  const link = canLink(), say = secs ? `I sealed this Delve RPG rift in ${fmtClock(secs)}. Same floors, same foes. Beat it:` : 'Race me in Delve RPG, same floors, same foes:';
-  const t = link ? `${say} ${riftLink(code)}` : code;
-  // on a phone the share sheet is the natural way to send a link; everywhere else it goes to the clipboard
-  if (link && navigator.share && window.matchMedia('(pointer: coarse)').matches) { navigator.share({ title: 'Delve RPG', text: say, url: riftLink(code) }).catch(() => {}); return; }
-  try { navigator.clipboard.writeText(t).then(() => toast(link ? 'Challenge link copied. Send it to a friend.' : 'Code copied: ' + t, 'var(--ok)'), () => toast(t, 'var(--muted)', true)); } catch (err) { toast(t, 'var(--muted)', true); }
-}
-// the moment a rift is sealed is when a time is worth showing off: offer the link there, and keep it in the Delve for later
-function dareToast(code, secs) {
-  const box = $('#toasts'), el = document.createElement('div'); el.className = 'toast big dare';
-  const s = document.createElement('span'); s.textContent = `Sealed in ${fmtClock(secs)}. Dare a friend to beat it.`;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = (canLink() ? (navigator.share && window.matchMedia('(pointer: coarse)').matches ? 'Send challenge' : 'Copy challenge link') : 'Copy code');
-  b.addEventListener('click', () => { copyChallenge(code, secs); el.remove(); });
-  el.append(s, b); box.prepend(el); setTimeout(() => el.remove(), 14000);
-}
-const dayKey = () => { const d = new Date(); return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`; }; // the UTC day, as the Daily Rift and its board name it
-function dailyCode() {
-  const key = dayKey();
-  let h = 2166136261; for (const c of key + 'daily') h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  const seed = h >>> 0;
-  return withSeed(seed, () => { const keys = Object.keys(RIFT_MODS), mods = []; while (mods.length < 2) { const q = pick(keys); if (!mods.includes(q)) mods.push(q); } return riftCode(4, mods, seed); });
-}

@@ -77,7 +77,6 @@ button:focus-visible{outline:2px solid var(--brass-2);outline-offset:2px}
 #toasts{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(222px + env(safe-area-inset-top,0px));display:grid;gap:4px;justify-items:end;width:min(320px,60vw)}
 .toast{padding:5px 10px;background:var(--shade);border-left:3px solid var(--brass);font-size:14px;animation:tin .25s ease-out;max-width:100%}
 .toast.big{font-family:var(--f-display);font-size:18px}
-.toast.dare{display:grid;gap:6px;justify-items:end;pointer-events:auto;padding:8px 10px}
 @keyframes tin{from{transform:translateX(16px);opacity:0}to{transform:none;opacity:1}}
 #banner{position:absolute;top:28%;left:50%;transform:translateX(-50%);text-align:center;font-family:var(--f-display);font-size:clamp(28px,6vw,52px);color:var(--brass-2);text-shadow:0 3px 14px #000;opacity:0;transition:opacity .4s;width:90%;text-wrap:balance}
 #banner small{display:block;font-family:var(--f-body);font-size:15px;color:var(--fg);letter-spacing:.12em;text-transform:uppercase;margin-top:6px}
@@ -346,7 +345,6 @@ body.touch #dlg{bottom:calc(220px + env(safe-area-inset-bottom,0px))}
 #share header{display:flex;justify-content:space-between;align-items:center}#share header b{font-family:var(--f-display);font-weight:400;font-size:22px}
 #share img{width:100%;height:auto;border-radius:4px;border:1px solid var(--line)}
 #share .acts{display:flex;flex-wrap:wrap;gap:8px}#share a.btn{text-decoration:none}
-input.code-in{width:100%;box-sizing:border-box;margin-top:8px;font:14px var(--f-mono);background:var(--ink);color:var(--fg);border:1px solid var(--line-2);border-radius:3px;padding:7px 9px;text-transform:uppercase}
 </style>
 <style>
 /* settings, accessibility */
@@ -3894,7 +3892,7 @@ const TIPS = [
   'Each biome resists some elements and fears others. Watch the numbers.',
   'Portal Scrolls take you home from any depth, and back again.',
   'Your home stash keeps gear safe between heroes in the same slot.',
-  'Rifts scale with your best clear. Share a rift code to race a friend on the same layout.',
+  'Beat a rift’s par time to unlock the next tier and double its shards.',
   'Reduce motion, colour-safe palettes and bigger text are under Settings, Accessibility.',
 ];
 let loadShown = false;
@@ -4718,8 +4716,7 @@ function normalizeSave(s) {
   if (!['none', 'common', 'uncommon'].includes(s.filter)) s.filter = 'none';
   if (typeof s.shards !== 'number') s.shards = 0;
   if (!s.story || typeof s.story !== 'object' || !Array.isArray(s.story.pages)) s.story = null;
-  if (!s.seedBest || typeof s.seedBest !== 'object') s.seedBest = {};
-  if (s.lastRift && (typeof s.lastRift !== 'object' || typeof s.lastRift.code !== 'string' || !isFinite(s.lastRift.secs))) delete s.lastRift;
+  delete s.seedBest; delete s.lastRift; delete s.weekly; // from the daily, weekly and code rifts, now gone
   if (!s.rift || typeof s.rift !== 'object') s.rift = { max: 1, best: {} };
   // repair anything a bad write or an old version could have left behind
   for (const k of ['gold', 'xp', 'kills', 'deaths', 'runs', 'best', 'bossKills', 'potions', 'gpotions', 'scrolls', 'shards', 'time']) if (!Number.isFinite(s[k]) || s[k] < 0) s[k] = d[k] || 0;
@@ -5795,7 +5792,7 @@ function applyWeather() {
   if (w === 'snow') setAmbient('frost');
   if (flashT > 0) { hemi.intensity += 6 * flashT; flashT -= 0.25; }
 }
-// ================= seeded randomness (weekly rift) =================
+// ================= seeded randomness (server rifts: everyone gets the same floors) =================
 function mulberry32(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function withSeed(seed, fn) { const orig = Math.random; Math.random = mulberry32(seed); try { return fn(); } finally { Math.random = orig; } }
 const seededLevel = (fn) => (RUN && RUN.rift && RUN.rift.seed ? withSeed(RUN.rift.seed + RUN.rift.floor * 7919, fn) : fn());
@@ -5818,20 +5815,13 @@ const riftPar = (t) => 210 + 8 * t;
 const riftMod = (k) => !!(RUN && RUN.rift && RUN.rift.mods.includes(k));
 const riftMax = () => Math.max(1, (S.rift && S.rift.max) || 1);
 const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-function weekKey() { const d = new Date(), j = new Date(Date.UTC(d.getUTCFullYear(), 0, 1)); const w = Math.ceil(((d - j) / 864e5 + j.getUTCDay() + 1) / 7); return `${d.getUTCFullYear()}-W${w}`; }
-function weeklyDef() {
-  const k = weekKey(); let h = 2166136261; for (const c of k) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  const seed = h >>> 0;
-  return withSeed(seed, () => { const keys = Object.keys(RIFT_MODS), mods = []; while (mods.length < 3) { const m = pick(keys); if (!mods.includes(m)) mods.push(m); } return { key: k, seed, tier: 6, mods }; });
-}
-function startRift(t, weekly, coded) {
+function startRift(t, coded) {
   let mods, seed = 0;
   if (coded) { t = coded.tier; mods = coded.mods; seed = coded.seed; }
-  else if (weekly) { const W = weeklyDef(); t = W.tier; mods = W.mods; seed = W.seed; }
-  else { const n = t >= 10 ? 3 : t >= 4 ? 2 : 1, keys = Object.keys(RIFT_MODS); mods = []; while (mods.length < n) { const m = pick(keys); if (!mods.includes(m)) mods.push(m); } seed = (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0; } // a seed of its own, so any rift can be shared afterwards
-  startDelve(riftDepth(t), [], { mode: 'rift', rift: { tier: t, mods, floor: 1, t0: performance.now(), par: riftPar(t), weekly: !!weekly, seed, code: coded ? coded.code : null, share: coded ? coded.code : riftCode(t, mods, seed), day: coded && coded.code === dailyCode() ? dayKey() : null } }); // day: set when this is today's Daily Rift
+  else { const n = t >= 10 ? 3 : t >= 4 ? 2 : 1, keys = Object.keys(RIFT_MODS); mods = []; while (mods.length < n) { const m = pick(keys); if (!mods.includes(m)) mods.push(m); } seed = (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0; }
+  startDelve(riftDepth(t), [], { mode: 'rift', rift: { tier: t, mods, floor: 1, t0: performance.now(), par: riftPar(t), seed, code: coded ? coded.code : null } }); // code: set for a server rift
   hint('rift');
-  banner(weekly ? 'Weekly Rift' : coded ? 'Seeded rift' : `Rift tier ${t}`, mods.map((m) => RIFT_MODS[m].n).join(' · '));
+  banner(`Rift tier ${t}`, mods.map((m) => RIFT_MODS[m].n).join(' · '));
 }
 const riftTime = () => (RUN && RUN.rift ? ((RUN.rift.end || performance.now()) - RUN.rift.t0) / 1000 : 0);
 function riftStairs(x, z) { // the last floor's exit is a sealed rift until its guardian falls
@@ -5860,18 +5850,15 @@ function riftComplete(e) {
   const shards = (2 + t * 2) * (fast ? 2 : 1);
   S.shards = (S.shards || 0) + shards;
   S.rift = S.rift || { max: 1, best: {} };
-  if (fast && !R.weekly && !R.code) S.rift.max = Math.max(S.rift.max || 1, t + 1);
+  if (fast && !R.code) S.rift.max = Math.max(S.rift.max || 1, t + 1);
   S.rift.cleared = Math.max(S.rift.cleared || 0, t);
   if (!S.rift.best[t] || secs < S.rift.best[t]) S.rift.best[t] = secs;
-  if (R.code) { S.seedBest = S.seedBest || {}; if (!S.seedBest[R.code] || secs < S.seedBest[R.code]) S.seedBest[R.code] = secs; }
-  if (R.weekly) { const k = weeklyDef().key; if (!S.weekly || S.weekly.key !== k) S.weekly = { key: k, best: null, tries: 0 }; if (!S.weekly.best || secs < S.weekly.best) S.weekly.best = secs; }
-  if (R.share) { S.lastRift = { code: R.share, secs, tier: t }; dareToast(R.share, secs); }
   partyDone(secs);
   stat('rifts');
   gainXP(80 * t + 40);
   addChest(e.x, e.z, true);
   slowT = 1; shake(0.6); sfx('quest');
-  banner(fast ? 'Rift sealed in time' : 'Rift sealed', `${fmtClock(secs)} · +${shards} rift shards${fast && !R.weekly ? ` · tier ${t + 1} unlocked` : ''}`);
+  banner(fast ? 'Rift sealed in time' : 'Rift sealed', `${fmtClock(secs)} · +${shards} rift shards${fast && !R.code ? ` · tier ${t + 1} unlocked` : ''}`);
 }
 
 // ================= the pit (endless arena) =================
@@ -5985,7 +5972,7 @@ function caravanBuy(i) {
 
 // ================= delve panel tabs for the modes =================
 function riftHtml() {
-  const mx = riftMax(), t = Math.min(Panel.riftT || mx, mx), W = weeklyDef(), wk = S.weekly && S.weekly.key === W.key ? S.weekly : null;
+  const mx = riftMax(), t = Math.min(Panel.riftT || mx, mx);
   const best = (S.rift && S.rift.best) || {};
   return `<div class="purse-row"><span><b style="color:#b07aff">${S.shards || 0}</b> rift shards</span><span>Highest tier unlocked: ${mx}</span><span>Three floors · beat the par time to unlock the next tier and double the shards</span></div>
     <div class="rows">
@@ -5993,15 +5980,6 @@ function riftHtml() {
       <div class="d">Random modifiers each attempt (${t >= 10 ? 3 : t >= 4 ? 2 : 1} at this tier). The third floor's seal opens when its guardian falls. No way home but a scroll.</div>
       <div class="tierpick">${Array.from({ length: mx }, (_, i) => i + 1).slice(-12).map((k) => `<button class="tog${k === t ? ' on' : ''}" type="button" data-act="riftT" data-t="${k}">${k}</button>`).join('')}</div></div>
       <button class="btn" type="button" data-act="rift">Open tier ${t}</button></div>
-    <div class="row"><div><div class="t">Weekly Rift<small>${W.key} · same floors for everyone this week · tier ${W.tier}</small></div>
-      <div class="d">${W.mods.map((m) => `<b>${RIFT_MODS[m].n}</b>: ${RIFT_MODS[m].d}`).join('<br>')}</div>${wk && wk.best ? `<div class="d" style="color:var(--ok)">Your best this week: ${fmtClock(wk.best)}</div>` : ''}</div>
-      <button class="btn" type="button" data-act="weekly">Enter</button></div>
-    <div class="row"><div><div class="t">Daily seed<small>today's floors, the same for anyone with the code</small></div>${(() => { const c = dailyCode(), p = parseRiftCode(c), b = S.seedBest && S.seedBest[c]; return `<div class="d"><code>${c}</code> · tier ${p.tier} · ${p.mods.map((m) => RIFT_MODS[m].n).join(', ')}${b ? ` · <span style="color:var(--ok)">your best ${fmtClock(b)}</span>` : ''}</div><div class="acts"><button class="btn ghost sm" type="button" data-act="copyCode" data-code="${c}">${canLink() ? 'Copy challenge link' : 'Copy code'}</button></div>`; })()}</div>
-      <button class="btn" type="button" data-act="daily">Enter</button></div>
-${S.lastRift && parseRiftCode(S.lastRift.code) ? `<div class="row"><div><div class="t">Your last rift<small>dare a friend to beat your time on the same floors</small></div><div class="d"><code>${esc(S.lastRift.code)}</code> · tier ${S.lastRift.tier} · sealed in ${fmtClock(S.lastRift.secs)}</div></div>
-      <button class="btn ghost" type="button" data-act="copyCode" data-code="${esc(S.lastRift.code)}" data-secs="${Math.round(S.lastRift.secs)}">${canLink() ? 'Copy challenge link' : 'Copy code'}</button></div>` : ''}
-    <div class="row"><div><div class="t">Play a code<small>a friend's rift, floor for floor</small></div><input id="seedIn" class="code-in" type="text" placeholder="HD-4-SB-1A2B3C" value="${pendingRift ? pendingRift.code : ''}" autocomplete="off" spellcheck="false"><div class="hint" id="seedMsg"></div></div>
-      <button class="btn ghost" type="button" data-act="seedGo">Play</button></div>
     </div>`;
 }
 function pitHtml() {
@@ -6235,7 +6213,7 @@ function hud() {
     if (LV.boss) o = bossRef ? `Slay ${bossRef.name}` : enemies.some((e) => e.boss && !e.dead) ? 'Something vast waits beyond the antechamber' : 'Take the stairs down or the way home';
     else o = 'Find the stairs down';
     if (LV.depth % 5 === 1 && !RUN.rift) o += ' · A way home stands in the first room';
-    if (RUN && RUN.rift) { const R = RUN.rift, t = riftTime(); $('#hLoc').textContent = `${R.weekly ? 'Weekly Rift' : R.code ? 'Seeded rift ' + R.code : 'Rift tier ' + R.tier} · floor ${Math.min(R.floor, RIFT_FLOORS)}/${RIFT_FLOORS} · ${B.name}`; o = `${fmtClock(t)} / par ${fmtClock(R.par)} · ${R.mods.map((m) => RIFT_MODS[m].n).join(', ')}${R.floor >= RIFT_FLOORS ? (R.done ? ' · The seal is open' : ' · Slay the Rift Guardian') : ''}`; $('#hObj').classList.toggle('late', t > R.par && !R.done); }
+    if (RUN && RUN.rift) { const R = RUN.rift, t = riftTime(); $('#hLoc').textContent = `Rift tier ${R.tier} · floor ${Math.min(R.floor, RIFT_FLOORS)}/${RIFT_FLOORS} · ${B.name}`; o = `${fmtClock(t)} / par ${fmtClock(R.par)} · ${R.mods.map((m) => RIFT_MODS[m].n).join(', ')}${R.floor >= RIFT_FLOORS ? (R.done ? ' · The seal is open' : ' · Slay the Rift Guardian') : ''}`; $('#hObj').classList.toggle('late', t > R.par && !R.done); }
     else if (RUN && RUN.arena) { const A = RUN.arena, left = enemies.filter((e) => !e.dead).length; $('#hLoc').textContent = `The Pit · wave ${A.wave} · depth ${LV.depth}`; o = left ? `${left} foe${left > 1 ? 's' : ''} left · best wave ${S.arenaBest || 0}` : A.exit ? 'Next wave soon. Step into the portal to leave.' : 'The gates are opening...'; }
     else $('#hObj').classList.remove('late');
     $('#hObj').textContent = o;
@@ -6559,13 +6537,9 @@ function doAct(d) {
     case 'qAbandonNo': Panel.abandon = false; break;
     case 'qAbandonYes': S.quest = null; Panel.abandon = false; S.questOffers = makeQuestOffers(); break;
     case 'delve': { const el = Object.keys(Panel.elix).filter((k) => Panel.elix[k]); Panel.elix = {}; startDelve(+d.d, el); return; }
-    case 'rift': startRift(Math.min(Panel.riftT || riftMax(), riftMax()), false); return;
-    case 'weekly': startRift(0, true); return;
+    case 'rift': startRift(Math.min(Panel.riftT || riftMax(), riftMax())); return;
     case 'riftT': Panel.riftT = +d.t; break;
     case 'pit': startArena(); return;
-    case 'daily': { const c = parseRiftCode(dailyCode()); if (c) startRift(0, false, c); return; }
-    case 'seedGo': { const inp = $('#seedIn'), c = findRiftCode(inp && inp.value); if (!c) { const m = $('#seedMsg'); if (m) m.textContent = 'That is not a rift code. Codes look like HD-4-SB-1A2B3C.'; return; } pendingRift = null; startRift(0, false, c); return; }
-    case 'copyCode': { copyChallenge(d.code, +d.secs || 0); return; }
     case 'cvBuy': caravanBuy(+d.i); break;
     case 'cvLook': Panel.cvLook = +d.i; break;
     default: if (settingsAct(d) || onlineAct(d)) break; if (metaAct(d, it) === 'stop') return;
@@ -6641,7 +6615,7 @@ function rebuildHero() {
   if (P.mesh) { scene.remove(P.mesh); P.mesh.traverse((o) => { if (o.material && o.material.dispose) o.material.dispose(); }); }
   P.mesh = null; P.wkind = null; placePlayerMesh();
 }
-function chooseClassThen() { if (LV && LV.type === 'town') storyOnTown(); announcePendingRift(); }
+function chooseClassThen() { if (LV && LV.type === 'town') storyOnTown(); }
 function chooseClass(k) {
   const fresh = !S.runs && !S.kills;
   S.cls = k; S.tal = {};
@@ -6864,7 +6838,7 @@ document.addEventListener('click', async (ev) => {
   else if (id === 'runCard') { const u = await makeRunCard(); showShare(u, 'Run card'); }
 });
 
-// ================= seed codes (daily and shared rifts) =================
+// ================= rift codes (a server rift travels to the other players as one) =================
 const MOD_L = { swift: 'S', brutal: 'B', horde: 'H', elite: 'E', glass: 'G', dark: 'L', volatile: 'V', drain: 'D', frenzy: 'F' };
 const riftCode = (tier, mods, seed) => `HD-${tier}-${mods.map((m) => MOD_L[m]).join('')}-${(seed >>> 0).toString(36).toUpperCase()}`;
 function parseRiftCode(code) {
@@ -6875,40 +6849,8 @@ function parseRiftCode(code) {
   const tier = clamp(+m[1], 1, 30), seed = parseInt(m[3], 36) >>> 0;
   return seed ? { tier, mods, seed, code: riftCode(tier, mods, seed) } : null;
 }
-// Challenge links: a rift code can travel as a link (?rift=HD-4-SB-1A2B3C). A code is also found inside any pasted text,
-// so a whole message or link can go straight into the "Play a code" box.
-const findRiftCode = (text) => { const m = String(text || '').toUpperCase().match(/HD-\d{1,2}-[SBHEGLVDF]{1,3}-[0-9A-Z]{1,8}/); return m ? parseRiftCode(m[0]) : null; };
 const canLink = () => /^https?:$/.test(location.protocol) && !window.claude;
 const playUrl = () => location.origin + location.pathname;
-const riftLink = (code) => `${playUrl()}?rift=${code}`;
-let pendingRift = null;
-try { pendingRift = findRiftCode(new URLSearchParams(location.search).get('rift')); } catch (err) { pendingRift = null; }
-function announcePendingRift() {
-  if (!pendingRift) return;
-  toast(`A friend's rift is waiting: ${pendingRift.code} (tier ${pendingRift.tier}). Walk to the Delve and choose Rift Trials to race it.`, 'var(--brass)', true);
-}
-function copyChallenge(code, secs) {
-  const link = canLink(), say = secs ? `I sealed this Delve RPG rift in ${fmtClock(secs)}. Same floors, same foes. Beat it:` : 'Race me in Delve RPG, same floors, same foes:';
-  const t = link ? `${say} ${riftLink(code)}` : code;
-  // on a phone the share sheet is the natural way to send a link; everywhere else it goes to the clipboard
-  if (link && navigator.share && window.matchMedia('(pointer: coarse)').matches) { navigator.share({ title: 'Delve RPG', text: say, url: riftLink(code) }).catch(() => {}); return; }
-  try { navigator.clipboard.writeText(t).then(() => toast(link ? 'Challenge link copied. Send it to a friend.' : 'Code copied: ' + t, 'var(--ok)'), () => toast(t, 'var(--muted)', true)); } catch (err) { toast(t, 'var(--muted)', true); }
-}
-// the moment a rift is sealed is when a time is worth showing off: offer the link there, and keep it in the Delve for later
-function dareToast(code, secs) {
-  const box = $('#toasts'), el = document.createElement('div'); el.className = 'toast big dare';
-  const s = document.createElement('span'); s.textContent = `Sealed in ${fmtClock(secs)}. Dare a friend to beat it.`;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = (canLink() ? (navigator.share && window.matchMedia('(pointer: coarse)').matches ? 'Send challenge' : 'Copy challenge link') : 'Copy code');
-  b.addEventListener('click', () => { copyChallenge(code, secs); el.remove(); });
-  el.append(s, b); box.prepend(el); setTimeout(() => el.remove(), 14000);
-}
-const dayKey = () => { const d = new Date(); return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`; }; // the UTC day, as the Daily Rift and its board name it
-function dailyCode() {
-  const key = dayKey();
-  let h = 2166136261; for (const c of key + 'daily') h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  const seed = h >>> 0;
-  return withSeed(seed, () => { const keys = Object.keys(RIFT_MODS), mods = []; while (mods.length < 2) { const q = pick(keys); if (!mods.includes(q)) mods.push(q); } return riftCode(4, mods, seed); });
-}
 // ================= endgame: Paragon, Ancient and Primal gear, Rift Guardians, seasons =================
 const LVL_CAP = 60;
 const paraNeed = (p) => Math.floor(xpNeed(LVL_CAP) * (0.6 + 0.015 * p));
@@ -7227,7 +7169,7 @@ function moveAvatar(A, dt) {
   if (A.label) { A.label.x = A.x; A.label.z = A.z; }
 }
 // --- parties: a named live room; you see each other in town and in the same seeded rift ---
-const partyScene = () => (!LV ? '' : LV.type === 'town' ? 'town' : RUN && RUN.rift && (RUN.rift.code || RUN.rift.weekly) ? `rift:${RUN.rift.code || weekKey()}:${RUN.rift.floor}` : '');
+const partyScene = () => (!LV ? '' : LV.type === 'town' ? 'town' : RUN && RUN.rift && RUN.rift.code ? `rift:${RUN.rift.code}:${RUN.rift.floor}` : '');
 async function partyJoin(code) {
   if (!canParty()) return;
   code = String(code || '').trim().toLowerCase();
@@ -7290,7 +7232,7 @@ function hideInvite() { const el = $('#invite'); if (el) el.hidden = true; }
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest && ev.target.closest('#invGo, #invNo'); if (!b) return;
   const I = ONLINE.invite; hideInvite(); ONLINE.invite = null;
-  if (b.id === 'invGo' && I) { const c = parseRiftCode(I.code); if (c && LV.type === 'town') startRift(0, false, c); else if (c) toast('Head back to town first, then answer the call from the Online panel.', 'var(--bad)'); }
+  if (b.id === 'invGo' && I) { const c = parseRiftCode(I.code); if (c && LV.type === 'town') startRift(0, c); else if (c) toast('Head back to town first, then answer the call from the Online panel.', 'var(--bad)'); }
 });
 // --- the server picker: shown after choosing a save, with live player counts for each server ---
 const SERVERS = [['srv01', 'Server1'], ['srv02', 'Server2'], ['srv03', 'Server3']], SERVER_MAX = 8;
@@ -7352,23 +7294,23 @@ async function onlineHtml() {
   const ids = ONLINE.peers.map((p) => p.by || (p.presence && p.presence.uid)); const nm = await names(ids);
   const list = ONLINE.peers.map((p) => { const q = p.presence || {}, id = p.by || q.uid; return `<li><span class="who">${esc(nm[id] || 'A delver')}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')}${q.lvl ? ` · level ${+q.lvl}` : ''} · ${q.sc === 'town' ? 'in the village' : String(q.sc || '').startsWith('rift') ? `in a rift, floor ${q.rift ? +q.rift.fl : '?'}${q.rift && q.rift.done ? ', sealed' : ''}` : 'delving'}</small></span>${typeof q.hp === 'number' ? `<b>${clamp(+q.hp, 0, 100)}%</b>` : ''}</li>`; }).join('');
   // A rift the whole party can survive: its tier follows the lowest level present (and what the caller has
-  // unlocked), on fresh floors nobody has seen. The Daily Rift stays on offer for parties that want that race.
+  // unlocked), on fresh floors nobody has seen.
   const low = Math.min(S.level, ...ONLINE.peers.map((p) => +(p.presence && p.presence.lvl) || 1));
   const tier = clamp(Math.floor((low - 4) / 6), 1, riftMax());
   if (!ONLINE.pick || ONLINE.pick.tier !== tier) { const keys = Object.keys(RIFT_MODS), mods = []; while (mods.length < (tier >= 10 ? 3 : tier >= 4 ? 2 : 1)) { const m = pick(keys); if (!mods.includes(m)) mods.push(m); } ONLINE.pick = { tier, code: riftCode(tier, mods, (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0) }; }
-  const code = RUN && RUN.rift && RUN.rift.code ? RUN.rift.code : ONLINE.pick.code, daily = dailyCode(), dT = parseRiftCode(daily).tier;
+  const code = RUN && RUN.rift && RUN.rift.code ? RUN.rift.code : ONLINE.pick.code;
   return nameRow() + `<div class="purse-row"><span><b>${esc(serverName(ONLINE.code))}</b> (${ONLINE.peers.length + 1}/${SERVER_MAX})</span><span>${ONLINE.peers.length} other${ONLINE.peers.length === 1 ? '' : 's'} here</span></div>
     <ol class="board">${list || '<li><span class="who">Nobody else is here yet<small>Other players appear here when they join this server</small></span></li>'}</ol>
-    <p class="hint" style="margin:10px 0 0">The server rift is set for the lowest level here (level ${low}). Tier ${dT} is hard below about level ${dT * 6 + 4}.</p>
-    <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-act="ptGo" data-k="${esc(code)}"${LV.type === 'town' ? '' : ' disabled'}>Call everyone into a tier ${parseRiftCode(code).tier} rift</button>${daily !== code ? `<button class="btn ghost" type="button" data-act="ptGo" data-k="${esc(daily)}"${LV.type === 'town' ? '' : ' disabled'}>Call the Daily Rift (tier ${dT})</button>` : ''}${ONLINE.invite ? `<button class="btn" type="button" data-act="ptAnswer">Answer ${esc(ONLINE.invite.who)}’s call</button>` : ''}<button class="btn ghost" type="button" data-act="srvPick">Change server</button></div>`;
+    <p class="hint" style="margin:10px 0 0">The server rift is set for the lowest level here (level ${low}). Tier ${tier} is hard below about level ${tier * 6 + 4}.</p>
+    <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-act="ptGo" data-k="${esc(code)}"${LV.type === 'town' ? '' : ' disabled'}>Call everyone into a tier ${parseRiftCode(code).tier} rift</button>${ONLINE.invite ? `<button class="btn" type="button" data-act="ptAnswer">Answer ${esc(ONLINE.invite.who)}’s call</button>` : ''}<button class="btn ghost" type="button" data-act="srvPick">Change server</button></div>`;
 }
 
 function onlineAct(d) {
   switch (d.act) {
     case 'olName': nameSave(); return true;
     case 'srvPick': closePanel(); serverPick(); return true;
-    case 'ptGo': { const c = parseRiftCode(d.k); if (c && LV.type === 'town') { partyGo(c.code); ONLINE.pick = null; closePanel(); startRift(0, false, c); } return true; }
-    case 'ptAnswer': { const I = ONLINE.invite; ONLINE.invite = null; hideInvite(); const c = I && parseRiftCode(I.code); if (c && LV.type === 'town') { closePanel(); startRift(0, false, c); } return true; }
+    case 'ptGo': { const c = parseRiftCode(d.k); if (c && LV.type === 'town') { partyGo(c.code); ONLINE.pick = null; closePanel(); startRift(0, c); } return true; }
+    case 'ptAnswer': { const I = ONLINE.invite; ONLINE.invite = null; hideInvite(); const c = I && parseRiftCode(I.code); if (c && LV.type === 'town') { closePanel(); startRift(0, c); } return true; }
     default: return false;
   }
 }
@@ -7749,7 +7691,6 @@ function begin() {
 function enterVillage() {
   if (!S.cls) openPanel('class');
   else if (S.runs === 0 && S.kills === 0) hint('move');
-  if (S.cls) announcePendingRift();
 }
 function freshHero() {
   S = newSave(); uid = 1; RUN = null; P.dead = false;
@@ -7914,7 +7855,7 @@ function boot(data) {
 }
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ S, started }));
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot((window.claude && window.claude.hot && window.claude.hot.data) || {});
-return { get S() { return S; }, get RUN() { return RUN; }, get P() { return P; }, get LV() { return LV; }, enemies, renderer, startDelve, begin, freshHero, openPanel, closePanel, loadDungeon, get ready() { return levelReady; }, perf, debug: { dailyCode, partyJoin, partyLeave, get camZoom() { return camZoom; }, haptic, damageEnemy, parseRiftCode, setTouchMode, returnToTown, afterGear, DBG, stick, interacts, interact, usePotion, get skillCd() { return skillCd; }, isPaused, snapCamera, nextFloor, loadTown, rollCaravan, startRift, startArena, die, gainXP, hurtPlayer, calcStats, xpNeed, ARCH, BIOMES, genItem, makeSetItem, scene, sun, hemi, sky, walkable, spawnEnemy, bossPattern, get LVL() { return LV; }, applyTimeOfDay, get pet() { return pet; }, villagers, zones, chooseClass, checkAch, playerAttack, CAM, setCamMode, useSkill, cycleLock, get lockT() { return lockT; }, corpses, skillCd, questEvent, makeQuestOffers, claimQuest, get trail() { return trail; }, spawnDrop, bossIntro, LEGENDS, ascend, gainParagon, GUARDIANS, season, minions, remains, initOnline, setQuality, serverPick, serverClose, SERVERS, todPhase, worldWeather, todName, ONLINE, COOP, step(dt) { simTick(dt); onlineTick(dt); }, get drops() { return drops; } } };
+return { get S() { return S; }, get RUN() { return RUN; }, get P() { return P; }, get LV() { return LV; }, enemies, renderer, startDelve, begin, freshHero, openPanel, closePanel, loadDungeon, get ready() { return levelReady; }, perf, debug: { partyJoin, partyLeave, get camZoom() { return camZoom; }, haptic, damageEnemy, parseRiftCode, setTouchMode, returnToTown, afterGear, DBG, stick, interacts, interact, usePotion, get skillCd() { return skillCd; }, isPaused, snapCamera, nextFloor, loadTown, rollCaravan, startRift, startArena, die, gainXP, hurtPlayer, calcStats, xpNeed, ARCH, BIOMES, genItem, makeSetItem, scene, sun, hemi, sky, walkable, spawnEnemy, bossPattern, get LVL() { return LV; }, applyTimeOfDay, get pet() { return pet; }, villagers, zones, chooseClass, checkAch, playerAttack, CAM, setCamMode, useSkill, cycleLock, get lockT() { return lockT; }, corpses, skillCd, questEvent, makeQuestOffers, claimQuest, get trail() { return trail; }, spawnDrop, bossIntro, LEGENDS, ascend, gainParagon, GUARDIANS, season, minions, remains, initOnline, setQuality, serverPick, serverClose, SERVERS, todPhase, worldWeather, todName, ONLINE, COOP, step(dt) { simTick(dt); onlineTick(dt); }, get drops() { return drops; } } };
 };
 </script>
 <script type="module">

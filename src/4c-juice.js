@@ -191,7 +191,7 @@ const TIPS = [
   'Each biome resists some elements and fears others. Watch the numbers.',
   'Portal Scrolls take you home from any depth, and back again.',
   'Your home stash keeps gear safe between heroes in the same slot.',
-  'Rifts scale with your best clear. Share a rift code to race a friend on the same layout.',
+  'Beat a rift’s par time to unlock the next tier and double its shards.',
   'Reduce motion, colour-safe palettes and bigger text are under Settings, Accessibility.',
 ];
 let loadShown = false;

@@ -611,8 +611,7 @@ function normalizeSave(s) {
   if (!['none', 'common', 'uncommon'].includes(s.filter)) s.filter = 'none';
   if (typeof s.shards !== 'number') s.shards = 0;
   if (!s.story || typeof s.story !== 'object' || !Array.isArray(s.story.pages)) s.story = null;
-  if (!s.seedBest || typeof s.seedBest !== 'object') s.seedBest = {};
-  if (s.lastRift && (typeof s.lastRift !== 'object' || typeof s.lastRift.code !== 'string' || !isFinite(s.lastRift.secs))) delete s.lastRift;
+  delete s.seedBest; delete s.lastRift; delete s.weekly; // from the daily, weekly and code rifts, now gone
   if (!s.rift || typeof s.rift !== 'object') s.rift = { max: 1, best: {} };
   // repair anything a bad write or an old version could have left behind
   for (const k of ['gold', 'xp', 'kills', 'deaths', 'runs', 'best', 'bossKills', 'potions', 'gpotions', 'scrolls', 'shards', 'time']) if (!Number.isFinite(s[k]) || s[k] < 0) s[k] = d[k] || 0;

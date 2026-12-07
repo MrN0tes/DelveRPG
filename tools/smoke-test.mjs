@@ -36,8 +36,8 @@ const check = (ok, what) => { lastStep = what; console.log((ok ? 'ok   ' : 'FAIL
 const seconds = +(process.env.SMOKE_SECONDS || 60);
 
 try {
-  // 1. boots to the title menu, arriving from a challenge link
-  await page.goto(base + '?rift=HD-4-SB-1A2B3C');
+  // 1. boots to the title menu
+  await page.goto(base);
   await page.waitForFunction(() => window.hearthdeep && window.hearthdeep.ready, null, { timeout: 90000 });
   check(await page.evaluate(() => document.querySelectorAll('#menuBtns button').length >= 3), 'title menu shows the save slots');
   check(await page.evaluate(() => !!document.querySelector('meta[property="og:image"]') && !!document.querySelector('script[type="application/ld+json"]') && JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@type'] === 'VideoGame'), 'share tags and structured data are present and parse');
@@ -48,15 +48,11 @@ try {
   await page.evaluate(() => { hearthdeep.debug.chooseClass('mage'); });
   await page.waitForTimeout(1500);
   check(await page.evaluate(() => hearthdeep.LV.type === 'town' && hearthdeep.S.cls === 'mage'), 'a new mage stands in the village');
-  // 3. the challenge link filled in the code box
+  // 3. the opening dialogue clicks through
   for (let i = 0; i < 20; i++) { // click through the opening dialogue the way a player would
     const open = await page.evaluate(() => { const d = document.querySelector('#dlg'); if (d.hidden) return false; const n = document.querySelector('#dlgNext'); if (n) n.click(); return true; });
     if (!open) break; await page.waitForTimeout(150);
   }
-  await page.evaluate(() => hearthdeep.openPanel('delve', 'rift'));
-  const code = await page.evaluate(() => { const i = document.querySelector('#seedIn'); return i ? i.value : null; });
-  check(code === null || code === 'HD-4-SB-1A2B3C', 'the rift code from the link is waiting in the Delve' + (code === null ? ' (rift tab not open for a new hero; skipped)' : ''));
-  await page.evaluate(() => hearthdeep.closePanel());
   // 4. the bot delves
   await page.addScriptTag({ content: fs.readFileSync(path.join(root, 'tools/autoplay-bot.js'), 'utf8') });
   // turbo 3, not the bot's default 8: at a few frames a second, big simulation jumps make it overshoot its waypoints
@@ -73,15 +69,16 @@ try {
   check(rep.errors.length === 0, 'no script errors while delving' + (rep.errors.length ? ': ' + rep.errors.join(' | ') : ''));
   // (the bot's own softlock timer is wall-clock and trips on slow renderers, so it is reported above but not judged)
   check(seen1 > seen0 + 20 || rep.kills > 0 || rep.floors > 1, 'the hero moves and explores under bot control');
-  // 5. sealing a rift offers the challenge link and remembers the rift
+  // 5. sealing a rift pays out rift shards
   await page.evaluate(() => { window.stopBot(); const H = hearthdeep, D = H.debug; if (H.LV.type !== 'town') D.returnToTown(false); });
   await page.waitForFunction(() => hearthdeep.ready && hearthdeep.LV.type === 'town', null, { timeout: 90000 });
-  await page.evaluate(() => hearthdeep.debug.startRift(1, false));
+  const shards0 = await page.evaluate(() => hearthdeep.S.shards || 0);
+  await page.evaluate(() => hearthdeep.debug.startRift(1));
   await page.waitForFunction(() => hearthdeep.ready && hearthdeep.LV.type === 'dungeon' && hearthdeep.RUN.rift, null, { timeout: 90000 });
   await page.evaluate(() => { const H = hearthdeep, D = H.debug; const e = D.spawnEnemy(Object.keys(D.ARCH)[0], H.P.x + 1.2, H.P.z, { leader: true }); e.riftGuard = 1; D.damageEnemy(e, 1e9, false, 0, 0, 0); });
   await page.waitForTimeout(1500);
-  const seal = await page.evaluate(() => ({ dare: !!document.querySelector('.toast.dare button'), share: hearthdeep.RUN.rift.share, last: hearthdeep.S.lastRift && hearthdeep.S.lastRift.code, ok: !!hearthdeep.debug.parseRiftCode(hearthdeep.RUN.rift.share) }));
-  check(seal.dare && seal.ok && seal.last === seal.share, 'a sealed rift offers its challenge link (' + seal.share + ')');
+  const seal = await page.evaluate(() => ({ done: hearthdeep.RUN.rift.done, shards: hearthdeep.S.shards || 0 }));
+  check(seal.done && seal.shards > shards0, 'a sealed rift pays out rift shards (' + (seal.shards - shards0) + ')');
 } catch (err) { problems.push('test crashed: ' + String(err).slice(0, 400)); }
 await browser.close(); server.close();
 if (problems.length) { console.error('\n' + problems.length + ' problem(s):\n- ' + [...new Set(problems)].join('\n- ')); process.exit(1); }

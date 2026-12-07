@@ -23,7 +23,7 @@ window.startBot = (cls, plan) => {
     S.potions = Math.max(S.potions, 6);
     if (plan[phase][3]) { S.level = Math.max(S.level, plan[phase][3]); S.best = Math.max(S.best, plan[phase][1] || 1); }
     D.afterGear();
-    if (kind === 'delve') H.startDelve(arg, []); else if (kind === 'seed') D.startRift(0, false, D.parseRiftCode(arg)); else if (kind === 'rift') D.startRift(arg, false); else if (kind === 'weekly') D.startRift(0, true); else if (kind === 'pit') D.startArena();
+    if (kind === 'delve') H.startDelve(arg, []); else if (kind === 'seed') D.startRift(0, D.parseRiftCode(arg)); else if (kind === 'rift') D.startRift(arg); else if (kind === 'pit') D.startArena();
     lastProg = performance.now(); path = null;
   };
   const bfs = (tx, tz) => {
