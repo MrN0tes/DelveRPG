@@ -165,7 +165,6 @@ function pollPad(dt) {
     else if (SET.cam === 'top') { camZoom = ZOOMS[(ZOOMS.findIndex((z) => Math.abs(z - camZoom) < 0.06) + 1) % ZOOMS.length]; toast(camZoom < 1 ? 'Camera: close' : camZoom > 1 ? 'Camera: far' : 'Camera: default', 'var(--muted)'); }
     else if (SET.cam === 'third') { CAM.dist = CAM.dist < 4 ? 5.5 : CAM.dist < 7 ? 8.5 : 3; }
   }
-  if (hit(15)) cycleCam();
   if (hit(9)) showTitle();
   if (hit(8)) openPanel('bag');
   pad.prev = b;

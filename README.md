@@ -30,7 +30,7 @@ No download, no account. Keyboard and mouse, gamepad or touch. Installs to a pho
 - **100 enemy types.** Ten behaviours across ten biomes, champions with affixes, named pack leaders, two-phase bosses and five Rift Guardians.
 - **Loot worth chasing.** Five rarities, sets, gems and sockets, sixteen legendary powers, Ancient and Primal gear, crafting, upgrades and imprinting.
 - **A home to build.** House, workbench, garden, kennel, trophy hall and a yard, in a village with a day and night cycle, weather and seasonal festivals.
-- **Three ways to look at it.** Overhead, third person and first person, switchable at any moment.
+- **A clear overhead view.** An angled camera over your hero, with zoom.
 - **Play online with friends.** Start a party, share its five-letter code, and up to eight of you walk the village together and dive into the same rift. Online leaderboards for the Daily Rift, the Weekly Rift and the deepest descent, with a ghost of the fastest run to race. Every rift also has a code: seal one and the game offers a challenge link, and anyone who opens it plays the same floors and the same foes. No account needed.
 - **Built for everyone.** Colour-blind palettes, four interface sizes, reduce-motion, three difficulties, full key rebinding and screen-reader roles.
 
@@ -66,15 +66,14 @@ Every key below can be rebound in **Settings → Controls** (arrow keys, Shift a
 | Input | Action |
 | --- | --- |
 | WASD / arrows | Move |
-| Mouse | Aim (overhead) or look (third and first person; click to capture the mouse) |
+| Mouse | Aim |
 | Left click (hold) or J | Attack (three-hit combo; the third swing is a heavy finisher) |
 | Space, Shift or right click | Roll (brief invulnerability) |
 | 1 / 2 / 3 | Your class's three skills (unlock at levels 1, 4 and 8) |
 | Tab or middle click | Lock on to the nearest foe / cycle targets |
 | X | Release lock-on |
 | E | Use, open, talk |
-| V | Switch view: Overhead → Third person → First person |
-| Mouse wheel | Zoom (overhead and third person) |
+| Mouse wheel | Zoom |
 | Alt (hold) | Show the names of common items on the ground |
 | Q / R | Healing Draught / Greater Draught |
 | T | Portal Scroll (opens a way home) |
@@ -84,8 +83,8 @@ Every key below can be rebound in **Settings → Controls** (arrow keys, Shift a
 | P | Photo mode (orbit, lens, filters, capture) |
 | Esc | Menu |
 | `` ` `` or F3 | Performance readout |
-| Gamepad | Left stick moves, right stick aims or looks; A attack (or RT), B roll, X use, Y draught; LB / RB / LT skills; R3 lock on or next, d-pad left lock on or release; d-pad up greater draught, down portal scroll, right view; L3 camera zoom (and accepts an on-screen offer such as a challenge link); Start menu (Codex, Photo mode, settings), View bag and talents. In menus the d-pad or stick moves, A presses, B closes, LB / RB change tabs, the right stick scrolls, and A on a text box opens an on-screen keyboard. Photo mode: sticks fly and orbit, LB / RB zoom, triggers lower and raise, d-pad lens and filter, A capture. Button names on screen follow the controller in hand (Xbox, PlayStation or Nintendo), hits rumble where the browser supports it, an unplugged controller pauses the game, and Settings can invert the look stick |
-| Touch | Left stick moves; drag the screen to look in close views; Strike aims for you (it sticks to your target and prefers foes in the direction you push); skill, lock and utility buttons around the thumbs; short vibrations on hits, level-ups and boss kills |
+| Gamepad | Left stick moves, right stick aims; A attack (or RT), B roll, X use, Y draught; LB / RB / LT skills; R3 lock on or next, d-pad left lock on or release; d-pad up greater draught, down portal scroll; L3 camera zoom (and accepts an on-screen offer such as a challenge link); Start menu (Codex, Photo mode, settings), View bag and talents. In menus the d-pad or stick moves, A presses, B closes, LB / RB change tabs, the right stick scrolls, and A on a text box opens an on-screen keyboard. Photo mode: sticks fly and orbit, LB / RB zoom, triggers lower and raise, d-pad lens and filter, A capture. Button names on screen follow the controller in hand (Xbox, PlayStation or Nintendo), hits rumble where the browser supports it, an unplugged controller pauses the game, and Settings can invert the look stick in Photo mode |
+| Touch | Left stick moves; Strike aims for you (it sticks to your target and prefers foes in the direction you push); skill, lock and utility buttons around the thumbs; short vibrations on hits, level-ups and boss kills |
 
 </details>
 
@@ -110,7 +109,7 @@ Every key below can be rebound in **Settings → Controls** (arrow keys, Shift a
 - **Extract and imprint**: with an Artificer's Table, extract a legendary at the Workshop to learn its power for good, then imprint any learned power onto rare or epic gear for essence, sigils and gold.
 - **Presentation**: boss title cards with letterboxing, a slow flyover of the village behind the title menu, loading tips between floors, credits, biome ambience (drips, spore pops, magma rumble, ice wind, void whispers, clockwork ticking, a heartbeat in the Bloodroot) and birds or crickets in town, footsteps that change with the ground underfoot.
 
-- **Three views**: angled overhead, over-the-shoulder third person with wall collision, and first person with a held weapon. Dungeon walls rise to full height in the close views. Change view with V, the View button, or the menu.
+- **Overhead view**: an angled camera over your hero; zoom with the mouse wheel, or step through close, default and far with L3 on a controller.
 - **Graphics**: golden-hour town with sun shadows, sky dome and image-based light; torch-lit dungeons where the lantern casts shadows and the nearest wall torches flicker as real lights; HDR bloom, ACES tone mapping, colour grade and vignette; procedurally generated stone, brick, cobble, grass, wood, shingle and plaster textures with normal maps; wind-blown grass, biome particles (dust, spores, embers, snow, void sparks) and torch flames; arm and leg animation for every creature. High, Medium and Low quality presets, with automatic step-down on slow devices.
 
 - **Combat feel**: hit-stop and camera shake on heavy blows (shake can be turned off), three-hit combos with real swing animations, weapon trails, shockwave rings, flinch and stagger, corpses that topple and sink, lock-on targeting with camera framing, FOV kick on rolls and dashes.
@@ -122,7 +121,7 @@ Every key below can be rebound in **Settings → Controls** (arrow keys, Shift a
 - **Talents**: one point per level, spent across a three-tier tree of nine talents per class (block, evasion, executioner, multishot, ricochet, overflow and more). Elder Maren unlearns them for a fee.
 - **Set items and gems**: three three-piece sets with two- and three-piece bonuses drop in place of some legendaries. Rare and better gear can roll sockets, and you can drill more at the workshop. Five gem types in three cuts drop from foes and chests; fuse three into the next cut.
 - **Dungeon events**: spike traps, shrines (Fury, Stone, Fortune, Haste, Life) that bless the rest of the run, and cursed altars that summon three ambush waves guarding a rich chest. Rooms are dressed with barrels, crates and biome-coloured banners.
-- **Quests**: Elder Maren by the well offers three tasks each visit (slay a kind of foe, hunt leaders or champions, reach a depth, gather materials, silence an altar, fell a boss) for gold, essence, experience and gear; the active task shows under the minimap.
+- **Quests**: Elder Maren by the well offers three tasks each visit (slay a kind of foe, hunt leaders or champions, reach a depth, gather materials, silence an altar, fell a boss) for gold, essence, experience and gear; the active task shows at the top of the screen.
 - **Music**: a procedural score — town chords, a drone per biome, and a driving rhythm for boss fights (toggle in the menu).
 - **Story**: Elder Maren tells an eight-chapter tale as you slay each biome's keeper, sixteen pages of Aldric's journal lie in the deep, and the first time you reach depth 40 the last keeper is the Hollow King, with an ending. The deep goes on after it.
 - **Elements and combos**: weapons hit physical (staves arcane); Ember Nova and Meteor burn, Blink freezes, Rain of Arrows is lightning. Every biome resists some elements and fears others. Chill a chilled foe to freeze it; a critical or heavy hit shatters a frozen foe; fire on a chilled foe is a thermal shock; lightning on a burning foe overloads.
@@ -177,7 +176,7 @@ src/            game source (edit these)
   4-entities.js enemies, AI, bosses, projectiles, telegraphs, combat, loot
   4b-feel.js    hit-stop, shake, corpses, weapon trails, rings, lock-on, portals
   4c-juice.js   first-time hints, level-up moment, gear deltas, boss dressing
-  5-game.js     level flow, player, camera modes, minimap, saving
+  5-game.js     level flow, player, camera, exploration, saving
   5b-depth.js   skills, traps, shrines, altar ambushes, quests
   5c-audio.js   sound effects and the procedural music sequencer
   5d-class.js   class skills, ground effects, the companion
@@ -230,7 +229,7 @@ Applied from the `threejs-performance` skill in [CloudAI-X/threejs-skills](https
 | **Fill rate** | Pixel ratio capped at 2 and adapted at runtime: it steps down when frames average over 24 ms and back up when there's headroom. |
 | **Loop** | `renderer.setAnimationLoop` with `THREE.Timer` connected to the document (pauses in hidden tabs). |
 
-Draw calls are counted across every render pass in a frame (shadow maps, scene, bloom). Foes past the fog are not drawn, and only foes near the lantern cast shadows. Typical counts in headless testing on High: 70–150 in dungeons overhead (the lantern skips its shadow pass when seen from above), 150–280 in the close views with a room full of foes, about 120 in town.
+Draw calls are counted across every render pass in a frame (shadow maps, scene, bloom). Foes past the fog are not drawn, and only foes near the lantern cast shadows. Typical counts in headless testing on High: 70–150 in dungeons (the lantern skips its shadow pass when seen from above), about 120 in town.
 
 ## Balance
 

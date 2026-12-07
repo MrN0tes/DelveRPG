@@ -1,6 +1,6 @@
 // ================= audio =================
 // Everything is synthesised: an effects bus and a music bus feed a gentle compressor.
-let AC = null, muted = true, lastHit = 0, sfxBus = null, musBus = null, noiseBuf = null;
+let AC = null, muted = false, lastHit = 0, sfxBus = null, musBus = null, noiseBuf = null;
 function audio() {
   if (!AC) {
     AC = new (window.AudioContext || window.webkitAudioContext)();
@@ -12,6 +12,9 @@ function audio() {
   if (AC.state === 'suspended') AC.resume();
   return AC;
 }
+// browsers only let audio start after a user gesture: wake it on the first one so sound is on from the start
+function unlockAudio() { if (!muted) audio(); }
+for (const t of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(t, unlockAudio, { once: true, capture: true });
 function tone(f1, f2, dur, type, vol, at, bus, attack) {
   const o = AC.createOscillator(), g = AC.createGain(); o.type = type || 'sine';
   o.frequency.setValueAtTime(f1, at); if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), at + dur);

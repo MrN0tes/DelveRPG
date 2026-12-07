@@ -1,6 +1,6 @@
 // ================= settings, accessibility, key bindings =================
-const KB_DEFAULT = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', attack: 'KeyJ', roll: 'Space', use: 'KeyE', potion: 'KeyQ', gpotion: 'KeyR', scroll: 'KeyT', skill1: 'Digit1', skill2: 'Digit2', skill3: 'Digit3', lock: 'Tab', unlock: 'KeyX', view: 'KeyV', bag: 'KeyI', talents: 'KeyK', codex: 'KeyC', photo: 'KeyP' };
-const KB_NAMES = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', attack: 'Attack (hold)', roll: 'Roll', use: 'Use, open, talk', potion: 'Healing Draught', gpotion: 'Greater Draught', scroll: 'Portal Scroll', skill1: 'Skill 1', skill2: 'Skill 2', skill3: 'Skill 3', lock: 'Lock on / next', unlock: 'Release lock', view: 'Switch view', bag: 'Bag', talents: 'Talents', codex: 'Codex', photo: 'Photo mode' };
+const KB_DEFAULT = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', attack: 'KeyJ', roll: 'Space', use: 'KeyE', potion: 'KeyQ', gpotion: 'KeyR', scroll: 'KeyT', skill1: 'Digit1', skill2: 'Digit2', skill3: 'Digit3', lock: 'Tab', unlock: 'KeyX', bag: 'KeyI', talents: 'KeyK', codex: 'KeyC', photo: 'KeyP' };
+const KB_NAMES = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', attack: 'Attack (hold)', roll: 'Roll', use: 'Use, open, talk', potion: 'Healing Draught', gpotion: 'Greater Draught', scroll: 'Portal Scroll', skill1: 'Skill 1', skill2: 'Skill 2', skill3: 'Skill 3', lock: 'Lock on / next', unlock: 'Release lock', bag: 'Bag', talents: 'Talents', codex: 'Codex', photo: 'Photo mode' };
 // keys that always work alongside the bindings (arrows move, shift rolls, F uses)
 const KB_EXTRA = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', ShiftLeft: 'roll', ShiftRight: 'roll', KeyF: 'use', KeyB: 'bag', KeyN: 'talents' };
 const KB = Object.assign({}, KB_DEFAULT, SET.keys || {});
@@ -50,8 +50,7 @@ function settingsHtml(tab) {
     return `<p class="hint" style="margin:0 0 10px">Choose an action, then press the key you want for it. Arrow keys, Shift and F keep working as well.</p><div class="keys">${Object.keys(KB_DEFAULT).map((a) => `<button type="button" class="keyb${rebinding === a ? ' on' : ''}" data-act="rebind" data-k="${a}"><span>${KB_NAMES[a]}</span><kbd>${rebinding === a ? 'Press a key…' : esc(keyLabel(KB[a]))}</kbd></button>`).join('')}</div>
       <div class="acts" style="margin-top:12px"><button class="btn ghost" type="button" data-act="kbReset">Reset to defaults</button></div>`;
   }
-  return `<div class="rows">${row('View', '', seg('cam', [['top', 'Overhead'], ['third', 'Third person'], ['first', 'First person']]))}
-    ${row('Graphics', '', seg('q', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]))}
+  return `<div class="rows">${row('Graphics', '', seg('q', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]))}
     ${row('Battery saver', 'Caps the frame rate at 30 and keeps resolution low. Good for phones and long sessions.', seg('battery', [[false, 'Off'], [true, 'On']]))}
     ${row('Look speed', '', seg('sens', [[0.6, 'Slow'], [1, 'Normal'], [1.6, 'Fast']]))}
     ${row('Music', '', seg('music', [[true, 'On'], [false, 'Off']]))}

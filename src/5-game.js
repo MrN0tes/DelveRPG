@@ -35,7 +35,7 @@ function loadTown() {
   elderLabel = addInteract({ x: 24.5, z: 18.2, r: 1.8, label: 'Elder Maren', ly: 2.4, verb: 'Talk to Elder Maren', act: () => openPanel('elder') });
   P.x = LV.start.x; P.z = LV.start.z; P.dead = false; P.kx = P.kz = 0;
   ST = calcStats(); P.hp = ST.maxHp;
-  placePlayerMesh(); resetMini(); snapCamera();
+  placePlayerMesh(); snapCamera();
   releaseLock(); setMusic('town');
   P.u.uRim.value.setRGB(0.05, 0.06, 0.08);
   spawnPet(); spawnVillagers(); spawnCaravan(); placeSeasonDecor(false); applyTimeOfDay(true);
@@ -139,7 +139,7 @@ function loadDungeon(depth) {
   const before = ST ? ST.maxHp : 0;
   ST = calcStats();
   if (RUN.fresh) { P.hp = ST.maxHp; RUN.fresh = false; } else P.hp = Math.min(ST.maxHp, P.hp + (ST.maxHp - before > 0 ? ST.maxHp - before : 0));
-  placePlayerMesh(); resetMini(); snapCamera(); spawnPet();
+  placePlayerMesh(); snapCamera(); spawnPet();
   flow = null; flowTile = -1; computeFlow();
   warmLevel();
   banner(`Depth ${depth}`, B.name + (cycleOf(depth) ? ` · Cycle ${cycleOf(depth) + 1}` : ''));
@@ -333,18 +333,16 @@ function aimPoint() {
 const CAM = { yaw: Math.PI, pitch: 0.28, dist: 4.6, curDist: 4.6, bob: 0, tight: 0 };
 const CAM_NAMES = { top: 'Overhead', third: 'Third person', first: 'First person' };
 function setCamMode(m) {
-  if (!CAM_NAMES[m]) m = 'top';
+  m = 'top'; // the view is always overhead
   const prev = SET.cam; SET.cam = m; saveSettings();
   if (prev === 'top' && m !== 'top') { CAM.yaw = Math.PI; CAM.pitch = m === 'first' ? 0.05 : 0.28; }
   if (m === 'top' && document.pointerLockElement) document.exitPointerLock();
   updateFov();
   $('#crosshair').hidden = m === 'top';
-  $('#btnView').textContent = window.innerWidth < 640 ? 'View' : 'View: ' + CAM_NAMES[m];
   if (LV && LV.type === 'dungeon') { layoutWalls(); lightForView(); }
   if (LV && LV.type === 'town') { scene.fog = new THREE.Fog(0xe2c8a0, m === 'top' ? 40 : 30, m === 'top' ? 95 : 150); applyTimeOfDay(true); }
   snapCamera();
 }
-function cycleCam() { setCamMode(SET.cam === 'top' ? 'third' : SET.cam === 'third' ? 'first' : 'top'); toast('View: ' + CAM_NAMES[SET.cam], 'var(--brass-2)'); }
 function lookBy(dx, dy) {
   const s = 0.0026 * (SET.sens || 1);
   CAM.yaw -= dx * s;
@@ -556,54 +554,16 @@ function updInteract() {
   }
 }
 
-// ================= minimap =================
-const mini = $('#mini'), mctx = mini.getContext('2d');
-let miniBase = null, mbctx = null, revealT = 0;
-const MS = 4;
-function resetMini() {
-  miniBase = document.createElement('canvas'); miniBase.width = LV.w * MS; miniBase.height = LV.h * MS;
-  mbctx = miniBase.getContext('2d');
-  if (LV.type === 'town') {
-    for (let j = 0; j < LV.h; j++) for (let i = 0; i < LV.w; i++) {
-      const g = LV.g[j * LV.w + i], p = LV.path[j * LV.w + i];
-      mbctx.fillStyle = g ? (p ? '#8a7a5a' : '#3f6a34') : (i < 2 || j < 2 || i >= LV.w - 2 || j >= LV.h - 2 ? '#1e3a22' : '#7a6a5a');
-      mbctx.fillRect(i * MS, j * MS, MS, MS);
-    }
-  }
-}
+// ================= exploration =================
+// marks the tiles around the delver as seen (the autoplay bot and smoke test steer by it)
+let revealT = 0;
 function reveal() {
-  const r = 7, ci = Math.floor(P.x), cj = Math.floor(P.z), B = biomeOf(LV.depth);
-  const fc = '#' + new THREE.Color(B.floor).multiplyScalar(1.8).getHexString(), wc = '#' + new THREE.Color(B.wall).multiplyScalar(1.4).getHexString();
+  const r = 7, ci = Math.floor(P.x), cj = Math.floor(P.z);
   for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
     if (i < 0 || j < 0 || i >= LV.w || j >= LV.h) continue;
     if ((i - ci) ** 2 + (j - cj) ** 2 > r * r) continue;
-    const k = j * LV.w + i; if (LV.explored[k]) continue;
-    LV.explored[k] = 1;
-    mbctx.fillStyle = LV.g[k] === 1 ? fc : wc;
-    mbctx.fillRect(i * MS, j * MS, MS, MS);
+    LV.explored[j * LV.w + i] = 1;
   }
-}
-function drawMini() {
-  const W = mini.width, H = mini.height;
-  mctx.fillStyle = '#07070b'; mctx.fillRect(0, 0, W, H);
-  let sc, ox, oz;
-  if (LV.type === 'town') { sc = Math.min(W / LV.w, H / LV.h); ox = (W - LV.w * sc) / 2; oz = (H - LV.h * sc) / 2; }
-  else { sc = 3.4; ox = W / 2 - P.x * sc; oz = H / 2 - P.z * sc; }
-  mctx.imageSmoothingEnabled = false;
-  mctx.drawImage(miniBase, ox, oz, LV.w * sc, LV.h * sc);
-  const dot = (x, z, c, s) => { mctx.fillStyle = c; mctx.fillRect(ox + x * sc - s / 2, oz + z * sc - s / 2, s, s); };
-  for (const o of interacts) {
-    if (o.dead || !LV.explored[tidx(o.x, o.z)]) continue;
-    const c = o.kind === 'stairs' ? '#7fbf6a' : o.kind === 'portal' ? '#6ab0ff' : o.kind === 'chest' ? '#f2c56b' : o.kind === 'node' ? MATS[o.mat].c : '#f2c56b';
-    dot(o.x, o.z, c, o.kind === 'stairs' || o.kind === 'portal' || !o.kind ? 7 : 4);
-  }
-  if (LV.type === 'dungeon') for (const e of enemies) {
-    if (e.dead || !LV.explored[tidx(e.x, e.z)]) continue;
-    if (!e.awake && !e.leader && !e.boss && Math.hypot(e.x - P.x, e.z - P.z) > 9) continue;
-    dot(e.x, e.z, e.boss ? '#f19a33' : e.leader ? '#f19a33' : e.champ ? '#5c8ff2' : '#e0675b', e.boss ? 8 : e.leader ? 6 : 3.5);
-  }
-  mctx.save(); mctx.translate(ox + P.x * sc, oz + P.z * sc); mctx.rotate(-P.face + Math.PI);
-  mctx.fillStyle = '#f2c56b'; mctx.beginPath(); mctx.moveTo(0, -5); mctx.lineTo(4, 4); mctx.lineTo(-4, 4); mctx.closePath(); mctx.fill(); mctx.restore();
 }
 
 // ================= persistence =================

@@ -561,7 +561,7 @@ function applyMeta(s) {
 function lootItem(il, o) { const it = genItem(il, o); return maybeAscend(it.rarity === 4 && chance(0.4) ? makeSetItem(il) : it, il, (RUN && RUN.rift ? Math.min(0.08, (RUN.rift.tier || 0) * 0.003) : 0)); }
 // ================= settings =================
 const SET_KEY = 'hearthdeep.settings.v1';
-const SET = (() => { const d = { cam: 'top', q: 'high', sens: 1, music: true, shake: true, hints: true, slot: 0, haptics: true, motion: false, battery: false, cb: 'default', ui: 1 }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); } catch (err) { return d; } })();
+const SET = (() => { const d = { cam: 'top', q: 'high', sens: 1, music: true, shake: true, hints: true, slot: 0, haptics: true, motion: false, battery: false, cb: 'default', ui: 1 }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SET_KEY) || '{}'), { cam: 'top' }); /* the view is always overhead */ } catch (err) { return d; } })();
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch (err) { /* storage unavailable */ } }
 
 // ================= renderer, scene, camera =================
@@ -3609,7 +3609,7 @@ function loadTown() {
   elderLabel = addInteract({ x: 24.5, z: 18.2, r: 1.8, label: 'Elder Maren', ly: 2.4, verb: 'Talk to Elder Maren', act: () => openPanel('elder') });
   P.x = LV.start.x; P.z = LV.start.z; P.dead = false; P.kx = P.kz = 0;
   ST = calcStats(); P.hp = ST.maxHp;
-  placePlayerMesh(); resetMini(); snapCamera();
+  placePlayerMesh(); snapCamera();
   releaseLock(); setMusic('town');
   P.u.uRim.value.setRGB(0.05, 0.06, 0.08);
   spawnPet(); spawnVillagers(); spawnCaravan(); placeSeasonDecor(false); applyTimeOfDay(true);
@@ -3713,7 +3713,7 @@ function loadDungeon(depth) {
   const before = ST ? ST.maxHp : 0;
   ST = calcStats();
   if (RUN.fresh) { P.hp = ST.maxHp; RUN.fresh = false; } else P.hp = Math.min(ST.maxHp, P.hp + (ST.maxHp - before > 0 ? ST.maxHp - before : 0));
-  placePlayerMesh(); resetMini(); snapCamera(); spawnPet();
+  placePlayerMesh(); snapCamera(); spawnPet();
   flow = null; flowTile = -1; computeFlow();
   warmLevel();
   banner(`Depth ${depth}`, B.name + (cycleOf(depth) ? ` · Cycle ${cycleOf(depth) + 1}` : ''));
@@ -3907,18 +3907,16 @@ function aimPoint() {
 const CAM = { yaw: Math.PI, pitch: 0.28, dist: 4.6, curDist: 4.6, bob: 0, tight: 0 };
 const CAM_NAMES = { top: 'Overhead', third: 'Third person', first: 'First person' };
 function setCamMode(m) {
-  if (!CAM_NAMES[m]) m = 'top';
+  m = 'top'; // the view is always overhead
   const prev = SET.cam; SET.cam = m; saveSettings();
   if (prev === 'top' && m !== 'top') { CAM.yaw = Math.PI; CAM.pitch = m === 'first' ? 0.05 : 0.28; }
   if (m === 'top' && document.pointerLockElement) document.exitPointerLock();
   updateFov();
   $('#crosshair').hidden = m === 'top';
-  $('#btnView').textContent = window.innerWidth < 640 ? 'View' : 'View: ' + CAM_NAMES[m];
   if (LV && LV.type === 'dungeon') { layoutWalls(); lightForView(); }
   if (LV && LV.type === 'town') { scene.fog = new THREE.Fog(0xe2c8a0, m === 'top' ? 40 : 30, m === 'top' ? 95 : 150); applyTimeOfDay(true); }
   snapCamera();
 }
-function cycleCam() { setCamMode(SET.cam === 'top' ? 'third' : SET.cam === 'third' ? 'first' : 'top'); toast('View: ' + CAM_NAMES[SET.cam], 'var(--brass-2)'); }
 function lookBy(dx, dy) {
   const s = 0.0026 * (SET.sens || 1);
   CAM.yaw -= dx * s;
@@ -4130,54 +4128,16 @@ function updInteract() {
   }
 }
 
-// ================= minimap =================
-const mini = $('#mini'), mctx = mini.getContext('2d');
-let miniBase = null, mbctx = null, revealT = 0;
-const MS = 4;
-function resetMini() {
-  miniBase = document.createElement('canvas'); miniBase.width = LV.w * MS; miniBase.height = LV.h * MS;
-  mbctx = miniBase.getContext('2d');
-  if (LV.type === 'town') {
-    for (let j = 0; j < LV.h; j++) for (let i = 0; i < LV.w; i++) {
-      const g = LV.g[j * LV.w + i], p = LV.path[j * LV.w + i];
-      mbctx.fillStyle = g ? (p ? '#8a7a5a' : '#3f6a34') : (i < 2 || j < 2 || i >= LV.w - 2 || j >= LV.h - 2 ? '#1e3a22' : '#7a6a5a');
-      mbctx.fillRect(i * MS, j * MS, MS, MS);
-    }
-  }
-}
+// ================= exploration =================
+// marks the tiles around the delver as seen (the autoplay bot and smoke test steer by it)
+let revealT = 0;
 function reveal() {
-  const r = 7, ci = Math.floor(P.x), cj = Math.floor(P.z), B = biomeOf(LV.depth);
-  const fc = '#' + new THREE.Color(B.floor).multiplyScalar(1.8).getHexString(), wc = '#' + new THREE.Color(B.wall).multiplyScalar(1.4).getHexString();
+  const r = 7, ci = Math.floor(P.x), cj = Math.floor(P.z);
   for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
     if (i < 0 || j < 0 || i >= LV.w || j >= LV.h) continue;
     if ((i - ci) ** 2 + (j - cj) ** 2 > r * r) continue;
-    const k = j * LV.w + i; if (LV.explored[k]) continue;
-    LV.explored[k] = 1;
-    mbctx.fillStyle = LV.g[k] === 1 ? fc : wc;
-    mbctx.fillRect(i * MS, j * MS, MS, MS);
+    LV.explored[j * LV.w + i] = 1;
   }
-}
-function drawMini() {
-  const W = mini.width, H = mini.height;
-  mctx.fillStyle = '#07070b'; mctx.fillRect(0, 0, W, H);
-  let sc, ox, oz;
-  if (LV.type === 'town') { sc = Math.min(W / LV.w, H / LV.h); ox = (W - LV.w * sc) / 2; oz = (H - LV.h * sc) / 2; }
-  else { sc = 3.4; ox = W / 2 - P.x * sc; oz = H / 2 - P.z * sc; }
-  mctx.imageSmoothingEnabled = false;
-  mctx.drawImage(miniBase, ox, oz, LV.w * sc, LV.h * sc);
-  const dot = (x, z, c, s) => { mctx.fillStyle = c; mctx.fillRect(ox + x * sc - s / 2, oz + z * sc - s / 2, s, s); };
-  for (const o of interacts) {
-    if (o.dead || !LV.explored[tidx(o.x, o.z)]) continue;
-    const c = o.kind === 'stairs' ? '#7fbf6a' : o.kind === 'portal' ? '#6ab0ff' : o.kind === 'chest' ? '#f2c56b' : o.kind === 'node' ? MATS[o.mat].c : '#f2c56b';
-    dot(o.x, o.z, c, o.kind === 'stairs' || o.kind === 'portal' || !o.kind ? 7 : 4);
-  }
-  if (LV.type === 'dungeon') for (const e of enemies) {
-    if (e.dead || !LV.explored[tidx(e.x, e.z)]) continue;
-    if (!e.awake && !e.leader && !e.boss && Math.hypot(e.x - P.x, e.z - P.z) > 9) continue;
-    dot(e.x, e.z, e.boss ? '#f19a33' : e.leader ? '#f19a33' : e.champ ? '#5c8ff2' : '#e0675b', e.boss ? 8 : e.leader ? 6 : 3.5);
-  }
-  mctx.save(); mctx.translate(ox + P.x * sc, oz + P.z * sc); mctx.rotate(-P.face + Math.PI);
-  mctx.fillStyle = '#f2c56b'; mctx.beginPath(); mctx.moveTo(0, -5); mctx.lineTo(4, 4); mctx.lineTo(-4, 4); mctx.closePath(); mctx.fill(); mctx.restore();
 }
 
 // ================= persistence =================
@@ -4578,7 +4538,7 @@ function addSpring(x, z) {
 }
 // ================= audio =================
 // Everything is synthesised: an effects bus and a music bus feed a gentle compressor.
-let AC = null, muted = true, lastHit = 0, sfxBus = null, musBus = null, noiseBuf = null;
+let AC = null, muted = false, lastHit = 0, sfxBus = null, musBus = null, noiseBuf = null;
 function audio() {
   if (!AC) {
     AC = new (window.AudioContext || window.webkitAudioContext)();
@@ -4590,6 +4550,9 @@ function audio() {
   if (AC.state === 'suspended') AC.resume();
   return AC;
 }
+// browsers only let audio start after a user gesture: wake it on the first one so sound is on from the start
+function unlockAudio() { if (!muted) audio(); }
+for (const t of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(t, unlockAudio, { once: true, capture: true });
 function tone(f1, f2, dur, type, vol, at, bus, attack) {
   const o = AC.createOscillator(), g = AC.createGain(); o.type = type || 'sine';
   o.frequency.setValueAtTime(f1, at); if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), at + dur);
@@ -5913,8 +5876,8 @@ function renderPanel() {
     }
     case 'credits': { title = 'Credits'; sub = ''; body = creditsHtml(); break; }
     case 'online': {
-      title = 'Online'; sub = ONLINE.party ? `Party ${ONLINE.code.toUpperCase()}` : canParty() ? 'Leaderboards, ghosts and parties' : 'Leaderboards and ghosts';
-      tabs = [...(ONLINE.rest && REST.daily ? [['day', 'Daily Rift']] : []), ['week', 'Weekly Rift'], ['deep', 'Deepest'], ...(canParty() ? [['party', 'Party']] : [])];
+      title = 'Online'; sub = !ONLINE.ready ? 'Not connected' : ONLINE.party ? `Party ${ONLINE.code.toUpperCase()}` : canParty() ? 'Leaderboards, ghosts and parties' : 'Leaderboards and ghosts';
+      tabs = !ONLINE.ready ? [] : [...(ONLINE.rest && REST.daily ? [['day', 'Daily Rift']] : []), ['week', 'Weekly Rift'], ['deep', 'Deepest'], ...(canParty() ? [['party', 'Party']] : [])];
       body = '<p class="hint">Loading\u2026</p>';
       const want = p.tab, tk = (p.onlineTk = (p.onlineTk || 0) + 1);
       onlineHtml(want).then((h) => { if (Panel.kind === 'online' && Panel.tab === want && p.onlineTk === tk) $('#pBody').innerHTML = h; });
@@ -6521,7 +6484,6 @@ function pollPad(dt) {
     else if (SET.cam === 'top') { camZoom = ZOOMS[(ZOOMS.findIndex((z) => Math.abs(z - camZoom) < 0.06) + 1) % ZOOMS.length]; toast(camZoom < 1 ? 'Camera: close' : camZoom > 1 ? 'Camera: far' : 'Camera: default', 'var(--muted)'); }
     else if (SET.cam === 'third') { CAM.dist = CAM.dist < 4 ? 5.5 : CAM.dist < 7 ? 8.5 : 3; }
   }
-  if (hit(15)) cycleCam();
   if (hit(9)) showTitle();
   if (hit(8)) openPanel('bag');
   pad.prev = b;
@@ -6847,8 +6809,8 @@ function placeSeasonDecor(onlyYard) {
 }
 const walkableTown = (x, z) => { try { return walkable(x, z); } catch (err) { return true; } };
 // ================= settings, accessibility, key bindings =================
-const KB_DEFAULT = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', attack: 'KeyJ', roll: 'Space', use: 'KeyE', potion: 'KeyQ', gpotion: 'KeyR', scroll: 'KeyT', skill1: 'Digit1', skill2: 'Digit2', skill3: 'Digit3', lock: 'Tab', unlock: 'KeyX', view: 'KeyV', bag: 'KeyI', talents: 'KeyK', codex: 'KeyC', photo: 'KeyP' };
-const KB_NAMES = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', attack: 'Attack (hold)', roll: 'Roll', use: 'Use, open, talk', potion: 'Healing Draught', gpotion: 'Greater Draught', scroll: 'Portal Scroll', skill1: 'Skill 1', skill2: 'Skill 2', skill3: 'Skill 3', lock: 'Lock on / next', unlock: 'Release lock', view: 'Switch view', bag: 'Bag', talents: 'Talents', codex: 'Codex', photo: 'Photo mode' };
+const KB_DEFAULT = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', attack: 'KeyJ', roll: 'Space', use: 'KeyE', potion: 'KeyQ', gpotion: 'KeyR', scroll: 'KeyT', skill1: 'Digit1', skill2: 'Digit2', skill3: 'Digit3', lock: 'Tab', unlock: 'KeyX', bag: 'KeyI', talents: 'KeyK', codex: 'KeyC', photo: 'KeyP' };
+const KB_NAMES = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', attack: 'Attack (hold)', roll: 'Roll', use: 'Use, open, talk', potion: 'Healing Draught', gpotion: 'Greater Draught', scroll: 'Portal Scroll', skill1: 'Skill 1', skill2: 'Skill 2', skill3: 'Skill 3', lock: 'Lock on / next', unlock: 'Release lock', bag: 'Bag', talents: 'Talents', codex: 'Codex', photo: 'Photo mode' };
 // keys that always work alongside the bindings (arrows move, shift rolls, F uses)
 const KB_EXTRA = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', ShiftLeft: 'roll', ShiftRight: 'roll', KeyF: 'use', KeyB: 'bag', KeyN: 'talents' };
 const KB = Object.assign({}, KB_DEFAULT, SET.keys || {});
@@ -6898,8 +6860,7 @@ function settingsHtml(tab) {
     return `<p class="hint" style="margin:0 0 10px">Choose an action, then press the key you want for it. Arrow keys, Shift and F keep working as well.</p><div class="keys">${Object.keys(KB_DEFAULT).map((a) => `<button type="button" class="keyb${rebinding === a ? ' on' : ''}" data-act="rebind" data-k="${a}"><span>${KB_NAMES[a]}</span><kbd>${rebinding === a ? 'Press a key…' : esc(keyLabel(KB[a]))}</kbd></button>`).join('')}</div>
       <div class="acts" style="margin-top:12px"><button class="btn ghost" type="button" data-act="kbReset">Reset to defaults</button></div>`;
   }
-  return `<div class="rows">${row('View', '', seg('cam', [['top', 'Overhead'], ['third', 'Third person'], ['first', 'First person']]))}
-    ${row('Graphics', '', seg('q', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]))}
+  return `<div class="rows">${row('Graphics', '', seg('q', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]))}
     ${row('Battery saver', 'Caps the frame rate at 30 and keeps resolution low. Good for phones and long sessions.', seg('battery', [[false, 'Off'], [true, 'On']]))}
     ${row('Look speed', '', seg('sens', [[0.6, 'Slow'], [1, 'Normal'], [1.6, 'Fast']]))}
     ${row('Music', '', seg('music', [[true, 'On'], [false, 'Off']]))}
@@ -7293,7 +7254,7 @@ function onlineTick(dt) { if (!ONLINE.ready) return; ghostRecTick(); updGhost(dt
 
 // --- the Online panel ---
 async function onlineHtml(tab) {
-  if (!ONLINE.ready) return '<p class="hint">Leaderboards, ghosts and parties work on the published page. This copy of the game is offline.</p>';
+  if (!ONLINE.ready) return '<p class="hint">Could not reach the Hearthdeep server, so leaderboards, ghosts and parties are off for now. They work on the published game (GitHub Pages and itch.io). If you are running your own copy, add its address to HEARTHDEEP_ORIGINS on the server. Single-player is unaffected.</p>';
   if (tab === 'party') {
     if (!canParty()) return '<p class="hint">Parties are not available on this page.</p>';
     const P2 = ONLINE.party;
@@ -7363,7 +7324,6 @@ window.addEventListener('keydown', (ev) => {
     case 'skill1': useSkill(0); break;
     case 'skill2': useSkill(1); break;
     case 'skill3': useSkill(2); break;
-    case 'view': cycleCam(); break;
     case 'photo': enterPhoto(); break;
   }
 });
@@ -7419,7 +7379,7 @@ function setTouchMode(on) {
   atk.addEventListener('pointerdown', (ev) => { atk.setPointerCapture(ev.pointerId); touchAtk = true; });
   for (const t of ['pointerup', 'pointercancel']) atk.addEventListener(t, () => { touchAtk = false; });
   const tap = (sel, fn) => $(sel).addEventListener('pointerdown', (ev) => { ev.preventDefault(); fn(); });
-  tap('#tView', cycleCam); tap('#tDodge', tryDodge);
+  tap('#tDodge', tryDodge);
   tap('#tS1', () => useSkill(0)); tap('#tS2', () => useSkill(1)); tap('#tS3', () => useSkill(2)); tap('#tLock', () => (lockT ? releaseLock() : cycleLock())); tap('#tUse', interact); tap('#tPot', () => usePotion()); tap('#tScroll', useScroll); tap('#tBag', () => openPanel('bag'));
 })();
 
@@ -7438,8 +7398,8 @@ function showTitle() {
     $('#menuBtns').innerHTML = `<div class="slots">${[0, 1, 2].map((i) => { const l = slotLine(i); return `<div class="slotrow${i === SET.slot && started ? ' cur' : ''}"><button class="btn${l ? '' : ' ghost'} slotb" type="button" id="mSlot${i}"><b>Slot ${i + 1}</b><span>${l ? esc(l) : 'Empty · begin a new hero'}</span></button>${l ? `<button class="btn ghost sm" type="button" id="mDel${i}" aria-label="Erase slot ${i + 1}">Erase</button>` : ''}</div>`; }).join('')}</div>`
       + (started ? '<button class="btn ghost" type="button" id="mBack">Back</button>' : '') + `<button class="btn ghost" type="button" id="mSound">${muted ? 'Sound off' : 'Sound on'}</button>`;
   }
-  $('#opts').innerHTML = optRow('View', 'cam', [['top', 'Overhead'], ['third', 'Third person'], ['first', 'First person']]) + optRow('Graphics', 'q', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']])
-    + '<div class="opt"><span>More</span><div class="seg"><button type="button" id="mSettings">Settings</button><button type="button" id="mAccess">Accessibility</button><button type="button" id="mKeys">Controls</button><button type="button" id="mCredits">Credits</button><button type="button" id="mOnline" class="online-only">Online</button></div></div>';
+  $('#opts').innerHTML = optRow('Graphics', 'q', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']])
+    + '<div class="opt"><span>More</span><div class="seg"><button type="button" id="mSettings">Settings</button><button type="button" id="mOnline">Online</button></div></div>';
   if (document.pointerLockElement) document.exitPointerLock();
   $('#title').hidden = false; $('#confirmNew').hidden = true; mouseDown = false;
   const b = $('#mResume') || $('#mSlot' + (SET.slot || 0)); if (b) b.focus();
@@ -7508,13 +7468,12 @@ $('#title').addEventListener('click', (ev) => {
 function toggleMute() { muted = !muted; $('#btnMute').textContent = muted ? 'Sound off' : 'Sound on'; if (!muted) { audio(); sfx('coin'); } }
 $('#btnMute').addEventListener('click', toggleMute);
 $('#btnMenu').addEventListener('click', showTitle);
-$('#btnView').addEventListener('click', cycleCam);
 $('#btnRevive').addEventListener('click', () => { $('#death').hidden = true; P.dead = false; returnToTown(true); });
 function refreshKeyList() {
   const k = (a) => esc(keyLabel(KB[a]));
   $('#keyList').innerHTML = [
-    [`${k('up')}${k('left')}${k('down')}${k('right')}`, 'Move'], ['Mouse', 'Aim or look'], ['Left click', 'Attack (hold)'], [k('roll'), 'Roll'], [`${k('skill1')} ${k('skill2')} ${k('skill3')}`, 'Skills'], [k('lock'), 'Lock on / next'], [k('unlock'), 'Release lock'], [k('use'), 'Use, open, talk'], [k('view'), 'Switch view'], ['Wheel', 'Zoom'], [`${k('potion')} / ${k('gpotion')}`, 'Draught / Greater'], [k('scroll'), 'Portal scroll'], [k('bag'), 'Bag and character'], [k('talents'), 'Talents'], [k('codex'), 'Codex'], [k('photo'), 'Photo mode'], ['Alt', 'Show all item names'], ['Esc', 'Menu'], ['`', 'Performance readout'],
-  ].map(([a, v]) => `<div><kbd>${a}</kbd><span>${v}</span></div>`).join('') + '<div><kbd>Touch</kbd><span>Stick moves; drag the screen to look in close views</span></div><div><kbd>Gamepad</kbd><span>Sticks move and aim; A attack, B roll, X use, Y draught; bumpers and left trigger skills; R3 lock on, D-pad left lock or release, up and down greater draught and scroll, right view; L3 zoom; View bag, Menu everything else. A on a text box opens a keyboard</span></div>';
+    [`${k('up')}${k('left')}${k('down')}${k('right')}`, 'Move'], ['Mouse', 'Aim or look'], ['Left click', 'Attack (hold)'], [k('roll'), 'Roll'], [`${k('skill1')} ${k('skill2')} ${k('skill3')}`, 'Skills'], [k('lock'), 'Lock on / next'], [k('unlock'), 'Release lock'], [k('use'), 'Use, open, talk'], ['Wheel', 'Zoom'], [`${k('potion')} / ${k('gpotion')}`, 'Draught / Greater'], [k('scroll'), 'Portal scroll'], [k('bag'), 'Bag and character'], [k('talents'), 'Talents'], [k('codex'), 'Codex'], [k('photo'), 'Photo mode'], ['Alt', 'Show all item names'], ['Esc', 'Menu'], ['`', 'Performance readout'],
+  ].map(([a, v]) => `<div><kbd>${a}</kbd><span>${v}</span></div>`).join('') + '<div><kbd>Touch</kbd><span>Stick moves</span></div><div><kbd>Gamepad</kbd><span>Sticks move and aim; A attack, B roll, X use, Y draught; bumpers and left trigger skills; R3 lock on, D-pad left lock or release, up and down greater draught and scroll; L3 zoom; View bag, Menu everything else. A on a text box opens a keyboard</span></div>';
 }
 
 // ================= performance readout & adaptive resolution =================
@@ -7539,7 +7498,7 @@ function perfTick(dt, cpuMs) {
 // ================= main loop =================
 const timer = new THREE.Timer();
 timer.connect(document);
-let hudT = 0, miniT = 0, saveT = 0, achT = 0;
+let hudT = 0, saveT = 0, achT = 0;
 let DBG = { turbo: 0 };
 function simTick(dt) {
   let gdt = dt;
@@ -7610,7 +7569,6 @@ function frame(ts) {
   updOverlays(dt); updLockMark();
   pollPad(dt); updHints(dt);
   hudT -= dt; if (hudT <= 0) { hudT = 0.1; hud(); achT -= 1; if (achT <= 0) { achT = 10; checkAch(); } }
-  miniT -= dt; if (miniT <= 0 && LV) { miniT = 0.1; drawMini(); }
   perfTick(dt, performance.now() - t0);
 }
 
@@ -7622,7 +7580,7 @@ function boot(data) {
   applyQuality();
   renderer.setPixelRatio(perf.ratio);
   resize();
-  $('#btnView').textContent = window.innerWidth < 640 ? 'View' : 'View: ' + CAM_NAMES[SET.cam]; $('#crosshair').hidden = SET.cam === 'top';
+  $('#crosshair').hidden = true;
   const saved = (data && data.S) || loadSave();
   if (saved) { S = normalizeSave(saved); fixUid(); setClassSkills(); buildActionBar(); ST = calcStats(); loadTown(); }
   else freshHero();
