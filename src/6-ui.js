@@ -290,7 +290,7 @@ function renderPanel() {
       break;
     }
     case 'class': {
-      title = 'Choose your path'; sub = S.runs || S.kills ? 'Your gear stays with you; talents start fresh' : 'You can change your talents later, but not your class';
+      title = 'Choose your path'; sub = '';
       body = classHtml();
       break;
     }

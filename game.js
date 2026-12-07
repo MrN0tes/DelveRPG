@@ -5913,7 +5913,7 @@ function renderPanel() {
       break;
     }
     case 'class': {
-      title = 'Choose your path'; sub = S.runs || S.kills ? 'Your gear stays with you; talents start fresh' : 'You can change your talents later, but not your class';
+      title = 'Choose your path'; sub = '';
       body = classHtml();
       break;
     }
@@ -6122,8 +6122,7 @@ $('#panel').addEventListener('click', (ev) => {
 $('#pClose').addEventListener('click', closePanel);
 // ================= class choice =================
 function classHtml() {
-  return `<p class="hint" style="margin:0 0 14px">${S.runs || S.kills ? 'The village has learned new ways while you were away. Pick the one that suits you; you keep your gear, and every level you have earned becomes a talent point.' : 'Every delver walks one of three paths. Each brings its own three skills and its own talents.'}</p>
-    <div class="classes">${Object.entries(CLASSES).map(([k, C]) => `<button class="clsb" type="button" data-act="pickClass" data-k="${k}" style="--cc:#${C.col.toString(16).padStart(6, '0')}">
+  return `<div class="classes">${Object.entries(CLASSES).map(([k, C]) => `<button class="clsb" type="button" data-act="pickClass" data-k="${k}" style="--cc:#${C.col.toString(16).padStart(6, '0')}">
       <b>${C.n}</b><span class="d">${esc(C.d)}</span><span class="perk">${esc(C.perk)}</span>
       <span class="sk">${C.skills.map((s, i) => `<span>${svg(s)}<em>${SKILL_DEFS[s].n}<small>level ${SKILL_LVL[i]}</small></em></span>`).join('')}</span>
       <span class="wpn">Starts with: ${WEAPONS[C.weapon].n}</span></button>`).join('')}</div>`;
@@ -7254,8 +7253,7 @@ function slotLine(i) {
 }
 function showTitle() {
   if (started && !titleSlots) {
-    $('#menuBtns').innerHTML = '<button class="btn" type="button" id="mResume">Resume</button><button class="btn ghost" type="button" id="mCodex">Codex</button><button class="btn ghost" type="button" id="mSettings">Settings</button><button class="btn ghost" type="button" id="mOnline">Online</button><button class="btn ghost" type="button" id="mSlots">Change hero</button>'
-      + `<button class="btn ghost" type="button" id="mSound">${muted ? 'Sound off' : 'Sound on'}</button>`;
+    $('#menuBtns').innerHTML = '<button class="btn" type="button" id="mResume">Resume</button><button class="btn ghost" type="button" id="mCodex">Codex</button><button class="btn ghost" type="button" id="mSettings">Settings</button><button class="btn ghost" type="button" id="mOnline">Online</button><button class="btn ghost" type="button" id="mSlots">Change hero</button>';
   } else {
     $('#menuBtns').innerHTML = `<div class="slots">${[0, 1, 2].map((i) => { const l = slotLine(i); return `<div class="slotrow${i === SET.slot && started ? ' cur' : ''}"><button class="btn${l ? '' : ' ghost'} slotb" type="button" id="mSlot${i}"><b>Slot ${i + 1}</b><span>${l ? esc(l) : 'Empty'}</span></button>${l ? `<button class="btn ghost sm" type="button" id="mDel${i}" aria-label="Erase slot ${i + 1}">Erase</button>` : ''}</div>`; }).join('')}</div>`
       + (started ? '<button class="btn ghost" type="button" id="mBack">Back</button>' : '') + `<button class="btn ghost" type="button" id="mSound">${muted ? 'Sound off' : 'Sound on'}</button>`;
@@ -7300,7 +7298,7 @@ $('#title').addEventListener('click', (ev) => {
   const id = ev.target.closest('button') && ev.target.closest('button').id;
   if (id === 'mResume') resume();
   else if (id === 'mCodex') { resume(); openPanel('codex'); }
-  else if (id === 'mSlots') { titleSlots = true; showTitle(); }
+  else if (id === 'mSlots') { partyLeave(true); backToTitle(); } // off the server and back to the main menu
   else if (id === 'mBack') { titleSlots = false; showTitle(); }
   else if (id && id.startsWith('mSlot')) {
     const i = +id.slice(5);
