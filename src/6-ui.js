@@ -127,7 +127,7 @@ function hud() {
 
 // ================= panels =================
 const Panel = { kind: null, tab: null, sel: null, forge: {}, elix: {} };
-function isPaused() { return !started || Panel.kind !== null || !$('#title').hidden || !$('#death').hidden || dlgOn || PHOTO.on || !$('#ending').hidden || !$('#share').hidden; }
+function isPaused() { return !started || Panel.kind !== null || !$('#title').hidden || !$('#death').hidden || dlgOn || !$('#ending').hidden || !$('#share').hidden; }
 function openPanel(kind, tab) {
   Panel.kind = kind; Panel.sel = null;
   rebinding = null;

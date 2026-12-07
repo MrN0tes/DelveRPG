@@ -1,4 +1,4 @@
-// ================= sharing: frame capture, run card, photo mode =================
+// ================= sharing: frame capture and run card =================
 function captureFrame() { Post.render(); try { return renderer.domElement.toDataURL('image/png'); } catch (err) { return null; } }
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 function wrapText(ctx, text, x, y, maxW, lh) {
@@ -76,72 +76,7 @@ document.addEventListener('click', async (ev) => {
   else if (id === 'shareSave') saveImage($('#share').dataset.url);
   else if (id === 'shareText') { try { await navigator.clipboard.writeText(runSummary()); toast('Summary copied.', 'var(--ok)'); } catch (err) { toast(runSummary(), 'var(--muted)', true); } }
   else if (id === 'runCard') { const u = await makeRunCard(); showShare(u, 'Run card'); }
-  else if (id === 'mPhoto') { resume(); setTimeout(enterPhoto, 50); }
 });
-
-// ================= photo mode =================
-const PHOTO = { on: false, yaw: 0, pitch: 0.3, dist: 6, tx: 0, ty: 1.2, tz: 0, fov: 50, filter: 'natural', drag: null };
-const FILTERS = {
-  natural: null,
-  warm: [[1.0, 0.9, 0.8], [1.12, 1.0, 0.82], 1.15, 0.35, 0.9, 1.0],
-  cold: [[0.8, 0.92, 1.15], [0.92, 1.0, 1.12], 0.9, 0.4, 0.9, 1.0],
-  noir: [[0.9, 0.9, 0.9], [1.05, 1.05, 1.05], 0.0, 0.6, 1.0, 0.95],
-  vivid: [[0.92, 0.96, 1.05], [1.05, 1.0, 0.95], 1.45, 0.25, 0.8, 1.05],
-};
-function enterPhoto() {
-  if (!started || P.dead || PHOTO.on) return;
-  PHOTO.on = true; PHOTO.tx = P.x; PHOTO.tz = P.z; PHOTO.ty = 1.1;
-  PHOTO.yaw = Math.atan2(camera.position.x - P.x, camera.position.z - P.z); PHOTO.dist = clamp(Math.hypot(camera.position.x - P.x, camera.position.z - P.z), 3, 14);
-  PHOTO.pitch = 0.6; PHOTO.dist = 6; PHOTO.fov = 50; PHOTO.filter = 'natural';
-  document.body.classList.add('photo'); mouseDown = false;
-  if (document.pointerLockElement) document.exitPointerLock();
-  renderPhotoBar(); $('#photo').hidden = false;
-}
-function exitPhoto() {
-  if (!PHOTO.on) return;
-  PHOTO.on = false; document.body.classList.remove('photo'); $('#photo').hidden = true;
-  applyFilter('natural'); updateFov(); snapCamera();
-}
-function applyFilter(k) {
-  PHOTO.filter = k;
-  if (FILTERS[k]) Post.grade(...FILTERS[k]);
-  else if (LV && LV.type === 'town') applyTimeOfDay(true);
-  else Post.grade([0.88, 0.94, 1.12], [1.08, 1.0, 0.9], 1.06, 0.5, 1.0, 0.9);
-  renderPhotoBar();
-}
-function renderPhotoBar() {
-  $('#photo').innerHTML = `<div class="ph-in"><span class="ph-t">Photo mode</span><div class="ph-f">${Object.keys(FILTERS).map((k) => `<button type="button" class="tog${PHOTO.filter === k ? ' on' : ''}" data-ph="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
-    <label class="ph-fov">Lens <input type="range" min="20" max="90" value="${PHOTO.fov}" id="phFov"></label>
-    <div class="ph-a"><button class="btn" type="button" id="phShot">Capture</button><button class="btn ghost" type="button" id="phExit">Done</button></div>
-    <span class="hint">${pad.on ? esc(padPhotoHelp()) : 'Drag to orbit · wheel to zoom · WASD to move'}</span></div>`;
-}
-function updPhoto(dt) {
-  const k = 4 * dt;
-  if (held('up')) { PHOTO.tx -= Math.sin(PHOTO.yaw) * k; PHOTO.tz -= Math.cos(PHOTO.yaw) * k; }
-  if (held('down')) { PHOTO.tx += Math.sin(PHOTO.yaw) * k; PHOTO.tz += Math.cos(PHOTO.yaw) * k; }
-  if (held('left')) { PHOTO.tx -= Math.cos(PHOTO.yaw) * k; PHOTO.tz += Math.sin(PHOTO.yaw) * k; }
-  if (held('right')) { PHOTO.tx += Math.cos(PHOTO.yaw) * k; PHOTO.tz -= Math.sin(PHOTO.yaw) * k; }
-  if (keys.KeyQ) PHOTO.ty = Math.max(0.2, PHOTO.ty - k * 0.5); if (keys.KeyE) PHOTO.ty = Math.min(8, PHOTO.ty + k * 0.5);
-  const cp = Math.cos(PHOTO.pitch);
-  camera.position.set(PHOTO.tx + Math.sin(PHOTO.yaw) * cp * PHOTO.dist, PHOTO.ty + Math.sin(PHOTO.pitch) * PHOTO.dist, PHOTO.tz + Math.cos(PHOTO.yaw) * cp * PHOTO.dist);
-  camera.lookAt(PHOTO.tx, PHOTO.ty, PHOTO.tz);
-  if (camera.fov !== PHOTO.fov) { camera.fov = PHOTO.fov; camera.updateProjectionMatrix(); }
-}
-document.addEventListener('click', async (ev) => {
-  const t = ev.target; if (!t) return;
-  if (t.dataset && t.dataset.ph) applyFilter(t.dataset.ph);
-  else if (t.id === 'phExit') exitPhoto();
-  else if (t.id === 'phShot') { const u = captureFrame(); if (u) { sfx('page'); showShare(u, 'Photo'); } }
-});
-document.addEventListener('input', (ev) => { if (ev.target && ev.target.id === 'phFov') PHOTO.fov = +ev.target.value; });
-window.addEventListener('pointerdown', (ev) => { if (PHOTO.on && ev.target === renderer.domElement) PHOTO.drag = { x: ev.clientX, y: ev.clientY }; });
-window.addEventListener('pointermove', (ev) => {
-  if (!PHOTO.on || !PHOTO.drag) return;
-  PHOTO.yaw -= (ev.clientX - PHOTO.drag.x) * 0.006; PHOTO.pitch = clamp(PHOTO.pitch + (ev.clientY - PHOTO.drag.y) * 0.005, -0.3, 1.45);
-  PHOTO.drag = { x: ev.clientX, y: ev.clientY };
-});
-window.addEventListener('pointerup', () => { PHOTO.drag = null; });
-window.addEventListener('wheel', (ev) => { if (PHOTO.on) PHOTO.dist = clamp(PHOTO.dist * (ev.deltaY > 0 ? 1.1 : 0.9), 1.2, 30); }, { passive: true });
 
 // ================= seed codes (daily and shared rifts) =================
 const MOD_L = { swift: 'S', brutal: 'B', horde: 'H', elite: 'E', glass: 'G', dark: 'L', volatile: 'V', drain: 'D', frenzy: 'F' };

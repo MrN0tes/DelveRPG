@@ -36,7 +36,7 @@ function padRumble(p) { // p: milliseconds, or a [buzz, gap, buzz] pattern as na
   const strong = peak >= 100 ? 1 : peak >= 50 ? 0.7 : peak >= 30 ? 0.35 : 0, weak = peak >= 100 ? 0.8 : peak >= 50 ? 0.6 : 0.4;
   try { const r = act.playEffect('dual-rumble', { startDelay: 0, duration: Math.max(40, Math.min(400, ms * 1.6)), strongMagnitude: strong, weakMagnitude: weak }); if (r && r.catch) r.catch(() => {}); } catch (err) { /* unsupported */ }
 }
-function padRoot() { return OSK.el ? OSK.el : !$('#dlg').hidden ? $('#dlg') : !$('#share').hidden ? $('#share') : !$('#ending').hidden ? $('#ending') : !$('#panel').hidden ? $('#panel') : !$('#title').hidden ? $('#title') : !$('#death').hidden ? $('#death') : PHOTO.on ? $('#photo') : null; }
+function padRoot() { return OSK.el ? OSK.el : !$('#dlg').hidden ? $('#dlg') : !$('#share').hidden ? $('#share') : !$('#ending').hidden ? $('#ending') : !$('#panel').hidden ? $('#panel') : !$('#title').hidden ? $('#title') : !$('#death').hidden ? $('#death') : null; }
 function padFocusables() {
   const root = padRoot();
   if (!root) return [];
@@ -94,20 +94,6 @@ function oskClose(commit) {
   if (t && document.contains(t)) { if (commit) t.dispatchEvent(new Event('change', { bubbles: true })); if (document.contains(t)) t.focus(); }
 }
 document.addEventListener('click', (ev) => { const b = ev.target && ev.target.closest && ev.target.closest('[data-osk]'); if (b && OSK.el) oskKey(b.dataset.osk); });
-// ---- photo mode: fly, orbit, zoom, lens and filters without a mouse ----
-function padPhoto(g, b, hit, lx, ly, rx, ry, dt) {
-  const k = 5 * dt;
-  PHOTO.tx += (Math.cos(PHOTO.yaw) * lx + Math.sin(PHOTO.yaw) * ly) * k; PHOTO.tz += (-Math.sin(PHOTO.yaw) * lx + Math.cos(PHOTO.yaw) * ly) * k;
-  PHOTO.yaw -= rx * dt * 2.2 * SET.sens; PHOTO.pitch = clamp(PHOTO.pitch + (SET.padInvY ? -ry : ry) * dt * 1.5 * SET.sens, -0.3, 1.45);
-  const lt = g.buttons[6] ? g.buttons[6].value : 0, rt = g.buttons[7] ? g.buttons[7].value : 0;
-  PHOTO.ty = clamp(PHOTO.ty + (rt - lt) * k * 0.6, 0.2, 8);
-  if (b[4]) PHOTO.dist = clamp(PHOTO.dist * (1 + dt * 1.4), 1.2, 30); if (b[5]) PHOTO.dist = clamp(PHOTO.dist * (1 - dt * 1.4), 1.2, 30);
-  const fov = (b[12] ? -1 : 0) + (b[13] ? 1 : 0); if (fov) { PHOTO.fov = clamp(PHOTO.fov + fov * dt * 30, 20, 90); const r = $('#phFov'); if (r) r.value = PHOTO.fov; }
-  if (hit(14) || hit(15)) { const ks = Object.keys(FILTERS), i = ks.indexOf(PHOTO.filter); applyFilter(ks[(i + (hit(15) ? 1 : ks.length - 1)) % ks.length]); renderPhotoBar(); }
-  if (hit(0)) { const u = captureFrame(); if (u) { sfx('page'); showShare(u, 'Photo'); } }
-  if (hit(1) || hit(9)) exitPhoto();
-}
-const padPhotoHelp = () => `Sticks move and orbit · ${padGlyph(4)} / ${padGlyph(5)} zoom · ${padGlyph(6)} / ${padGlyph(7)} lower and raise · D-pad: lens and filter · ${padGlyph(0)} capture · ${padGlyph(1)} done`;
 // the element a stick should scroll: the nearest scrolling box around the focused control, else the panel body
 function padScroller(root) {
   for (let n = document.activeElement; n && n !== document.body && root.contains(n); n = n.parentElement) if (n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n;
@@ -125,8 +111,7 @@ function pollPad(dt) {
   if (any && !pad.on) { pad.on = true; if (touchMode) setTouchMode(false); }
   if (!pad.on) { pad.prev = b; return; }
   pad.g = g; pad.kind = padKindOf(g.id || ''); padLabels();
-  const ui = !$('#panel').hidden || !$('#title').hidden || !$('#death').hidden || !$('#dlg').hidden || !$('#share').hidden || !$('#ending').hidden || PHOTO.on;
-  if (PHOTO.on && $('#share').hidden && !OSK.el) { pad.atk = false; stick.x = stick.y = 0; padPhoto(g, b, hit, lx, ly, rx, ry, dt); pad.prev = b; return; }
+  const ui = !$('#panel').hidden || !$('#title').hidden || !$('#death').hidden || !$('#dlg').hidden || !$('#share').hidden || !$('#ending').hidden;
   if (ui) {
     pad.atk = false; stick.x = stick.y = 0;
     if (OSK.el) { // typing: X deletes, Y is space, L3 shifts, Start finishes, B cancels
@@ -141,7 +126,7 @@ function pollPad(dt) {
     if ((mx || my) && pad.navT <= 0) { padMove(mx, my); pad.navT = was.some(Boolean) && pad.navT > -0.05 ? 0.12 : 0.28; }
     if (!mx && !my) pad.navT = 0;
     if (hit(0)) { const f = document.activeElement; if (f && !OSK.el && ((f.tagName === 'INPUT' && (!f.type || f.type === 'text' || f.type === 'search')) || (f.tagName === 'TEXTAREA' && !f.readOnly))) oskOpen(f); else if (f && f !== document.body && f.click) f.click(); else { const l = padFocusables(); if (l[0]) l[0].focus(); } }
-    if (hit(1) && OSK.el) { /* handled above */ } else if (hit(1)) { if (!$('#dlg').hidden) dlgNext(); else if (!$('#share').hidden) $('#share').hidden = true; else if (PHOTO.on) exitPhoto(); else if (!$('#panel').hidden) closePanel(); else if (!$('#title').hidden && started) resume(); }
+    if (hit(1) && OSK.el) { /* handled above */ } else if (hit(1)) { if (!$('#dlg').hidden) dlgNext(); else if (!$('#share').hidden) $('#share').hidden = true; else if (!$('#panel').hidden) closePanel(); else if (!$('#title').hidden && started) resume(); }
     if (!OSK.el) { if (hit(4)) padTab(-1); if (hit(5)) padTab(1); }
     if (hit(9) && !OSK.el && !$('#title').hidden && started) resume();
     pad.prev = b; return;
