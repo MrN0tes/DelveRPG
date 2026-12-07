@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Delve RPG: a free browser action RPG with endless dungeons</title>
+<title>Delve RPG</title>
 <meta name="description" content="Delve RPG is a free 3D dungeon crawler that runs in your browser. Four classes, 100 enemy types, bosses every fifth floor, loot, crafting and a home you build from a shack into a keep. No download, no account; works on phones and offline.">
 <!-- Online parties through Firebase (names in Firestore, party rooms in the Realtime Database). This web config is public by design;
      firebase/*.rules guard the data. Remove it and the game is single-player. Run ./build.sh after changing it. -->
@@ -7,7 +7,7 @@
 <link rel="canonical" href="https://mrn0tes.github.io/DelveRPG/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Delve RPG">
-<meta property="og:title" content="Delve RPG: a free browser action RPG with endless dungeons">
+<meta property="og:title" content="Delve RPG">
 <meta property="og:description" content="Delve through endless procedurally generated floors, bring loot home, craft at your bench, and grow your shack into a keep. Free, in your browser, no download.">
 <meta property="og:url" content="https://mrn0tes.github.io/DelveRPG/">
 <meta property="og:image" content="https://mrn0tes.github.io/DelveRPG/press/hearthdeep-social.jpg">
@@ -16,7 +16,7 @@
 <meta property="og:image:alt" content="A mage stands on the cobbled path of the lamplit village of Hearthdeep">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:creator" content="@JAndersonTech">
-<meta name="twitter:title" content="Delve RPG: a free browser action RPG with endless dungeons">
+<meta name="twitter:title" content="Delve RPG">
 <meta name="twitter:description" content="Endless dungeons, four classes, 100 enemy types, loot, crafting and a home to build. Free in your browser.">
 <meta name="twitter:image" content="https://mrn0tes.github.io/DelveRPG/press/hearthdeep-social.jpg">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Delve RPG","alternateName":"JAT Dungeon Crawler","url":"https://mrn0tes.github.io/DelveRPG/","image":"https://mrn0tes.github.io/DelveRPG/press/hearthdeep-social.jpg","description":"A free 3D action RPG that runs in the browser: endless procedurally generated dungeons, four classes, 100 enemy types, bosses, loot, crafting and an upgradable home.","genre":["Action RPG","Dungeon crawler","Roguelite"],"gamePlatform":["Web browser","Android","iOS","Windows","macOS","Linux"],"applicationCategory":"Game","operatingSystem":"Any","playMode":"SinglePlayer","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Jeremy Anderson","url":"https://jeremyanderson.tech/"},"publisher":{"@type":"Organization","name":"Jeremy Anderson Tech","url":"https://jeremyanderson.tech/"}}</script>
@@ -7378,16 +7378,17 @@ document.addEventListener('click', (ev) => {
 // --- the server picker: shown after choosing a save, with live player counts for each server ---
 const SERVERS = [['srv01', 'Server1'], ['srv02', 'Server2'], ['srv03', 'Server3']], SERVER_MAX = 8;
 const serverName = (code) => (SERVERS.find((s) => s[0] === code) || [])[1] || String(code).toUpperCase();
-const PICK = { on: false, counts: {}, off: [], busy: '' };
-function serverPick() {
-  if (!fbConfig()) return; // this copy of the game has no online play
-  PICK.on = true; PICK.busy = ''; $('#servers').hidden = false;
+const PICK = { on: false, counts: {}, off: [], busy: '', then: null };
+function serverPick(then) { // then: what to do once on a server (or at once, where this copy has no online play)
+  if (!fbConfig()) { if (then) then(); return; }
+  PICK.on = true; PICK.busy = ''; PICK.then = then || null; $('#servers').hidden = false;
   if (ONLINE.ready) serverWatch(); else serverDraw();
 }
 function serverWatch() { // each server's player list, live, while the picker is open
   if (PICK.on && !PICK.off.length && FB.rtdb) for (const [code] of SERVERS) PICK.off.push(FB.D.onValue(FB.D.ref(FB.rtdb, `rooms/${code}/peers`), (s) => { PICK.counts[code] = s.exists() ? Object.keys(s.val()).length : 0; serverDraw(); }));
   serverDraw();
 }
+function serverJoined() { const f = PICK.then; PICK.then = null; serverClose(); if (f) f(); }
 function serverClose() { PICK.on = false; for (const f of PICK.off) f(); PICK.off = []; $('#servers').hidden = true; }
 function serverDraw() {
   if (!PICK.on) return;
@@ -7400,15 +7401,15 @@ function serverDraw() {
   }).join('');
 }
 async function serverChoose(code) {
-  if (ONLINE.code === code && ONLINE.party) { serverClose(); return; }
+  if (ONLINE.code === code && ONLINE.party) { serverJoined(); return; }
   PICK.busy = code; serverDraw();
   await partyJoin(code);
   PICK.busy = '';
-  if (ONLINE.party && ONLINE.code === code) serverClose(); else serverDraw();
+  if (ONLINE.party && ONLINE.code === code) serverJoined(); else serverDraw();
 }
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest && ev.target.closest('#servers [data-srv], #srvBack'); if (!b || b.disabled) return;
-  if (b.id === 'srvBack') { partyLeave(true); serverClose(); backToTitle(); return; }
+  if (b.id === 'srvBack') { PICK.then = null; partyLeave(true); serverClose(); backToTitle(); return; }
   serverChoose(b.dataset.srv);
 });
 
@@ -7827,10 +7828,12 @@ function begin() {
   setTouchMode(touchMode || window.matchMedia('(pointer: coarse)').matches);
   $('#touch').hidden = !touchMode;
   hud(); save();
+  serverPick(enterVillage); // online: the server first; the class choice and first hints wait until you are on one
+}
+function enterVillage() {
   if (!S.cls) openPanel('class');
   else if (S.runs === 0 && S.kills === 0) hint('move');
   if (S.cls) announcePendingRift();
-  serverPick(); // online: which server to play on (or solo)
 }
 function freshHero() {
   S = newSave(); uid = 1; RUN = null; P.dead = false;

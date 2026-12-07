@@ -122,10 +122,12 @@ function begin() {
   setTouchMode(touchMode || window.matchMedia('(pointer: coarse)').matches);
   $('#touch').hidden = !touchMode;
   hud(); save();
+  serverPick(enterVillage); // online: the server first; the class choice and first hints wait until you are on one
+}
+function enterVillage() {
   if (!S.cls) openPanel('class');
   else if (S.runs === 0 && S.kills === 0) hint('move');
   if (S.cls) announcePendingRift();
-  serverPick(); // online: which server to play on (or solo)
 }
 function freshHero() {
   S = newSave(); uid = 1; RUN = null; P.dead = false;

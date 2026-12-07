@@ -6832,16 +6832,17 @@ document.addEventListener('click', (ev) => {
 // --- the server picker: shown after choosing a save, with live player counts for each server ---
 const SERVERS = [['srv01', 'Server1'], ['srv02', 'Server2'], ['srv03', 'Server3']], SERVER_MAX = 8;
 const serverName = (code) => (SERVERS.find((s) => s[0] === code) || [])[1] || String(code).toUpperCase();
-const PICK = { on: false, counts: {}, off: [], busy: '' };
-function serverPick() {
-  if (!fbConfig()) return; // this copy of the game has no online play
-  PICK.on = true; PICK.busy = ''; $('#servers').hidden = false;
+const PICK = { on: false, counts: {}, off: [], busy: '', then: null };
+function serverPick(then) { // then: what to do once on a server (or at once, where this copy has no online play)
+  if (!fbConfig()) { if (then) then(); return; }
+  PICK.on = true; PICK.busy = ''; PICK.then = then || null; $('#servers').hidden = false;
   if (ONLINE.ready) serverWatch(); else serverDraw();
 }
 function serverWatch() { // each server's player list, live, while the picker is open
   if (PICK.on && !PICK.off.length && FB.rtdb) for (const [code] of SERVERS) PICK.off.push(FB.D.onValue(FB.D.ref(FB.rtdb, `rooms/${code}/peers`), (s) => { PICK.counts[code] = s.exists() ? Object.keys(s.val()).length : 0; serverDraw(); }));
   serverDraw();
 }
+function serverJoined() { const f = PICK.then; PICK.then = null; serverClose(); if (f) f(); }
 function serverClose() { PICK.on = false; for (const f of PICK.off) f(); PICK.off = []; $('#servers').hidden = true; }
 function serverDraw() {
   if (!PICK.on) return;
@@ -6854,15 +6855,15 @@ function serverDraw() {
   }).join('');
 }
 async function serverChoose(code) {
-  if (ONLINE.code === code && ONLINE.party) { serverClose(); return; }
+  if (ONLINE.code === code && ONLINE.party) { serverJoined(); return; }
   PICK.busy = code; serverDraw();
   await partyJoin(code);
   PICK.busy = '';
-  if (ONLINE.party && ONLINE.code === code) serverClose(); else serverDraw();
+  if (ONLINE.party && ONLINE.code === code) serverJoined(); else serverDraw();
 }
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest && ev.target.closest('#servers [data-srv], #srvBack'); if (!b || b.disabled) return;
-  if (b.id === 'srvBack') { partyLeave(true); serverClose(); backToTitle(); return; }
+  if (b.id === 'srvBack') { PICK.then = null; partyLeave(true); serverClose(); backToTitle(); return; }
   serverChoose(b.dataset.srv);
 });
 
@@ -7281,10 +7282,12 @@ function begin() {
   setTouchMode(touchMode || window.matchMedia('(pointer: coarse)').matches);
   $('#touch').hidden = !touchMode;
   hud(); save();
+  serverPick(enterVillage); // online: the server first; the class choice and first hints wait until you are on one
+}
+function enterVillage() {
   if (!S.cls) openPanel('class');
   else if (S.runs === 0 && S.kills === 0) hint('move');
   if (S.cls) announcePendingRift();
-  serverPick(); // online: which server to play on (or solo)
 }
 function freshHero() {
   S = newSave(); uid = 1; RUN = null; P.dead = false;
