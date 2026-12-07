@@ -131,7 +131,7 @@ function isPaused() { return !started || Panel.kind !== null || !$('#title').hid
 function openPanel(kind, tab) {
   Panel.kind = kind; Panel.sel = null;
   rebinding = null;
-  Panel.tab = tab || { settings: 'game', online: 'week', bag: 'gear', home: 'home', smith: 'buy', trader: 'buy', alch: 'buy', delve: 'delve', elder: 'tasks', class: 'class', codex: 'ach' }[kind];
+  Panel.tab = tab || { settings: 'game', online: 'party', bag: 'gear', home: 'home', smith: 'buy', trader: 'buy', alch: 'buy', delve: 'delve', elder: 'tasks', class: 'class', codex: 'ach' }[kind];
   $('#pClose').hidden = kind === 'class';
   if (kind === 'elder' && !S.quest && !S.questOffers) S.questOffers = makeQuestOffers();
   Panel.abandon = false;
@@ -273,8 +273,8 @@ function renderPanel() {
     }
     case 'credits': { title = 'Credits'; sub = ''; body = creditsHtml(); break; }
     case 'online': {
-      title = 'Online'; sub = !ONLINE.ready ? 'Not connected' : ONLINE.party ? `Party ${ONLINE.code.toUpperCase()}` : canParty() ? 'Leaderboards, ghosts and parties' : 'Leaderboards and ghosts';
-      tabs = !ONLINE.ready ? [] : [...(hasDaily() ? [['day', 'Daily Rift']] : []), ['week', 'Weekly Rift'], ['deep', 'Deepest'], ...(canParty() ? [['party', 'Party']] : [])];
+      title = 'Online'; sub = !ONLINE.ready ? 'Not connected' : ONLINE.party ? `Party ${ONLINE.code.toUpperCase()}` : 'Play with friends';
+      tabs = [];
       body = '<p class="hint">Loading\u2026</p>';
       const want = p.tab, tk = (p.onlineTk = (p.onlineTk || 0) + 1);
       onlineHtml(want).then((h) => { if (Panel.kind === 'online' && Panel.tab === want && p.onlineTk === tk) $('#pBody').innerHTML = h; });

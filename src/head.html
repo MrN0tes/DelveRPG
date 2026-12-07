@@ -1,10 +1,8 @@
 <title>Delve RPG: a free browser action RPG with endless dungeons</title>
 <meta name="description" content="Delve RPG is a free 3D dungeon crawler that runs in your browser. Four classes, 100 enemy types, bosses every fifth floor, loot, crafting and a home you build from a shack into a keep. No download, no account; works on phones and offline.">
-<!-- Online play through Firebase (leaderboards in Firestore, parties in the Realtime Database). This web config is public by design;
-     firebase/*.rules guard the data. Remove it to fall back to the Laravel server below. Run ./build.sh after changing either. -->
+<!-- Online parties through Firebase (names in Firestore, party rooms in the Realtime Database). This web config is public by design;
+     firebase/*.rules guard the data. Remove it and the game is single-player. Run ./build.sh after changing it. -->
 <meta name="delve-firebase" content='{"apiKey":"AIzaSyBx76oO367BIUH7r1kr7JTM7uXdO4dt6tQ","authDomain":"delverpg.firebaseapp.com","databaseURL":"https://delverpg-default-rtdb.firebaseio.com","projectId":"delverpg","storageBucket":"delverpg.firebasestorage.app","messagingSenderId":"266665789210","appId":"1:266665789210:web:1939b308f11ec62a250ea3"}'>
-<!-- Leaderboard server (server/ in the repository). Put its address here, e.g. https://play.example.com, then run ./build.sh. Empty = offline. -->
-<meta name="hearthdeep-api" content="">
 <link rel="canonical" href="https://mrn0tes.github.io/DelveRPG/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Delve RPG">
