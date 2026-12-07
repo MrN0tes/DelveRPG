@@ -117,6 +117,7 @@ function populate() {
   if (chance(0.5)) addNode(L.start.x - 2, L.start.z + 1.5, 'herb');
 }
 function loadDungeon(depth) {
+  coopFloorReset();
   clearWorld(); spinners = [];
   bossRef = null; $('#bossBar').hidden = true;
   LV = RUN.mode === 'arena' ? genArena(depth) : seededLevel(() => genDungeon(depth)); RUN.depth = depth; RUN.phoenixUsed = false; RUN.shrine = null; RUN.ambush = null;
@@ -134,6 +135,7 @@ function loadDungeon(depth) {
   buildDungeonVisuals();
   P.x = LV.start.x; P.z = LV.start.z; P.kx = P.kz = 0;
   seededLevel(() => populate());
+  coopFloorStart();
   lightForView(); setMusic('dng:' + B.id); questEvent('depth', depth);
   P.u.uRim.value.set(B.torch).multiplyScalar(0.12);
   const before = ST ? ST.maxHp : 0;

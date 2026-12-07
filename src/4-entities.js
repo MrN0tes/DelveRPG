@@ -177,6 +177,7 @@ function spawnEnemy(arch, x, z, o = {}) {
   world.add(e.mesh);
   if (e.leader) e.label = addLabel(e.name, x, 3, z, 'lead', e);
   else if (e.champ) e.label = addLabel(e.name, x, 3, z, 'champ', e);
+  if (coopSpawned(e)) return e; // in a party, only the game running the foes makes new ones
   enemies.push(e);
   return e;
 }
@@ -247,7 +248,8 @@ function steer(e, dist) {
 }
 function enemyFire(e, a, o = {}) {
   const B = biomeOf(RUN.depth);
-  spawnProj({ x: e.x + Math.sin(a) * (e.r + 0.2), z: e.z + Math.cos(a) * (e.r + 0.2), a, spd: o.spd || 9, dmg: o.dmg || e.dmg, owner: 'e', size: o.size || 0.2, col: o.col || B.bolt, src: e, life: o.life || 3 });
+  const s = { x: e.x + Math.sin(a) * (e.r + 0.2), z: e.z + Math.cos(a) * (e.r + 0.2), a, spd: o.spd || 9, dmg: o.dmg || e.dmg, owner: 'e', size: o.size || 0.2, col: o.col || B.bolt, src: e, life: o.life || 3 };
+  spawnProj(s); coopShot(s);
 }
 function updEnemy(e, dt) {
   const dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz);
@@ -378,6 +380,10 @@ function updEnemy(e, dt) {
   e.kx *= Math.pow(0.0015, dt); e.kz *= Math.pow(0.0015, dt);
   e.x += (mx + e.kx) * dt; e.z += (mz + e.kz) * dt;
   if (collide(e) && e.charging > 0) { e.charging = 0; }
+  enemyLook(e, dt, mx, mz);
+}
+// how a foe looks this frame, from how it moved (mx, mz): also used to draw a party host's foes (see coopFollow)
+function enemyLook(e, dt, mx, mz) {
   // visuals
   e.bob += dt * (Math.abs(mx) + Math.abs(mz) > 0.1 ? 9 : 2);
   e.mesh.position.set(e.x, Math.abs(Math.sin(e.bob)) * 0.08 + (e.hopY || 0), e.z);
@@ -560,6 +566,7 @@ function bossPattern(e, p, p2) {
 
 // ================= telegraphs =================
 function telegraph(x, z, r, T, dmg, o) {
+  if (coopTele(x, z, r, T, dmg, o)) return { x, z, r, t: 0, T, dmg, o: { visualOnly: true }, col: 0 }; // a party follower: the host's marker arrives instead
   const col = o.col || TELE_COL;
   const tm = teleMats(col);
   const disc = new THREE.Mesh(G.disc, tm[0]), fill = new THREE.Mesh(G.disc, tm[1]), ring = new THREE.Mesh(G.ring, tm[2]);
@@ -700,6 +707,7 @@ function comboBurst(e, r, col, mult, el) {
 }
 function damageEnemy(e, d, crit, kb, nx, nz, proc, kind) {
   if (e.dead) return;
+  if (coopFollower() && !COOP.applying) { coopHit(e, d, crit, kb, nx, nz, proc, kind); return; } // a party host's foe: the blow goes to the host
   wake(e);
   let m = 1 - e.arm;
   const el = elemOf(kind), rm = resOf(el); m *= rm;
@@ -721,7 +729,7 @@ function damageEnemy(e, d, crit, kb, nx, nz, proc, kind) {
   if (combo) { floatNum(e.x, e.h * e.scale + 1.1, e.z, combo[0] + '!', 'crit'); sfx('crit'); addHitStop(0.05); novaFx(e.x, e.z, 2.2, 0.4, combo[2] === 'cold' ? 'frost' : combo[2], combo[1]); if (combo[2] === 'cold') iceFx(e.x, e.z, 1.2, 6); if (combo[3]) comboBurst(e, combo[3], combo[1], combo[4], combo[2]); else burst(e.x, 0.9, e.z, combo[1], 12, 4, 0.14); stat('combos'); }
   if (kb && !e.boss && e.ai !== 'totem') { const k = kb * (e.arch === 'brute' || e.arch === 'warden' ? 0.4 : 1) * (e.leader ? 0.5 : 1); e.kx += nx * k * 2.2; e.kz += nz * k * 2.2; }
   ensureBar(e);
-  if (proc) {
+  if (proc && !COOP.applying) { // a friend's blow (COOP.applying) brought its own on-hit effects
     burst(e.x, 0.9, e.z, e.color, 4, 3, 0.1);
     sfx('hit');
     if (ST.ls > 0) healPlayer(d * ST.ls / 100, true);
@@ -740,6 +748,7 @@ function chainLightning(src, d) {
 function killEnemy(e, noLoot) {
   if (e.dead) return;
   e.dead = true;
+  coopKilled(e, noLoot);
   burst(e.x, 0.8, e.z, e.color, e.boss ? 40 : 12, e.boss ? 9 : 5, e.boss ? 0.28 : 0.15);
   if (e.owner) e.owner.minions = Math.max(0, (e.owner.minions || 1) - 1);
   if (e.exploded) disposeEnemy(e); else addCorpse(e);
@@ -784,6 +793,7 @@ function tryParry(src) {
   return true;
 }
 function hurtPlayer(d, src) {
+  if (coopHurtFriend(d, src)) return; // a party host's foe striking a friend
   if (src && P.dodgeT > 0 && !P.perfect && LV.type === 'dungeon' && !P.dead) perfectRoll();
   if (P.iframes > 0 || P.dead || LV.type !== 'dungeon') return;
   if (tryParry(src)) return;
