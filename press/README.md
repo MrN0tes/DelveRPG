@@ -14,7 +14,7 @@ Everything here is free to use in articles, videos, streams and posts about the 
 | **Play** | <https://cptnope.github.io/JAT-Dungeon-Crawler/> · <https://cptnope.itch.io/hearthdeep> |
 | **Source** | <https://github.com/CptNope/JAT-Dungeon-Crawler> |
 | **Engine** | three.js r186, plain JavaScript, no other dependencies |
-| **Input** | Keyboard and mouse, gamepad, touch |
+| **Input** | Keyboard and mouse, touch |
 | **Trailer** | <https://youtu.be/8v9lQYWu2EQ> |
 | **Short** | <https://youtube.com/shorts/ocO4_51wA04> |
 | **Website** | <https://jeremyanderson.tech/> |
@@ -33,7 +33,7 @@ Hearthdeep is a village on the lip of a hole with no bottom. You delve through e
 - A full action RPG that loads in a browser tab in a few seconds; the whole game is under half a megabyte to download, compressed.
 - No art or audio files: textures, creatures, sound effects and the score are all procedural.
 - Challenge links: every rift has a seed code, and a link drops a friend into the same floors.
-- Online with friends, no account: parties of up to eight share the village and the same rift, with Daily and Weekly Rift leaderboards and ghost races.
+- Online with friends, no account: parties of up to eight share the village and fight the same monsters together in rifts.
 - Accessibility built in: colour-blind palettes, interface scaling, reduce-motion, three difficulties, key rebinding, screen-reader roles.
 - Open source, with a headless autoplay bot that plays every class through the game as a test.
 

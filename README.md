@@ -8,7 +8,7 @@
 
 ### [▶ Play now](https://mrn0tes.github.io/DelveRPG/) · [Original on itch.io](https://cptnope.itch.io/hearthdeep) · [❤ Donate to the original](https://cptnope.itch.io/hearthdeep/donate)
 
-No download, no account. Keyboard and mouse, gamepad or touch. Installs to a phone's home screen and plays offline.
+No download, no account. Keyboard and mouse or touch. Installs to a phone's home screen and plays offline.
 
 🎬 [Watch the trailer](https://youtu.be/8v9lQYWu2EQ) · [the Short](https://youtube.com/shorts/ocO4_51wA04)
 
@@ -82,10 +82,8 @@ Every key below can be rebound in **Settings → Controls** (arrow keys, Shift a
 | I | Bag, materials, character sheet |
 | K | Talents |
 | C | Codex: achievements, story, bestiary, records, run card, save backup |
-| P | Photo mode (orbit, lens, filters, capture) |
 | Esc | Menu |
 | `` ` `` or F3 | Performance readout |
-| Gamepad | Left stick moves, right stick aims; A attack (or RT), B roll, X use, Y draught; LB / RB / LT skills; R3 lock on or next, d-pad left lock on or release; d-pad up greater draught, down portal scroll; L3 camera zoom (and accepts an on-screen offer such as a challenge link); Start menu (Codex, Photo mode, settings), View bag and talents. In menus the d-pad or stick moves, A presses, B closes, LB / RB change tabs, the right stick scrolls, and A on a text box opens an on-screen keyboard. Photo mode: sticks fly and orbit, LB / RB zoom, triggers lower and raise, d-pad lens and filter, A capture. Button names on screen follow the controller in hand (Xbox, PlayStation or Nintendo), hits rumble where the browser supports it, an unplugged controller pauses the game, and Settings can invert the look stick in Photo mode |
 | Touch | Left stick moves; Strike aims for you (it sticks to your target and prefers foes in the direction you push); skill, lock and utility buttons around the thumbs; short vibrations on hits, level-ups and boss kills |
 
 </details>
@@ -111,7 +109,7 @@ Every key below can be rebound in **Settings → Controls** (arrow keys, Shift a
 - **Extract and imprint**: with an Artificer's Table, extract a legendary at the Workshop to learn its power for good, then imprint any learned power onto rare or epic gear for essence, sigils and gold.
 - **Presentation**: boss title cards with letterboxing, a slow flyover of the village behind the title menu, loading tips between floors, credits, biome ambience (drips, spore pops, magma rumble, ice wind, void whispers, clockwork ticking, a heartbeat in the Bloodroot) and birds or crickets in town, footsteps that change with the ground underfoot.
 
-- **Overhead view**: an angled camera over your hero; zoom with the mouse wheel, or step through close, default and far with L3 on a controller.
+- **Overhead view**: an angled camera over your hero; zoom with the mouse wheel.
 - **Graphics**: golden-hour town with sun shadows, sky dome and image-based light; torch-lit dungeons where the lantern casts shadows and the nearest wall torches flicker as real lights; HDR bloom, ACES tone mapping, colour grade and vignette; procedurally generated stone, brick, cobble, grass, wood, shingle and plaster textures with normal maps; wind-blown grass, biome particles (dust, spores, embers, snow, void sparks) and torch flames; arm and leg animation for every creature. High, Medium and Low quality presets, with automatic step-down on slow devices.
 
 - **Combat feel**: hit-stop and camera shake on heavy blows (shake can be turned off), three-hit combos with real swing animations, weapon trails, shockwave rings, flinch and stagger, corpses that topple and sink, lock-on targeting with camera framing, FOV kick on rolls and dashes.
@@ -128,7 +126,7 @@ Every key below can be rebound in **Settings → Controls** (arrow keys, Shift a
 - **Story**: Elder Maren tells an eight-chapter tale as you slay each biome's keeper, sixteen pages of Aldric's journal lie in the deep, and the first time you reach depth 40 the last keeper is the Hollow King, with an ending. The deep goes on after it.
 - **Elements and combos**: weapons hit physical (staves arcane); Ember Nova and Meteor burn, Blink freezes, Rain of Arrows is lightning. Every biome resists some elements and fears others. Chill a chilled foe to freeze it; a critical or heavy hit shatters a frozen foe; fire on a chilled foe is a thermal shock; lightning on a burning foe overloads.
 - **Perfect rolls and parries**: roll through a blow at the last moment, or swing into an enemy's strike as it lands, for a guaranteed critical (and, for rolls, a moment of slow motion and shorter cooldowns).
-- **Sharing**: a run card image of your hero and records, a photo mode, and rift seed codes (a daily code everyone shares, or any code a friend sends). On a web host a code travels as a challenge link (`?rift=HD-4-SB-1A2B3C`) that leaves the rift waiting at the Delve for whoever opens it. Every rift now has a seed of its own, so any run can be shared after the fact, and ordinary rifts draw their guardian from all five instead of always meeting the first.
+- **Sharing**: a run card image of your hero and records, and rift seed codes (a daily code everyone shares, or any code a friend sends). On a web host a code travels as a challenge link (`?rift=HD-4-SB-1A2B3C`) that leaves the rift waiting at the Delve for whoever opens it. Every rift now has a seed of its own, so any run can be shared after the fact, and ordinary rifts draw their guardian from all five instead of always meeting the first.
 - **Rift Trials**: three-floor timed runs from the Delve with one to three modifiers (Swift, Brutal, Horde, Elite, Glass, Lightless, Volatile, Draining, Frenzied) and a Rift Guardian sealing the last floor. Beat par to unlock the next tier and double the rift shards.
 - **Weekly Rift**: the same seeded floors and modifiers for everyone each week, with your best time recorded.
 - **The Pit**: endless arena waves that grow deeper, with a pack leader every fifth wave and a Pit Champion every tenth; leave between waves to keep your winnings, and falling there costs no gold.
@@ -186,20 +184,18 @@ src/            game source (edit these)
   5f-modes.js   rift trials, weekly rift, the Pit, the caravan
   5g-story.js   chapters, journal pages, dialogue, the Hollow King and the ending
   6b-meta-ui.js class choice, talents, gems and sockets, yard, codex, save slots and export
-  6c-pad.js     gamepad play and menu navigation
-  6d-share.js   run card, photo mode, rift seed codes
+  6d-share.js   run card, rift seed codes
   4d-vfx.js     shader spell effects, lightning, ice, spell light, water and lava, gear on the hero
   5h-endgame.js Paragon, Ancient and Primal gear, Rift Guardians, seasonal festivals
   6e-settings.js settings, accessibility palettes, difficulty, key bindings, credits
   6f-online.js  online parties and display names (Firebase)
+  6g-coop.js    shared monsters for a party in the same rift
   sw.js         offline cache for the hosted build (version stamped by build.sh)
   6-ui.js       HUD and all panels (shops, home, crafting, bag)
   7-main.js     input, look controls, title menu, loop, adaptive quality, boot
   head.html / body.html
 build.sh        assembles game.js, index.html, sw.js and dist/hearthdeep.html
 tools/          autoplay bot, headless smoke test, press capture, itch.io packaging
-server/         the original game's Laravel API (not used by Delve RPG)
-wordpress/      WordPress plugin: the [hearthdeep] shortcode
 press/          press kit: fact sheet, screenshots, gameplay GIF, share image
 manifest.webmanifest, icons/   installable web app
 vendor/         three.js r186 (MIT, see THREE-LICENSE)
@@ -237,15 +233,9 @@ Draw calls are counted across every render pass in a frame (shadow maps, scene, 
 
 Enemy scaling was tuned against a simulated climb (one pass from depth 1, killing most of each floor, wearing rare gear of the current depth, no talents, gems or upgrades). With those assumptions a normal foe takes one or two hits to kill early and three to five by depth 40, a player survives about 25 hits from a common foe at depth 1 and about nine at depth 37, and a boss takes 15 to 25 seconds of plain attacks to kill up to depth 25. Talents, sets, gems and upgrades are the margin for going deeper. Past depth 25 an extra ramp builds steadily instead of jumping at once.
 
-## Online: your own server
+## Online play
 
-**Online play runs on Firebase.** The project's web config is the `delve-firebase` tag in `src/head.html`: players sign in anonymously, display names live in Firestore, and party rooms in the Realtime Database. The security rules are in `firebase/firestore.rules` and `firebase/database.rules.json`; paste them into the Firebase console (Firestore → Rules, Realtime Database → Rules) after changing them. Without the Firebase tag the game is single-player.
-
-`server/` (kept from the original Hearthdeep, not used by Delve RPG) is a small Laravel API that gives the game its online play on any web host: leaderboards (deepest descent, each week's fastest Weekly Rift with a ghost to race, and a Daily Rift board that starts fresh every day) and parties, where friends who share a five-character code see each other in the village and the same rift and can call each other into one. Each player still fights their own monsters. Players need no account; they choose a display name in the Online panel. Deploy it (the [server README](server/README.md) has the Cloudways steps), put its address in the `hearthdeep-api` meta tag in `src/head.html`, and run `./build.sh`. With the tag empty the game is single-player, as before.
-
-## On a WordPress site
-
-`wordpress/jat-hearthdeep/` is a plugin with one shortcode. Zip the folder, upload it under Plugins, and put `[hearthdeep]` on a page: the game appears in a responsive frame, with controllers and full screen allowed. It talks to the same leaderboard server as every other copy of the game. Saves live in each visitor's browser and are kept separately for each site the game is embedded on.
+**Online play runs on Firebase.** The project's web config is the `delve-firebase` tag in `src/head.html`: players sign in anonymously, display names live in Firestore, and party rooms in the Realtime Database. The security rules are in `firebase/firestore.rules` and `firebase/database.rules.json`; paste them into the Firebase console (Firestore → Rules, Realtime Database → Rules) after changing them. Without the Firebase tag the game is single-player. Friends in the same party rift fight one shared set of monsters: the first to arrive on a floor runs them (`src/6g-coop.js`).
 
 ## Press and sharing
 
