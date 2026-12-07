@@ -260,7 +260,7 @@ function newSave() {
     bossKills: 0, slain: [], best: 0, kills: 0, deaths: 0, waypoints: [1], shop: null,
     elixirs: { might: 0, stone: 0, swift: 0 }, rested: false, runs: 0,
     quest: null, questOffers: null, questsDone: 0,
-    cls: null, diff: 'normal', filter: 'none', loadouts: [null, null, null], learned: [], tal: {}, hints: {}, shards: 0, rift: { max: 1, best: {} }, arenaBest: 0, caravan: null, gems: {}, stats: {}, ach: {}, bestiary: {}, records: [], decor: {}, time: 0, pet: null, created: Date.now(),
+    cls: null, diff: 'normal', filter: 'none', learned: [], tal: {}, hints: {}, shards: 0, rift: { max: 1, best: {} }, arenaBest: 0, caravan: null, gems: {}, stats: {}, ach: {}, bestiary: {}, records: [], decor: {}, time: 0, pet: null, created: Date.now(),
   };
   return s;
 }
@@ -3364,7 +3364,6 @@ const TIPS = [
   'Fire on a chilled foe causes thermal shock for 50% more damage.',
   'Hold Alt to see the names of common items on the ground.',
   'The loot filter in Settings turns low items into Arcane Essence as you pick them up.',
-  'Loadouts in your Bag swap gear and talents in one press.',
   'An Artificer’s Table lets you extract a legendary power and imprint it onto rare or epic gear.',
   'Every fifth floor is a boss. Beat it to open a waypoint.',
   'Champions glow and hit harder, but drop better loot.',
@@ -4184,7 +4183,7 @@ function normalizeSave(s) {
   s.home = Object.assign(d.home, s.home); s.elixirs = Object.assign(d.elixirs, s.elixirs); s.equip = Object.assign(d.equip, s.equip);
   for (const k of ['tal', 'gems', 'stats', 'ach', 'bestiary', 'decor', 'hints']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
   if (!Array.isArray(s.records)) s.records = [];
-  if (!Array.isArray(s.loadouts) || s.loadouts.length !== 3) s.loadouts = [null, null, null];
+  delete s.loadouts; // a feature that is gone
   if (!Array.isArray(s.learned)) s.learned = [];
   if (typeof s.para !== 'number' || !(s.para >= 0)) s.para = 0;
   if (typeof s.pxp !== 'number' || !(s.pxp >= 0)) s.pxp = 0;
@@ -5839,14 +5838,13 @@ function renderPanel() {
   switch (p.kind) {
     case 'bag': {
       title = 'Bag'; sub = `Level ${S.level} delver`;
-      tabs = [['gear', 'Gear'], ['loadouts', 'Loadouts'], ['mats', 'Materials'], ['char', 'Character'], ['talents', `Talents${talPoints() ? ' (' + talPoints() + ')' : ''}`]];
+      if (!['gear', 'mats', 'talents', 'paragon'].includes(p.tab)) p.tab = 'gear';
+      tabs = [['gear', 'Gear'], ['mats', 'Materials'], ['talents', `Talents${talPoints() ? ' (' + talPoints() + ')' : ''}`]];
       if (S.level >= LVL_CAP) tabs.push(['paragon', `Paragon${paraFree() ? ' (' + paraFree() + ')' : ''}`]);
-      if (p.tab === 'gear') body = purseRow() + `<div class="inv"><section><h3>Equipped</h3>${eqHtml()}</section><section><h3>Bag<small>${S.inv.length}/${BAG_CAP}</small></h3>${S.inv.length ? cellsHtml(S.inv, 'inv', BAG_CAP) : '<p class="hint">Empty. Loot drops from foes, chests and bosses; walk over an item to pick it up.</p>'}<div class="acts" style="margin-top:10px"><button class="btn ghost" type="button" data-act="salvageJunk"${S.inv.some((q) => q.rarity <= 1) ? '' : ' disabled'}>Salvage all Common and Uncommon</button><button class="btn" type="button" data-act="equipBest"${S.inv.some((q) => SLOTS.includes(q.slot)) ? '' : ' disabled'} title="Wears the strongest mix of your gear, counting set bonuses, your class's weapons, gems and upgrades">Equip best</button></div></section><section class="detail">${detailFor(it, 'bag')}</section></div>`;
-      else if (p.tab === 'mats') body = matsHtml();
-      else if (p.tab === 'loadouts') body = loadoutsHtml();
+      if (p.tab === 'mats') body = matsHtml();
       else if (p.tab === 'paragon') body = paragonHtml();
       else if (p.tab === 'talents') body = talentsHtml();
-      else body = charHtml();
+      else body = purseRow() + `<div class="inv"><section><h3>Equipped</h3>${eqHtml()}</section><section><h3>Bag<small>${S.inv.length}/${BAG_CAP}</small></h3>${S.inv.length ? cellsHtml(S.inv, 'inv', BAG_CAP) : '<p class="hint">Empty. Loot drops from foes, chests and bosses; walk over an item to pick it up.</p>'}<div class="acts" style="margin-top:10px"><button class="btn ghost" type="button" data-act="salvageJunk"${S.inv.some((q) => q.rarity <= 1) ? '' : ' disabled'}>Salvage all Common and Uncommon</button><button class="btn" type="button" data-act="equipBest"${S.inv.some((q) => SLOTS.includes(q.slot)) ? '' : ' disabled'} title="Wears the strongest mix of your gear, counting set bonuses, your class's weapons, gems and upgrades">Equip best</button></div></section><section class="detail">${detailFor(it, 'bag')}</section></div>`;
       break;
     }
     case 'smith': {
@@ -5960,19 +5958,6 @@ function matsHtml() {
   const keys = Object.keys(MATS);
   return `${purseRow()}<div class="mats">${keys.map((k) => `<div class="mat"><i style="background:${MATS[k].c}"></i><span>${MATS[k].n}<small>${MATS[k].where}</small></span><b>${S.mats[k] || 0}</b></div>`).join('')}</div>
     <h3 style="margin-top:18px">Elixirs<small>drink them at the Delve gate</small></h3><div class="mats">${[['might', 'Elixir of Might'], ['stone', 'Elixir of Stoneskin'], ['swift', 'Elixir of the Gale']].map(([k, n]) => `<div class="mat"><i style="background:var(--brass)"></i><span>${n}</span><b>${S.elixirs[k]}</b></div>`).join('')}</div>`;
-}
-function charHtml() {
-  const s = ST, w = WEAPONS[s.wk];
-  const red = (s.armor / (s.armor + 40 + 9 * Math.max(1, S.best)) * 100).toFixed(0);
-  const rows = [
-    ['Damage per hit', fmt(s.dmg)], ['Weapon', `${w.n} · ${(w.cd / (1 + s.aspd / 100)).toFixed(2)}s`], ['Critical chance', s.crit.toFixed(1) + '%'], ['Critical damage', '+' + Math.round(50 + s.critd) + '%'],
-    ['Max health', fmt(s.maxHp)], ['Armor', `${fmt(s.armor)} (${red}% at depth ${Math.max(1, S.best)})`], ['Health per second', s.regen.toFixed(1)], ['Life steal', s.ls.toFixed(1) + '%'],
-    ['Move speed', '+' + Math.round(s.move) + '%'], ['Attack speed', '+' + Math.round(s.aspd) + '%'], ['Burn chance', Math.round(s.burn) + '%'], ['Chill chance', Math.round(s.chill) + '%'],
-    ['Gold found', '+' + Math.round(s.gold) + '%'], ['Magic find', '+' + Math.round(s.mf) + '%'],
-    S.level >= LVL_CAP ? ['Paragon', `${S.para || 0} (${fmt(S.pxp || 0)} / ${fmt(paraNeed(S.para || 0))})`] : ['Experience', `${fmt(S.xp)} / ${fmt(xpNeed(S.level))}`], ['Deepest depth', S.best], ['Foes slain', fmt(S.kills)], ['Bosses slain', S.bossKills], ['Descents', S.runs], ['Times fallen', S.deaths],
-  ];
-  const pw = Object.keys(s.powers).map((k) => LEGENDS.find((l) => l.power === k));
-  return `<div class="stats">${rows.map(([a, b]) => `<div class="stat"><span>${a}</span><b>${b}</b></div>`).join('')}</div>${pw.length ? `<h3 style="margin-top:16px">Legendary powers</h3>${pw.map((l) => `<p class="hint" style="color:var(--r4)">${esc(l.name)}: ${esc(l.desc)}</p>`).join('')}` : ''}`;
 }
 function homeHtml() {
   const restBtn = S.rested ? '<span class="hint">You are rested for your next descent.</span>' : '<button class="btn" type="button" data-act="rest">Sleep until morning</button>';
@@ -6135,10 +6120,6 @@ $('#panel').addEventListener('click', (ev) => {
   }
 });
 $('#pClose').addEventListener('click', closePanel);
-$('#panel').addEventListener('change', (ev) => { // renaming a loadout
-  const t = ev.target; if (!t.matches || !t.matches('.lo-name')) return;
-  const i = +t.dataset.k; if (S.loadouts[i]) { S.loadouts[i].name = t.value.trim().slice(0, 24) || `Loadout ${i + 1}`; save(); }
-});
 // ================= class choice =================
 function classHtml() {
   return `<p class="hint" style="margin:0 0 14px">${S.runs || S.kills ? 'The village has learned new ways while you were away. Pick the one that suits you; you keep your gear, and every level you have earned becomes a talent point.' : 'Every delver walks one of three paths. Each brings its own three skills and its own talents.'}</p>
@@ -6320,12 +6301,6 @@ function metaAct(d, it) {
       const c = imprintCost(it); if (!hasCost(c)) break;
       payCost(c); it.power = d.k; afterGear(); toast(`${it.name} now carries ${LEGENDS.find((l) => l.power === d.k).name}`, 'var(--r4)', true); sfx('gem'); break;
     }
-    case 'loSave': {
-      const i = +d.k; S.loadouts[i] = { name: S.loadouts[i] ? S.loadouts[i].name : `Loadout ${i + 1}`, eq: Object.fromEntries(SLOTS.map((s) => [s, S.equip[s] ? S.equip[s].id : null])), tal: Object.assign({}, S.tal), cls: S.cls };
-      toast(`Saved ${S.loadouts[i].name}`, 'var(--brass-2)'); sfx('page'); break;
-    }
-    case 'loLoad': { applyLoadout(+d.k); break; }
-    case 'loClear': S.loadouts[+d.k] = null; break;
     case 'fuse': {
       const [g, t] = gemSplit(d.k); if ((S.gems[d.k] || 0) < 3 || t >= 3 || S.gold < 60 * t) break;
       S.gems[d.k] -= 3; S.gold -= 60 * t; const nk = gemKey(g, t + 1); S.gems[nk] = (S.gems[nk] || 0) + 1;
@@ -6346,41 +6321,6 @@ function metaAct(d, it) {
   }
 }
 
-// ================= loadouts: three saved sets of gear and talents =================
-function findOwned(id) {
-  for (const s of SLOTS) if (S.equip[s] && S.equip[s].id === id) return { where: 'equip', it: S.equip[s] };
-  let it = S.inv.find((q) => q.id === id); if (it) return { where: 'inv', it };
-  if (LV && LV.type === 'town') { it = S.stash.find((q) => q.id === id); if (it) return { where: 'stash', it }; }
-  return null;
-}
-function applyLoadout(i) {
-  const L = S.loadouts[i]; if (!L) return;
-  let missing = 0;
-  for (const s of SLOTS) {
-    const id = L.eq[s]; if (!id) continue;
-    if (S.equip[s] && S.equip[s].id === id) continue;
-    const f = findOwned(id); if (!f || f.where === 'equip') { missing++; continue; }
-    const list = f.where === 'inv' ? S.inv : S.stash, prev = S.equip[s];
-    list.splice(list.indexOf(f.it), 1); S.equip[s] = f.it; if (prev) list.push(prev);
-  }
-  let note = '';
-  if (L.cls === S.cls && JSON.stringify(L.tal) !== JSON.stringify(S.tal)) {
-    if (LV.type === 'town') S.tal = Object.assign({}, L.tal); else note = ' Talents change only in town.';
-  }
-  Panel.sel = null; afterGear(); sfx('craft');
-  toast(`${L.name} equipped.${missing ? ` ${missing} piece${missing > 1 ? 's' : ''} not found${LV.type === 'town' ? '' : ' (stash pieces load in town)'}.` : ''}${note}`, 'var(--brass-2)');
-}
-function loadoutsHtml() {
-  const rows = [0, 1, 2].map((i) => {
-    const L = S.loadouts[i];
-    if (!L) return `<div class="row"><div><div class="t">Empty slot ${i + 1}</div><div class="d">Saves what you are wearing now and how your talents are spent.</div></div><button class="btn" type="button" data-act="loSave" data-k="${i}">Save current</button></div>`;
-    const icons = SLOTS.map((s) => { const f = L.eq[s] ? findOwned(L.eq[s]) : null; return f ? `<span class="lo-i r${f.it.rarity}${f.it.set ? ' set' : ''}" title="${esc(f.it.name)}">${itemIcon(f.it)}</span>` : `<span class="lo-i none" title="${L.eq[s] ? 'Missing' : 'Empty'}">${svg(s === 'weapon' ? 'fists' : s)}</span>`; }).join('');
-    const pts = Object.values(L.tal).reduce((a, b) => a + b, 0);
-    return `<div class="row"><div style="min-width:0"><input id="loName${i}" class="lo-name" maxlength="24" value="${esc(L.name)}" aria-label="Loadout name" data-k="${i}"><div class="lo-icons">${icons}</div><div class="d">${pts} talent point${pts === 1 ? '' : 's'}${L.cls !== S.cls ? ' (another class)' : ''}</div></div>
-      <div class="acts"><button class="btn" type="button" data-act="loLoad" data-k="${i}">Equip</button><button class="btn ghost" type="button" data-act="loSave" data-k="${i}">Overwrite</button><button class="btn ghost" type="button" data-act="loClear" data-k="${i}">Clear</button></div></div>`;
-  }).join('');
-  return `<p class="hint" style="margin:0 0 12px">Swap between builds in one press. Gear from your bag works anywhere; stash gear and talent changes apply in town.</p><div class="rows">${rows}</div>`;
-}
 // ================= sharing: frame capture and run card =================
 function captureFrame() { Post.render(); try { return renderer.domElement.toDataURL('image/png'); } catch (err) { return null; } }
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
@@ -7476,5 +7416,5 @@ function boot(data) {
 }
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ S, started }));
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot((window.claude && window.claude.hot && window.claude.hot.data) || {});
-return { get S() { return S; }, get RUN() { return RUN; }, get P() { return P; }, get LV() { return LV; }, enemies, renderer, startDelve, begin, freshHero, openPanel, closePanel, loadDungeon, get ready() { return levelReady; }, perf, debug: { dailyCode, partyJoin, partyLeave, get camZoom() { return camZoom; }, haptic, damageEnemy, parseRiftCode, setTouchMode, returnToTown, afterGear, DBG, stick, interacts, interact, usePotion, get skillCd() { return skillCd; }, isPaused, snapCamera, nextFloor, loadTown, rollCaravan, startRift, startArena, die, gainXP, hurtPlayer, calcStats, xpNeed, ARCH, BIOMES, genItem, makeSetItem, scene, sun, hemi, sky, walkable, spawnEnemy, bossPattern, get LVL() { return LV; }, applyTimeOfDay, get pet() { return pet; }, villagers, zones, chooseClass, checkAch, playerAttack, CAM, setCamMode, useSkill, cycleLock, get lockT() { return lockT; }, corpses, skillCd, questEvent, makeQuestOffers, claimQuest, get trail() { return trail; }, spawnDrop, bossIntro, LEGENDS, applyLoadout, ascend, gainParagon, GUARDIANS, season, minions, remains, initOnline, setQuality, todPhase, worldWeather, todName, ONLINE, COOP, step(dt) { simTick(dt); onlineTick(dt); }, get drops() { return drops; } } };
+return { get S() { return S; }, get RUN() { return RUN; }, get P() { return P; }, get LV() { return LV; }, enemies, renderer, startDelve, begin, freshHero, openPanel, closePanel, loadDungeon, get ready() { return levelReady; }, perf, debug: { dailyCode, partyJoin, partyLeave, get camZoom() { return camZoom; }, haptic, damageEnemy, parseRiftCode, setTouchMode, returnToTown, afterGear, DBG, stick, interacts, interact, usePotion, get skillCd() { return skillCd; }, isPaused, snapCamera, nextFloor, loadTown, rollCaravan, startRift, startArena, die, gainXP, hurtPlayer, calcStats, xpNeed, ARCH, BIOMES, genItem, makeSetItem, scene, sun, hemi, sky, walkable, spawnEnemy, bossPattern, get LVL() { return LV; }, applyTimeOfDay, get pet() { return pet; }, villagers, zones, chooseClass, checkAch, playerAttack, CAM, setCamMode, useSkill, cycleLock, get lockT() { return lockT; }, corpses, skillCd, questEvent, makeQuestOffers, claimQuest, get trail() { return trail; }, spawnDrop, bossIntro, LEGENDS, ascend, gainParagon, GUARDIANS, season, minions, remains, initOnline, setQuality, todPhase, worldWeather, todName, ONLINE, COOP, step(dt) { simTick(dt); onlineTick(dt); }, get drops() { return drops; } } };
 };

@@ -184,7 +184,6 @@ const TIPS = [
   'Fire on a chilled foe causes thermal shock for 50% more damage.',
   'Hold Alt to see the names of common items on the ground.',
   'The loot filter in Settings turns low items into Arcane Essence as you pick them up.',
-  'Loadouts in your Bag swap gear and talents in one press.',
   'An Artificer’s Table lets you extract a legendary power and imprint it onto rare or epic gear.',
   'Every fifth floor is a boss. Beat it to open a waypoint.',
   'Champions glow and hit harder, but drop better loot.',

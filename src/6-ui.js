@@ -215,14 +215,13 @@ function renderPanel() {
   switch (p.kind) {
     case 'bag': {
       title = 'Bag'; sub = `Level ${S.level} delver`;
-      tabs = [['gear', 'Gear'], ['loadouts', 'Loadouts'], ['mats', 'Materials'], ['char', 'Character'], ['talents', `Talents${talPoints() ? ' (' + talPoints() + ')' : ''}`]];
+      if (!['gear', 'mats', 'talents', 'paragon'].includes(p.tab)) p.tab = 'gear';
+      tabs = [['gear', 'Gear'], ['mats', 'Materials'], ['talents', `Talents${talPoints() ? ' (' + talPoints() + ')' : ''}`]];
       if (S.level >= LVL_CAP) tabs.push(['paragon', `Paragon${paraFree() ? ' (' + paraFree() + ')' : ''}`]);
-      if (p.tab === 'gear') body = purseRow() + `<div class="inv"><section><h3>Equipped</h3>${eqHtml()}</section><section><h3>Bag<small>${S.inv.length}/${BAG_CAP}</small></h3>${S.inv.length ? cellsHtml(S.inv, 'inv', BAG_CAP) : '<p class="hint">Empty. Loot drops from foes, chests and bosses; walk over an item to pick it up.</p>'}<div class="acts" style="margin-top:10px"><button class="btn ghost" type="button" data-act="salvageJunk"${S.inv.some((q) => q.rarity <= 1) ? '' : ' disabled'}>Salvage all Common and Uncommon</button><button class="btn" type="button" data-act="equipBest"${S.inv.some((q) => SLOTS.includes(q.slot)) ? '' : ' disabled'} title="Wears the strongest mix of your gear, counting set bonuses, your class's weapons, gems and upgrades">Equip best</button></div></section><section class="detail">${detailFor(it, 'bag')}</section></div>`;
-      else if (p.tab === 'mats') body = matsHtml();
-      else if (p.tab === 'loadouts') body = loadoutsHtml();
+      if (p.tab === 'mats') body = matsHtml();
       else if (p.tab === 'paragon') body = paragonHtml();
       else if (p.tab === 'talents') body = talentsHtml();
-      else body = charHtml();
+      else body = purseRow() + `<div class="inv"><section><h3>Equipped</h3>${eqHtml()}</section><section><h3>Bag<small>${S.inv.length}/${BAG_CAP}</small></h3>${S.inv.length ? cellsHtml(S.inv, 'inv', BAG_CAP) : '<p class="hint">Empty. Loot drops from foes, chests and bosses; walk over an item to pick it up.</p>'}<div class="acts" style="margin-top:10px"><button class="btn ghost" type="button" data-act="salvageJunk"${S.inv.some((q) => q.rarity <= 1) ? '' : ' disabled'}>Salvage all Common and Uncommon</button><button class="btn" type="button" data-act="equipBest"${S.inv.some((q) => SLOTS.includes(q.slot)) ? '' : ' disabled'} title="Wears the strongest mix of your gear, counting set bonuses, your class's weapons, gems and upgrades">Equip best</button></div></section><section class="detail">${detailFor(it, 'bag')}</section></div>`;
       break;
     }
     case 'smith': {
@@ -336,19 +335,6 @@ function matsHtml() {
   const keys = Object.keys(MATS);
   return `${purseRow()}<div class="mats">${keys.map((k) => `<div class="mat"><i style="background:${MATS[k].c}"></i><span>${MATS[k].n}<small>${MATS[k].where}</small></span><b>${S.mats[k] || 0}</b></div>`).join('')}</div>
     <h3 style="margin-top:18px">Elixirs<small>drink them at the Delve gate</small></h3><div class="mats">${[['might', 'Elixir of Might'], ['stone', 'Elixir of Stoneskin'], ['swift', 'Elixir of the Gale']].map(([k, n]) => `<div class="mat"><i style="background:var(--brass)"></i><span>${n}</span><b>${S.elixirs[k]}</b></div>`).join('')}</div>`;
-}
-function charHtml() {
-  const s = ST, w = WEAPONS[s.wk];
-  const red = (s.armor / (s.armor + 40 + 9 * Math.max(1, S.best)) * 100).toFixed(0);
-  const rows = [
-    ['Damage per hit', fmt(s.dmg)], ['Weapon', `${w.n} · ${(w.cd / (1 + s.aspd / 100)).toFixed(2)}s`], ['Critical chance', s.crit.toFixed(1) + '%'], ['Critical damage', '+' + Math.round(50 + s.critd) + '%'],
-    ['Max health', fmt(s.maxHp)], ['Armor', `${fmt(s.armor)} (${red}% at depth ${Math.max(1, S.best)})`], ['Health per second', s.regen.toFixed(1)], ['Life steal', s.ls.toFixed(1) + '%'],
-    ['Move speed', '+' + Math.round(s.move) + '%'], ['Attack speed', '+' + Math.round(s.aspd) + '%'], ['Burn chance', Math.round(s.burn) + '%'], ['Chill chance', Math.round(s.chill) + '%'],
-    ['Gold found', '+' + Math.round(s.gold) + '%'], ['Magic find', '+' + Math.round(s.mf) + '%'],
-    S.level >= LVL_CAP ? ['Paragon', `${S.para || 0} (${fmt(S.pxp || 0)} / ${fmt(paraNeed(S.para || 0))})`] : ['Experience', `${fmt(S.xp)} / ${fmt(xpNeed(S.level))}`], ['Deepest depth', S.best], ['Foes slain', fmt(S.kills)], ['Bosses slain', S.bossKills], ['Descents', S.runs], ['Times fallen', S.deaths],
-  ];
-  const pw = Object.keys(s.powers).map((k) => LEGENDS.find((l) => l.power === k));
-  return `<div class="stats">${rows.map(([a, b]) => `<div class="stat"><span>${a}</span><b>${b}</b></div>`).join('')}</div>${pw.length ? `<h3 style="margin-top:16px">Legendary powers</h3>${pw.map((l) => `<p class="hint" style="color:var(--r4)">${esc(l.name)}: ${esc(l.desc)}</p>`).join('')}` : ''}`;
 }
 function homeHtml() {
   const restBtn = S.rested ? '<span class="hint">You are rested for your next descent.</span>' : '<button class="btn" type="button" data-act="rest">Sleep until morning</button>';
@@ -511,7 +497,3 @@ $('#panel').addEventListener('click', (ev) => {
   }
 });
 $('#pClose').addEventListener('click', closePanel);
-$('#panel').addEventListener('change', (ev) => { // renaming a loadout
-  const t = ev.target; if (!t.matches || !t.matches('.lo-name')) return;
-  const i = +t.dataset.k; if (S.loadouts[i]) { S.loadouts[i].name = t.value.trim().slice(0, 24) || `Loadout ${i + 1}`; save(); }
-});

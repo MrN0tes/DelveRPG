@@ -179,12 +179,6 @@ function metaAct(d, it) {
       const c = imprintCost(it); if (!hasCost(c)) break;
       payCost(c); it.power = d.k; afterGear(); toast(`${it.name} now carries ${LEGENDS.find((l) => l.power === d.k).name}`, 'var(--r4)', true); sfx('gem'); break;
     }
-    case 'loSave': {
-      const i = +d.k; S.loadouts[i] = { name: S.loadouts[i] ? S.loadouts[i].name : `Loadout ${i + 1}`, eq: Object.fromEntries(SLOTS.map((s) => [s, S.equip[s] ? S.equip[s].id : null])), tal: Object.assign({}, S.tal), cls: S.cls };
-      toast(`Saved ${S.loadouts[i].name}`, 'var(--brass-2)'); sfx('page'); break;
-    }
-    case 'loLoad': { applyLoadout(+d.k); break; }
-    case 'loClear': S.loadouts[+d.k] = null; break;
     case 'fuse': {
       const [g, t] = gemSplit(d.k); if ((S.gems[d.k] || 0) < 3 || t >= 3 || S.gold < 60 * t) break;
       S.gems[d.k] -= 3; S.gold -= 60 * t; const nk = gemKey(g, t + 1); S.gems[nk] = (S.gems[nk] || 0) + 1;
@@ -205,38 +199,3 @@ function metaAct(d, it) {
   }
 }
 
-// ================= loadouts: three saved sets of gear and talents =================
-function findOwned(id) {
-  for (const s of SLOTS) if (S.equip[s] && S.equip[s].id === id) return { where: 'equip', it: S.equip[s] };
-  let it = S.inv.find((q) => q.id === id); if (it) return { where: 'inv', it };
-  if (LV && LV.type === 'town') { it = S.stash.find((q) => q.id === id); if (it) return { where: 'stash', it }; }
-  return null;
-}
-function applyLoadout(i) {
-  const L = S.loadouts[i]; if (!L) return;
-  let missing = 0;
-  for (const s of SLOTS) {
-    const id = L.eq[s]; if (!id) continue;
-    if (S.equip[s] && S.equip[s].id === id) continue;
-    const f = findOwned(id); if (!f || f.where === 'equip') { missing++; continue; }
-    const list = f.where === 'inv' ? S.inv : S.stash, prev = S.equip[s];
-    list.splice(list.indexOf(f.it), 1); S.equip[s] = f.it; if (prev) list.push(prev);
-  }
-  let note = '';
-  if (L.cls === S.cls && JSON.stringify(L.tal) !== JSON.stringify(S.tal)) {
-    if (LV.type === 'town') S.tal = Object.assign({}, L.tal); else note = ' Talents change only in town.';
-  }
-  Panel.sel = null; afterGear(); sfx('craft');
-  toast(`${L.name} equipped.${missing ? ` ${missing} piece${missing > 1 ? 's' : ''} not found${LV.type === 'town' ? '' : ' (stash pieces load in town)'}.` : ''}${note}`, 'var(--brass-2)');
-}
-function loadoutsHtml() {
-  const rows = [0, 1, 2].map((i) => {
-    const L = S.loadouts[i];
-    if (!L) return `<div class="row"><div><div class="t">Empty slot ${i + 1}</div><div class="d">Saves what you are wearing now and how your talents are spent.</div></div><button class="btn" type="button" data-act="loSave" data-k="${i}">Save current</button></div>`;
-    const icons = SLOTS.map((s) => { const f = L.eq[s] ? findOwned(L.eq[s]) : null; return f ? `<span class="lo-i r${f.it.rarity}${f.it.set ? ' set' : ''}" title="${esc(f.it.name)}">${itemIcon(f.it)}</span>` : `<span class="lo-i none" title="${L.eq[s] ? 'Missing' : 'Empty'}">${svg(s === 'weapon' ? 'fists' : s)}</span>`; }).join('');
-    const pts = Object.values(L.tal).reduce((a, b) => a + b, 0);
-    return `<div class="row"><div style="min-width:0"><input id="loName${i}" class="lo-name" maxlength="24" value="${esc(L.name)}" aria-label="Loadout name" data-k="${i}"><div class="lo-icons">${icons}</div><div class="d">${pts} talent point${pts === 1 ? '' : 's'}${L.cls !== S.cls ? ' (another class)' : ''}</div></div>
-      <div class="acts"><button class="btn" type="button" data-act="loLoad" data-k="${i}">Equip</button><button class="btn ghost" type="button" data-act="loSave" data-k="${i}">Overwrite</button><button class="btn ghost" type="button" data-act="loClear" data-k="${i}">Clear</button></div></div>`;
-  }).join('');
-  return `<p class="hint" style="margin:0 0 12px">Swap between builds in one press. Gear from your bag works anywhere; stash gear and talent changes apply in town.</p><div class="rows">${rows}</div>`;
-}

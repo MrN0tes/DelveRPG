@@ -599,7 +599,7 @@ function normalizeSave(s) {
   s.home = Object.assign(d.home, s.home); s.elixirs = Object.assign(d.elixirs, s.elixirs); s.equip = Object.assign(d.equip, s.equip);
   for (const k of ['tal', 'gems', 'stats', 'ach', 'bestiary', 'decor', 'hints']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
   if (!Array.isArray(s.records)) s.records = [];
-  if (!Array.isArray(s.loadouts) || s.loadouts.length !== 3) s.loadouts = [null, null, null];
+  delete s.loadouts; // a feature that is gone
   if (!Array.isArray(s.learned)) s.learned = [];
   if (typeof s.para !== 'number' || !(s.para >= 0)) s.para = 0;
   if (typeof s.pxp !== 'number' || !(s.pxp >= 0)) s.pxp = 0;
