@@ -10,7 +10,7 @@ window.addEventListener('keydown', (ev) => {
   if (!$('#death').hidden) return;
   if (Panel.kind) {
     const a = keyAction(ev.code);
-    if (ev.code === 'Escape' || ((a === 'bag' || a === 'talents') && Panel.kind === 'bag') || (a === 'codex' && Panel.kind === 'codex')) { ev.preventDefault(); closePanel(); }
+    if (ev.code === 'Escape' || ((a === 'bag' || a === 'talents') && Panel.kind === 'bag')) { ev.preventDefault(); closePanel(); }
     return;
   }
   if (GAME_KEYS.has(ev.code) || ev.code === KB.roll || ev.code === KB.lock) ev.preventDefault();
@@ -27,7 +27,6 @@ window.addEventListener('keydown', (ev) => {
     case 'scroll': useScroll(); break;
     case 'bag': openPanel('bag'); break;
     case 'talents': openPanel('bag', 'talents'); break;
-    case 'codex': openPanel('codex'); break;
     case 'lock': cycleLock(); break;
     case 'unlock': releaseLock(); break;
     case 'skill1': useSkill(0); break;
@@ -49,11 +48,6 @@ canvas.addEventListener('pointerdown', (ev) => {
 let lookTouch = null, lookX = 0, lookY = 0;
 canvas.addEventListener('pointermove', (ev) => { if (ev.pointerId === lookTouch && !isPaused()) { lookBy((ev.clientX - lookX) * 1.6, (ev.clientY - lookY) * 1.6); lookX = ev.clientX; lookY = ev.clientY; } });
 for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (ev) => { if (ev.pointerId === lookTouch) lookTouch = null; });
-canvas.addEventListener('wheel', (ev) => {
-  if (isPaused()) return; ev.preventDefault();
-  if (SET.cam === 'top') camZoom = clamp(camZoom * (ev.deltaY > 0 ? 1.08 : 0.93), 0.55, 1.5);
-  else if (SET.cam === 'third') CAM.dist = clamp(CAM.dist * (ev.deltaY > 0 ? 1.1 : 0.9), 2.2, 9);
-}, { passive: false });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) mouseDown = false; });
 window.addEventListener('pointerup', (ev) => { if (ev.pointerType !== 'touch' && ev.button === 0) mouseDown = false; });
 window.addEventListener('pointermove', (ev) => {
@@ -178,7 +172,7 @@ $('#btnRevive').addEventListener('click', () => { $('#death').hidden = true; P.d
 function refreshKeyList() {
   const k = (a) => esc(keyLabel(KB[a]));
   $('#keyList').innerHTML = [
-    [`${k('up')}${k('left')}${k('down')}${k('right')}`, 'Move'], ['Mouse', 'Aim or look'], ['Left click', 'Attack (hold)'], [k('roll'), 'Roll'], [`${k('skill1')} ${k('skill2')} ${k('skill3')}`, 'Skills'], [k('lock'), 'Lock on / next'], [k('unlock'), 'Release lock'], [k('use'), 'Use, open, talk'], ['Wheel', 'Zoom'], [`${k('potion')} / ${k('gpotion')}`, 'Draught / Greater'], [k('scroll'), 'Portal scroll'], [k('bag'), 'Bag and character'], [k('talents'), 'Talents'], [k('codex'), 'Codex'], ['Alt', 'Show all item names'], ['Esc', 'Menu'], ['`', 'Performance readout'],
+    [`${k('up')}${k('left')}${k('down')}${k('right')}`, 'Move'], ['Mouse', 'Aim or look'], ['Left click', 'Attack (hold)'], [k('roll'), 'Roll'], [`${k('skill1')} ${k('skill2')} ${k('skill3')}`, 'Skills'], [k('lock'), 'Lock on / next'], [k('unlock'), 'Release lock'], [k('use'), 'Use, open, talk'], [`${k('potion')} / ${k('gpotion')}`, 'Draught / Greater'], [k('scroll'), 'Portal scroll'], [k('bag'), 'Bag and character'], [k('talents'), 'Talents'], ['Alt', 'Show all item names'], ['Esc', 'Menu'], ['`', 'Performance readout'],
   ].map(([a, v]) => `<div><kbd>${a}</kbd><span>${v}</span></div>`).join('') + '<div><kbd>Touch</kbd><span>Stick moves</span></div>';
 }
 
