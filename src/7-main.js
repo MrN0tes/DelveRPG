@@ -178,7 +178,7 @@ function refreshKeyList() {
   const k = (a) => esc(keyLabel(KB[a]));
   $('#keyList').innerHTML = [
     [`${k('up')}${k('left')}${k('down')}${k('right')}`, 'Move'], ['Mouse', 'Aim or look'], ['Left click', 'Attack (hold)'], [k('roll'), 'Roll'], [`${k('skill1')} ${k('skill2')} ${k('skill3')}`, 'Skills'], [k('lock'), 'Lock on / next'], [k('unlock'), 'Release lock'], [k('use'), 'Use, open, talk'], ['Wheel', 'Zoom'], [`${k('potion')} / ${k('gpotion')}`, 'Draught / Greater'], [k('scroll'), 'Portal scroll'], [k('bag'), 'Bag and character'], [k('talents'), 'Talents'], [k('codex'), 'Codex'], ['Alt', 'Show all item names'], ['Esc', 'Menu'], ['`', 'Performance readout'],
-  ].map(([a, v]) => `<div><kbd>${a}</kbd><span>${v}</span></div>`).join('') + '<div><kbd>Touch</kbd><span>Stick moves</span></div><div><kbd>Gamepad</kbd><span>Sticks move and aim; A attack, B roll, X use, Y draught; bumpers and left trigger skills; R3 lock on, D-pad left lock or release, up and down greater draught and scroll; L3 zoom; View bag, Menu everything else. A on a text box opens a keyboard</span></div>';
+  ].map(([a, v]) => `<div><kbd>${a}</kbd><span>${v}</span></div>`).join('') + '<div><kbd>Touch</kbd><span>Stick moves</span></div>';
 }
 
 // ================= performance readout & adaptive resolution =================
@@ -272,7 +272,7 @@ function frame(ts) {
   }
   Post.render();
   updOverlays(dt); updLockMark();
-  pollPad(dt); updHints(dt);
+  updHints(dt);
   hudT -= dt; if (hudT <= 0) { hudT = 0.1; hud(); achT -= 1; if (achT <= 0) { achT = 10; checkAch(); } }
   perfTick(dt, performance.now() - t0);
 }

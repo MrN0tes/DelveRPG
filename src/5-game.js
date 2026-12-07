@@ -453,14 +453,13 @@ function updPlayer(dt) {
   if (P.pend) { P.pend.t -= dt; if (P.pend.t <= 0) { const f = P.pend.fin; P.pend = null; resolveMelee(f); } }
   updSkills(dt);
   // aim
-  const wantsAtk = mouseDown || touchAtk || held('attack') || pad.atk;
+  const wantsAtk = mouseDown || touchAtk || held('attack');
   const moving = il > 0.1 || P.dodgeT > 0 || P.dashT > 0;
   const la = lockAngle();
   if (la !== null && P.spinT <= 0) P.face = SET.cam === 'top' ? la : P.face + angDiff(la, P.face) * Math.min(1, dt * 16);
   else if (P.spinT > 0) { /* spinning */ }
   else if (SET.cam === 'top') {
-    if (pad.on && pad.aim !== null) P.face = pad.aim;
-    else if (touchMode || pad.on) {
+    if (touchMode) {
       // auto-aim: stay on the current target while it lives and stays close; otherwise prefer foes
       // in the direction you push the stick, then the nearest, with a nudge toward leaders and bosses
       let best = P.aimT && !P.aimT.dead && Math.hypot(P.aimT.x - P.x, P.aimT.z - P.z) < 8 ? P.aimT : null;
@@ -549,7 +548,7 @@ function updInteract() {
   if (best !== nearI) {
     nearI = best;
     const el = $('#prompt');
-    if (best) { el.innerHTML = `${touchMode ? '' : `<kbd>${pad.on ? esc(padKey(2)) : 'E'}</kbd>`}<span>${esc(best.verb)}</span>`; el.hidden = false; }
+    if (best) { el.innerHTML = `${touchMode ? '' : '<kbd>E</kbd>'}<span>${esc(best.verb)}</span>`; el.hidden = false; }
     else el.hidden = true;
     $('#tUse').classList.toggle('ready', !!best);
   }

@@ -112,7 +112,7 @@ function copyChallenge(code, secs) {
 function dareToast(code, secs) {
   const box = $('#toasts'), el = document.createElement('div'); el.className = 'toast big dare';
   const s = document.createElement('span'); s.textContent = `Sealed in ${fmtClock(secs)}. Dare a friend to beat it.`;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = (pad.on ? padKey(10) + ' · ' : '') + (canLink() ? (navigator.share && window.matchMedia('(pointer: coarse)').matches ? 'Send challenge' : 'Copy challenge link') : 'Copy code');
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = (canLink() ? (navigator.share && window.matchMedia('(pointer: coarse)').matches ? 'Send challenge' : 'Copy challenge link') : 'Copy code');
   b.addEventListener('click', () => { copyChallenge(code, secs); el.remove(); });
   el.append(s, b); box.prepend(el); setTimeout(() => el.remove(), 14000);
 }
