@@ -124,12 +124,6 @@ function playEnding() {
   el.hidden = false; setMusic(null); sfx('quest');
   stat('endings');
 }
-function storyHtml() {
-  const St = story();
-  const ch = STORY.chapters.map((c, i) => (i < St.ch ? `<section class="chap"><h3>Chapter ${i + 1}: ${esc(c.n)}</h3>${c.lines.map(([w, t]) => `<p><b>${esc(w)}:</b> ${esc(t)}</p>`).join('')}</section>` : `<section class="chap locked"><h3>Chapter ${i + 1}: ???</h3><p class="hint">Slay the keeper of ${esc(BIOMES[i].name)} (depth ${i * 5 + 5}).</p></section>`)).join('');
-  const pages = LORE.map((t, i) => (St.pages.includes(i) ? `<div class="pagec"><b>Page ${i + 1}</b><p>${esc(t)}</p></div>` : `<div class="pagec locked"><b>Page ${i + 1}</b><p class="hint">Not yet found${i >= pageAvailable(S.best || 1) ? ` (lies deeper than depth ${S.best || 1})` : ''}.</p></div>`)).join('');
-  return `<p class="hint" style="margin:0 0 12px">${St.final ? 'You reached the bottom of the story. The deep goes on.' : `Chapter ${St.ch} of ${STORY.chapters.length}. ${St.pages.length} of ${LORE.length} journal pages found.`}</p>${ch}<h3 style="margin-top:16px">Aldric's journal</h3><div class="pages">${pages}</div>`;
-}
 document.addEventListener('click', (ev) => {
   if (ev.target && ev.target.id === 'dlgNext') dlgNext();
   else if (ev.target && ev.target.id === 'endOk') { $('#ending').hidden = true; setMusic('dng:' + biomeOf(RUN ? RUN.depth : 1).id); }

@@ -5611,12 +5611,6 @@ function playEnding() {
   el.hidden = false; setMusic(null); sfx('quest');
   stat('endings');
 }
-function storyHtml() {
-  const St = story();
-  const ch = STORY.chapters.map((c, i) => (i < St.ch ? `<section class="chap"><h3>Chapter ${i + 1}: ${esc(c.n)}</h3>${c.lines.map(([w, t]) => `<p><b>${esc(w)}:</b> ${esc(t)}</p>`).join('')}</section>` : `<section class="chap locked"><h3>Chapter ${i + 1}: ???</h3><p class="hint">Slay the keeper of ${esc(BIOMES[i].name)} (depth ${i * 5 + 5}).</p></section>`)).join('');
-  const pages = LORE.map((t, i) => (St.pages.includes(i) ? `<div class="pagec"><b>Page ${i + 1}</b><p>${esc(t)}</p></div>` : `<div class="pagec locked"><b>Page ${i + 1}</b><p class="hint">Not yet found${i >= pageAvailable(S.best || 1) ? ` (lies deeper than depth ${S.best || 1})` : ''}.</p></div>`)).join('');
-  return `<p class="hint" style="margin:0 0 12px">${St.final ? 'You reached the bottom of the story. The deep goes on.' : `Chapter ${St.ch} of ${STORY.chapters.length}. ${St.pages.length} of ${LORE.length} journal pages found.`}</p>${ch}<h3 style="margin-top:16px">Aldric's journal</h3><div class="pages">${pages}</div>`;
-}
 document.addEventListener('click', (ev) => {
   if (ev.target && ev.target.id === 'dlgNext') dlgNext();
   else if (ev.target && ev.target.id === 'endOk') { $('#ending').hidden = true; setMusic('dng:' + biomeOf(RUN ? RUN.depth : 1).id); }
@@ -5754,7 +5748,7 @@ function isPaused() { return !started || Panel.kind !== null || !$('#title').hid
 function openPanel(kind, tab) {
   Panel.kind = kind; Panel.sel = null;
   rebinding = null;
-  Panel.tab = tab || { settings: 'game', online: 'party', bag: 'gear', home: 'home', smith: 'buy', trader: 'buy', alch: 'buy', delve: 'delve', elder: 'tasks', class: 'class', codex: 'ach' }[kind];
+  Panel.tab = tab || { settings: 'game', online: 'party', bag: 'gear', home: 'home', smith: 'buy', trader: 'buy', alch: 'buy', delve: 'delve', elder: 'tasks', class: 'class' }[kind];
   $('#pClose').hidden = kind === 'class';
   if (kind === 'elder' && !S.quest && !S.questOffers) S.questOffers = makeQuestOffers();
   Panel.abandon = false;
@@ -5915,12 +5909,6 @@ function renderPanel() {
     case 'class': {
       title = 'Choose your path'; sub = '';
       body = classHtml();
-      break;
-    }
-    case 'codex': {
-      title = 'Codex'; sub = `${Object.keys(S.ach).length}/${ACH.length} achievements · ${fmtTime(S.time || 0)} played`;
-      tabs = [['ach', 'Achievements'], ['story', 'Story'], ['beasts', 'Bestiary'], ['records', 'Records'], ['save', 'Save file']];
-      body = codexHtml(p.tab);
       break;
     }
     case 'delve': {
@@ -6213,45 +6201,11 @@ function decorHtml() {
   }).join('')}</div>`;
 }
 
-// ================= codex =================
 const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m`; };
-const fmtDate = (t) => { try { return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch (err) { return ''; } };
-function codexHtml(tab) {
-  if (tab === 'beasts') {
-    const seen = (n) => S.bestiary[n] || 0;
-    return `<p class="hint" style="margin:0 0 12px">Every kind of foe you have slain, by the depths they haunt. ${Object.keys(S.bestiary).length} entries.</p>${BIOMES.map((B, bi) => {
-      const kinds = Object.keys(ARCH).map((a) => B.enemies[a]).filter(Boolean);
-      const known = kinds.filter((e) => seen(e[0])).length + (seen(B.boss.name) ? 1 : 0);
-      return `<section class="beasts"><h3>${B.name}<small>depths ${bi * 5 + 1} to ${bi * 5 + 5} · ${known}/${kinds.length + 1}</small></h3><div class="bgrid">${kinds.map(([n, c]) => `<div class="beast${seen(n) ? '' : ' unk'}"><i style="background:#${c.toString(16).padStart(6, '0')}"></i><span>${seen(n) ? esc(n) : '???'}</span><b>${seen(n) || ''}</b></div>`).join('')}<div class="beast boss${seen(B.boss.name) ? '' : ' unk'}"><i style="background:#${B.boss.color.toString(16).padStart(6, '0')}"></i><span>${seen(B.boss.name) ? esc(B.boss.name) : 'A boss, unseen'}</span><b>${seen(B.boss.name) || ''}</b></div></div></section>`;
-    }).join('')}`;
-  }
-  if (tab === 'story') return storyHtml();
-  if (tab === 'records') {
-    const R = S.records || [];
-    return `<div class="stats" style="margin-bottom:14px">${[['Deepest depth', S.best], ['Foes slain', fmt(S.kills)], ['Bosses slain', S.bossKills], ['Leaders slain', S.stats.leaders || 0], ['Champions slain', S.stats.champs || 0], ['Descents', S.runs], ['Most floors in one trip', S.stats.longest || 0], ['Times fallen', S.deaths], ['Skills used', fmt(S.stats.skills || 0)], ['Things crafted', S.stats.crafts || 0], ['Tasks done', S.questsDone || 0], ['Highest rift sealed', (S.rift && S.rift.cleared) || 0], ['Best Pit wave', S.arenaBest || 0], ['Rift shards', S.shards || 0], ['Time played', fmtTime(S.time || 0)]].map(([a, b]) => `<div class="stat"><span>${a}</span><b>${b}</b></div>`).join('')}</div>
-      <div class="acts" style="margin-bottom:12px"><button class="btn" type="button" id="runCard">Make a run card</button><span class="hint">An image of your hero and records to share.</span></div>
-      <h3>Best descents</h3>${R.length ? `<div class="recs"><div class="rec hd"><span>#</span><span>Reached</span><span>Floors</span><span>Gold</span><span>Hero</span><span>Ended</span></div>${R.map((r, i) => `<div class="rec"><span>${i + 1}</span><span>Depth ${r.deep}${r.from > 1 ? ` <small>from ${r.from}</small>` : ''}</span><span>${r.floors}</span><span>${fmt(r.gold)}</span><span>${r.cls ? CLASSES[r.cls].n : 'Delver'} ${r.lvl}</span><span>${r.died ? 'Fell' : 'Home'} · ${fmtDate(r.at)}</span></div>`).join('')}</div>` : '<p class="hint">No descents yet. Every trip below is recorded here.</p>'}`;
-  }
-  if (tab === 'save') {
-    return `<p class="hint" style="margin:0 0 12px">Your hero lives in this browser (slot ${SET.slot + 1} of 3). Copy the code below to keep a backup or move your hero to another device, then paste it into Import there.</p>
-      <div class="rows"><div class="row" style="grid-template-columns:1fr"><div class="t">Export</div><textarea id="exportBox" class="code" readonly rows="4">${esc(exportCode())}</textarea><div class="acts"><button class="btn" type="button" data-act="copyExport">Copy code</button></div></div>
-      <div class="row" style="grid-template-columns:1fr"><div class="t">Import<small>replaces the hero in this slot</small></div><textarea id="importBox" class="code" rows="4" placeholder="Paste a Delve RPG save code here"></textarea><div class="acts"><button class="btn ghost" type="button" data-act="importSave">Import</button></div><div class="hint" id="importMsg"></div></div></div>`;
-  }
-  const got = ACH.filter((a) => S.ach[a.id]).length;
-  return `<div class="achbar"><i style="width:${(got / ACH.length) * 100}%"></i><span>${got} of ${ACH.length}</span></div><div class="achs">${ACH.map((a) => `<div class="ach${S.ach[a.id] ? ' got' : ''}">${svg('star')}<div><b>${esc(a.n)}</b><span>${esc(a.d)}</span>${S.ach[a.id] ? `<small>${fmtDate(S.ach[a.id])}</small>` : ''}</div></div>`).join('')}</div>`;
-}
 
-// ================= save slots, export and import =================
+// ================= save slots =================
 const SLOT_KEYS = ['hearthdeep.save.v1', 'hearthdeep.save.v1.s2', 'hearthdeep.save.v1.s3'];
 function peekSlot(i) { try { const m = safeParse(localStorage.getItem(SLOT_KEYS[i])); return validSave(m) ? m : (validSave(safeParse(localStorage.getItem(SLOT_KEYS[i] + '.bak'))) ? safeParse(localStorage.getItem(SLOT_KEYS[i] + '.bak')) : null); } catch (err) { return null; } }
-function exportCode() { try { return 'HD1.' + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); } catch (err) { return ''; } }
-function importCode(txt) {
-  const t = String(txt || '').trim().replace(/\s+/g, '');
-  if (!t.startsWith('HD1.')) throw new Error('That does not look like a Delve RPG save code.');
-  const s = JSON.parse(decodeURIComponent(escape(atob(t.slice(4)))));
-  if (!validSave(s)) throw new Error('The code is damaged or incomplete.');
-  return s;
-}
 function switchToSave(s) {
   S = normalizeSave(s); fixUid(); RUN = null; P.dead = false;
   setClassSkills(); buildActionBar();
@@ -6304,18 +6258,6 @@ function metaAct(d, it) {
       const [g, t] = gemSplit(d.k); if ((S.gems[d.k] || 0) < 3 || t >= 3 || S.gold < 60 * t) break;
       S.gems[d.k] -= 3; S.gold -= 60 * t; const nk = gemKey(g, t + 1); S.gems[nk] = (S.gems[nk] || 0) + 1;
       if (t + 1 === 3) stat('perfect'); toast(`Cut a ${gemName(nk)}`, GEMS[g].c); sfx('gem'); break;
-    }
-    case 'copyExport': {
-      const box = $('#exportBox'); if (!box) break;
-      const done = () => toast('Save code copied.', 'var(--ok)');
-      try { navigator.clipboard.writeText(box.value).then(done, () => { box.select(); toast('Select the code and copy it.', 'var(--muted)'); }); } catch (err) { box.select(); }
-      return 'stop';
-    }
-    case 'importSave': {
-      const box = $('#importBox'), msg = $('#importMsg'); if (!box) break;
-      try { const s = importCode(box.value); closePanel(); switchToSave(s); save(); toast('Hero imported.', 'var(--ok)', true); if (!S.cls) openPanel('class'); }
-      catch (err) { if (msg) { msg.textContent = err.message || 'Could not read that code.'; msg.style.color = 'var(--bad)'; } }
-      return 'stop';
     }
   }
 }
@@ -7253,7 +7195,7 @@ function slotLine(i) {
 }
 function showTitle() {
   if (started && !titleSlots) {
-    $('#menuBtns').innerHTML = '<button class="btn" type="button" id="mResume">Resume</button><button class="btn ghost" type="button" id="mCodex">Codex</button><button class="btn ghost" type="button" id="mSettings">Settings</button><button class="btn ghost" type="button" id="mOnline">Online</button><button class="btn ghost" type="button" id="mSlots">Change hero</button>';
+    $('#menuBtns').innerHTML = '<button class="btn" type="button" id="mResume">Resume</button><button class="btn ghost" type="button" id="mSettings">Settings</button><button class="btn ghost" type="button" id="mOnline">Online</button><button class="btn ghost" type="button" id="mSlots">Change hero</button>';
   } else {
     $('#menuBtns').innerHTML = `<div class="slots">${[0, 1, 2].map((i) => { const l = slotLine(i); return `<div class="slotrow${i === SET.slot && started ? ' cur' : ''}"><button class="btn${l ? '' : ' ghost'} slotb" type="button" id="mSlot${i}"><b>Slot ${i + 1}</b><span>${l ? esc(l) : 'Empty'}</span></button>${l ? `<button class="btn ghost sm" type="button" id="mDel${i}" aria-label="Erase slot ${i + 1}">Erase</button>` : ''}</div>`; }).join('')}</div>`
       + (started ? '<button class="btn ghost" type="button" id="mBack">Back</button>' : '') + `<button class="btn ghost" type="button" id="mSound">${muted ? 'Sound off' : 'Sound on'}</button>`;
@@ -7297,7 +7239,6 @@ function freshHero() {
 $('#title').addEventListener('click', (ev) => {
   const id = ev.target.closest('button') && ev.target.closest('button').id;
   if (id === 'mResume') resume();
-  else if (id === 'mCodex') { resume(); openPanel('codex'); }
   else if (id === 'mSlots') { partyLeave(true); backToTitle(); } // off the server and back to the main menu
   else if (id === 'mBack') { titleSlots = false; showTitle(); }
   else if (id && id.startsWith('mSlot')) {

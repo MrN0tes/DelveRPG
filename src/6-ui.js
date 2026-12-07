@@ -131,7 +131,7 @@ function isPaused() { return !started || Panel.kind !== null || !$('#title').hid
 function openPanel(kind, tab) {
   Panel.kind = kind; Panel.sel = null;
   rebinding = null;
-  Panel.tab = tab || { settings: 'game', online: 'party', bag: 'gear', home: 'home', smith: 'buy', trader: 'buy', alch: 'buy', delve: 'delve', elder: 'tasks', class: 'class', codex: 'ach' }[kind];
+  Panel.tab = tab || { settings: 'game', online: 'party', bag: 'gear', home: 'home', smith: 'buy', trader: 'buy', alch: 'buy', delve: 'delve', elder: 'tasks', class: 'class' }[kind];
   $('#pClose').hidden = kind === 'class';
   if (kind === 'elder' && !S.quest && !S.questOffers) S.questOffers = makeQuestOffers();
   Panel.abandon = false;
@@ -292,12 +292,6 @@ function renderPanel() {
     case 'class': {
       title = 'Choose your path'; sub = '';
       body = classHtml();
-      break;
-    }
-    case 'codex': {
-      title = 'Codex'; sub = `${Object.keys(S.ach).length}/${ACH.length} achievements · ${fmtTime(S.time || 0)} played`;
-      tabs = [['ach', 'Achievements'], ['story', 'Story'], ['beasts', 'Bestiary'], ['records', 'Records'], ['save', 'Save file']];
-      body = codexHtml(p.tab);
       break;
     }
     case 'delve': {
