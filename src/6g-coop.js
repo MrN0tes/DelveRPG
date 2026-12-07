@@ -52,7 +52,9 @@ function coopStart(sc) {
   const since = D.push(COOP.ev).key; // only what is sent from now on (push ids sort by time)
   COOP.off.push(D.onChildAdded(D.query(COOP.ev, D.orderByKey(), D.startAfter(since)), (s) => coopEvents(s.val())));
 }
-function coopStop() { for (const f of COOP.off) f(); Object.assign(COOP, { off: [], on: false, host: false, hostId: '', sk: '', out: [], st: null, ev: null, here: [] }); }
+function coopStop() {
+  if (COOP.host && COOP.st) FB.D.remove(COOP.st).catch(() => {}); // servers are long-lived rooms: leave no stale snapshot behind
+  for (const f of COOP.off) f(); Object.assign(COOP, { off: [], on: false, host: false, hostId: '', sk: '', out: [], st: null, ev: null, here: [] }); }
 function coopSanitize() { // taking over the foes (or going solo) after only drawing them: drop the borrowed poses, keep where they stand
   for (const e of enemies) {
     if (e.tx !== undefined) { e.x = e.tx; e.z = e.tz; }

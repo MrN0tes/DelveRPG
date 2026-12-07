@@ -127,7 +127,7 @@ function hud() {
 
 // ================= panels =================
 const Panel = { kind: null, tab: null, sel: null, forge: {}, elix: {} };
-function isPaused() { return !started || Panel.kind !== null || !$('#title').hidden || !$('#death').hidden || dlgOn || !$('#ending').hidden || !$('#share').hidden; }
+function isPaused() { return !started || Panel.kind !== null || !$('#title').hidden || !$('#death').hidden || dlgOn || PICK.on || !$('#ending').hidden || !$('#share').hidden; }
 function openPanel(kind, tab) {
   Panel.kind = kind; Panel.sel = null;
   rebinding = null;
@@ -272,7 +272,7 @@ function renderPanel() {
     }
     case 'credits': { title = 'Credits'; sub = ''; body = creditsHtml(); break; }
     case 'online': {
-      title = 'Online'; sub = !ONLINE.ready ? 'Not connected' : ONLINE.party ? `Party ${ONLINE.code.toUpperCase()}` : 'Play with friends';
+      title = 'Online'; sub = !ONLINE.ready ? 'Not connected' : ONLINE.party ? serverName(ONLINE.code) : 'Playing solo';
       tabs = [];
       body = '<p class="hint">Loading\u2026</p>';
       const want = p.tab, tk = (p.onlineTk = (p.onlineTk || 0) + 1);

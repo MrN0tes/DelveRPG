@@ -5750,7 +5750,7 @@ function hud() {
 
 // ================= panels =================
 const Panel = { kind: null, tab: null, sel: null, forge: {}, elix: {} };
-function isPaused() { return !started || Panel.kind !== null || !$('#title').hidden || !$('#death').hidden || dlgOn || !$('#ending').hidden || !$('#share').hidden; }
+function isPaused() { return !started || Panel.kind !== null || !$('#title').hidden || !$('#death').hidden || dlgOn || PICK.on || !$('#ending').hidden || !$('#share').hidden; }
 function openPanel(kind, tab) {
   Panel.kind = kind; Panel.sel = null;
   rebinding = null;
@@ -5895,7 +5895,7 @@ function renderPanel() {
     }
     case 'credits': { title = 'Credits'; sub = ''; body = creditsHtml(); break; }
     case 'online': {
-      title = 'Online'; sub = !ONLINE.ready ? 'Not connected' : ONLINE.party ? `Party ${ONLINE.code.toUpperCase()}` : 'Play with friends';
+      title = 'Online'; sub = !ONLINE.ready ? 'Not connected' : ONLINE.party ? serverName(ONLINE.code) : 'Playing solo';
       tabs = [];
       body = '<p class="hint">Loading\u2026</p>';
       const want = p.tab, tk = (p.onlineTk = (p.onlineTk || 0) + 1);
@@ -6662,9 +6662,10 @@ function creditsHtml() {
     <h3>Support the original creator</h3><p>Delve RPG is free and always will be. If you enjoy it, <a href="https://cptnope.itch.io/hearthdeep/donate" target="_blank" rel="noopener">a donation to Hearthdeep on itch.io</a> supports the game it is built on.</p>
     <h3>Thanks</h3><p>To everyone who answered the bell.</p></div>`;
 }
-// ================= online play: parties with friends =================
+// ================= online play: three servers of up to eight players =================
 // Runs on Firebase. Each browser signs in anonymously and keeps its id; a display name lives in Firestore
-// (players/{uid}); parties are live rooms in the Realtime Database (rooms/{code}/peers and rooms/{code}/msgs).
+// (players/{uid}). A server is a live room in the Realtime Database (rooms/{code}/peers and rooms/{code}/msgs)
+// with a fixed code. After choosing a save the player picks a server (serverPick) or plays solo.
 // The web config comes from <meta name="delve-firebase"> in src/head.html; firebase/*.rules guard the data.
 // window.DELVE_OFFLINE = true (set before the game starts) keeps it offline: the smoke test uses it.
 // With no config, or no connection, the game stays single-player. Everything another player sends is untrusted data.
@@ -6680,11 +6681,12 @@ async function initFbOnline(cfg) {
     const app = A.initializeApp(cfg), auth = Au.getAuth(app);
     const user = auth.currentUser || (await new Promise((ok) => { const off = Au.onAuthStateChanged(auth, (u) => { off(); ok(u); }); })) || (await Au.signInAnonymously(auth)).user;
     Object.assign(FB, { uid: user.uid, F, D, fs: F.getFirestore(app), rtdb: cfg.databaseURL ? D.getDatabase(app) : null });
-  } catch (err) { console.warn('Online play is off: Firebase could not start.', err); return; }
+  } catch (err) { console.warn('Online play is off: Firebase could not start.', err); ONLINE.failed = true; serverDraw(); return; }
   try { const s = await FB.F.getDoc(FB.F.doc(FB.fs, 'players', FB.uid)); ONLINE.name = s.exists() ? String(s.data().name || '') : ''; ONLINE.names.set(FB.uid, ONLINE.name); } catch (err) { /* the name can be set again in the Online panel */ }
   Object.assign(ONLINE, { user: fbUser, room: FB.rtdb ? fbRoom() : null, me: FB.uid, ready: !!FB.rtdb });
   document.body.classList.toggle('online', ONLINE.ready);
   if (Panel.kind === 'online') renderPanel();
+  if (PICK.on) serverWatch();
 }
 const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} _.'-]{0,14}[\p{L}\p{N}]$/u;
 async function fbRename(name) {
@@ -6708,7 +6710,7 @@ function fbRoom() {
       const code = String(name).replace(/^hd-party-/, ''), base = 'rooms/' + code;
       const meRef = D.ref(db, `${base}/peers/${FB.uid}`), peersRef = D.ref(db, base + '/peers'), msgsRef = D.ref(db, base + '/msgs');
       const cur = (await D.get(peersRef)).val() || {};
-      if (Object.keys(cur).filter((k) => k !== FB.uid).length >= 8) { const e = new Error('full'); e.status = 409; throw e; }
+      if (Object.keys(cur).filter((k) => k !== FB.uid).length >= SERVER_MAX - 1) { const e = new Error('full'); e.status = 409; throw e; }
       const mk = (id, v) => ({ peer: id, by: id, isMe: id === FB.uid, presence: v || {} });
       const R = { known: new Map(), peersCb: null, handlers: {}, off: [], last: '', lastT: 0, gone: false, ready: false, timer: 0,
         onPeers(cb) { R.peersCb = cb; }, on(ev, cb) { R.handlers[ev] = cb; },
@@ -6771,17 +6773,17 @@ async function partyJoin(code) {
   try {
     const R = await ONLINE.room.join('hd-party-' + code);
     ONLINE.party = R; ONLINE.code = code;
-    R.onPeers((ch) => { ONLINE.peers = ch.peers.filter((p) => !p.isMe); for (const p of ch.joined) if (!p.isMe) partyNote(p, 'joined the party'); for (const p of ch.left) if (!p.isMe) partyNote(p, 'left the party'); if (Panel.kind === 'online') renderPanel(); });
+    R.onPeers((ch) => { ONLINE.peers = ch.peers.filter((p) => !p.isMe); for (const p of ch.joined) if (!p.isMe) partyNote(p, 'joined ' + serverName(code)); for (const p of ch.left) if (!p.isMe) partyNote(p, 'left ' + serverName(code)); if (Panel.kind === 'online') renderPanel(); });
     R.on('party', (m) => partyMsg(m));
-    toast(`In party ${code.toUpperCase()}`, '#9fd8ff', true);
+    toast(`Joined ${serverName(code)}`, '#9fd8ff', true);
     partyPresence(true);
-  } catch (err) { toast(err && err.code === 'not_permitted' ? 'Parties are not available on this page.' : err && err.status === 409 ? 'That party is full.' : 'Could not join the party. Try again.', 'var(--bad)'); }
+  } catch (err) { toast(err && err.code === 'not_permitted' ? 'Parties are not available on this page.' : err && err.status === 409 ? `${serverName(code)} is full.` : 'Could not join the server. Try again.', 'var(--bad)'); }
   if (Panel.kind === 'online') renderPanel();
 }
 async function partyLeave(quiet) {
   const R = ONLINE.party; ONLINE.party = null; ONLINE.code = ''; ONLINE.peers = []; ONLINE.invite = null;
   for (const A of ONLINE.avatars.values()) dropAvatar(A); ONLINE.avatars.clear();
-  if (R) { try { await R.leave(); } catch (err) { /* already gone */ } if (!quiet) toast('Left the party.', 'var(--muted)'); }
+  if (R) { try { await R.leave(); } catch (err) { /* already gone */ } if (!quiet) toast('You are playing solo.', 'var(--muted)'); }
   hideInvite();
 }
 async function partyNote(p, what) { const nm = await names([p.by || (p.presence && p.presence.uid)]); toast(`${nm[p.by] || nm[p.presence && p.presence.uid] || 'A delver'} ${what}.`, '#9fd8ff'); }
@@ -6811,43 +6813,78 @@ function partyGo(code) {
 }
 async function partyMsg(m) {
   const d = m && m.data; if (!d || typeof d !== 'object' || m.isMe) return;
-  const nm = await names([m.by]), who = nm[m.by] || 'A party member';
+  const nm = await names([m.by]), who = nm[m.by] || 'A delver';
   if (d.k === 'go') { const c = parseRiftCode(d.code); if (!c) return; ONLINE.invite = { code: c.code, who }; showInvite(); }
   else if (d.k === 'done' && typeof d.t === 'number') toast(`${who} sealed the rift in ${fmtClock(d.t)}.`, '#9fd8ff', true);
 }
 function partyDone(t) { const R = ONLINE.party; if (R) R.emit('party', { k: 'done', t: Math.round(t * 10) / 10 }).catch(() => {}); }
 function showInvite() {
   const I = ONLINE.invite, el = $('#invite'); if (!I || !el) return;
-  { const c = parseRiftCode(I.code); $('#invTxt').textContent = `${I.who} calls the party into a tier ${c ? c.tier : '?'} rift${c && c.tier * 6 + 4 > S.level ? `. It is hard below about level ${c.tier * 6 + 4}; you are level ${S.level}` : ''}.`; }
+  { const c = parseRiftCode(I.code); $('#invTxt').textContent = `${I.who} calls the server into a tier ${c ? c.tier : '?'} rift${c && c.tier * 6 + 4 > S.level ? `. It is hard below about level ${c.tier * 6 + 4}; you are level ${S.level}` : ''}.`; }
   el.hidden = false;
 }
 function hideInvite() { const el = $('#invite'); if (el) el.hidden = true; }
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest && ev.target.closest('#invGo, #invNo'); if (!b) return;
   const I = ONLINE.invite; hideInvite(); ONLINE.invite = null;
-  if (b.id === 'invGo' && I) { const c = parseRiftCode(I.code); if (c && LV.type === 'town') startRift(0, false, c); else if (c) toast('Head back to town first, then answer the call from the party panel.', 'var(--bad)'); }
+  if (b.id === 'invGo' && I) { const c = parseRiftCode(I.code); if (c && LV.type === 'town') startRift(0, false, c); else if (c) toast('Head back to town first, then answer the call from the Online panel.', 'var(--bad)'); }
 });
-function newPartyCode() { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+// --- the server picker: shown after choosing a save, with live player counts for each server ---
+const SERVERS = [['srv01', 'Server1'], ['srv02', 'Server2'], ['srv03', 'Server3']], SERVER_MAX = 8;
+const serverName = (code) => (SERVERS.find((s) => s[0] === code) || [])[1] || String(code).toUpperCase();
+const PICK = { on: false, counts: {}, off: [], busy: '' };
+function serverPick() {
+  if (!fbConfig()) return; // this copy of the game has no online play
+  PICK.on = true; PICK.busy = ''; $('#servers').hidden = false;
+  if (ONLINE.ready) serverWatch(); else serverDraw();
+}
+function serverWatch() { // each server's player list, live, while the picker is open
+  if (PICK.on && !PICK.off.length && FB.rtdb) for (const [code] of SERVERS) PICK.off.push(FB.D.onValue(FB.D.ref(FB.rtdb, `rooms/${code}/peers`), (s) => { PICK.counts[code] = s.exists() ? Object.keys(s.val()).length : 0; serverDraw(); }));
+  serverDraw();
+}
+function serverClose() { PICK.on = false; for (const f of PICK.off) f(); PICK.off = []; $('#servers').hidden = true; }
+function serverDraw() {
+  if (!PICK.on) return;
+  const el = $('#srvList'); if (!el) return;
+  if (!ONLINE.ready) { el.innerHTML = `<p class="hint">${ONLINE.failed ? 'The servers could not be reached. Check your connection, or play solo.' : 'Connecting to the servers…'}</p>`; return; }
+  el.innerHTML = SERVERS.map(([code, n]) => {
+    const c = PICK.counts[code], mine = ONLINE.code === code && !!ONLINE.party, full = c !== undefined && c >= SERVER_MAX && !mine;
+    const note = mine ? 'You are here' : PICK.busy === code ? 'Joining…' : full ? 'Full' : c === undefined ? 'Checking…' : c ? `${c} playing` : 'Empty';
+    return `<button class="btn${mine ? '' : ' ghost'} slotb" type="button" data-srv="${code}"${full || PICK.busy ? ' disabled' : ''}><b>${esc(n)} (${c === undefined ? '…' : Math.min(c, SERVER_MAX)}/${SERVER_MAX})</b><span>${note}</span></button>`;
+  }).join('');
+}
+async function serverChoose(code) {
+  if (ONLINE.code === code && ONLINE.party) { serverClose(); return; }
+  PICK.busy = code; serverDraw();
+  await partyJoin(code);
+  PICK.busy = '';
+  if (ONLINE.party && ONLINE.code === code) serverClose(); else serverDraw();
+}
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest && ev.target.closest('#servers [data-srv], #srvSolo'); if (!b || b.disabled) return;
+  if (b.id === 'srvSolo') { if (ONLINE.party) partyLeave(false); serverClose(); return; }
+  serverChoose(b.dataset.srv);
+});
 
 function onlineTick(dt) { if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
 
 // --- the Online panel: your name, then the party ---
 function nameRow() {
-  return `<div class="row" style="margin-bottom:12px"><div><div class="t">Your name<small>shown to your party · no account or email; this browser is remembered</small></div><div class="d" id="olMsg" role="status">${ONLINE.msg ? esc(ONLINE.msg) : ONLINE.name ? '' : 'Pick a name so friends know who you are.'}</div></div>
-    <div class="acts"><input id="olName" class="lo-name" maxlength="16" value="${esc(ONLINE.typed || ONLINE.name)}" placeholder="2 to 16 letters" aria-label="Your name" style="max-width:190px"><button class="btn ghost" type="button" data-act="olName">Save</button></div></div>`;
+  return `<div class="row" style="margin-bottom:12px"><div><div class="t">Your name<small>shown to other players · no account or email; this browser is remembered</small></div><div class="d" id="olMsg" role="status">${ONLINE.msg ? esc(ONLINE.msg) : ONLINE.name ? '' : 'Pick a name so other players know who you are.'}</div></div>
+    <div class="acts"><input id="olName" class="txt-in" maxlength="16" value="${esc(ONLINE.typed || ONLINE.name)}" placeholder="2 to 16 letters" aria-label="Your name" style="max-width:190px"><button class="btn ghost" type="button" data-act="olName">Save</button></div></div>`;
 }
 async function nameSave() { // the panel redraws around this, so what happened is kept in ONLINE.msg, not written into the page
   const inp = $('#olName'); if (!inp) return;
   ONLINE.typed = inp.value.trim(); ONLINE.msg = '';
-  try { const n = await fbRename(ONLINE.typed); ONLINE.typed = ''; toast('Your party will see you as ' + n + '.', 'var(--ok)'); }
+  try { const n = await fbRename(ONLINE.typed); ONLINE.typed = ''; toast('Other players will see you as ' + n + '.', 'var(--ok)'); }
   catch (err) { ONLINE.msg = err.status === 422 ? 'That name cannot be used. Try 2 to 16 letters or numbers.' : 'The server could not be reached. Try again in a moment.'; }
   if (Panel.kind === 'online') renderPanel();
 }
 async function onlineHtml() {
-  if (!ONLINE.ready) return '<p class="hint">Could not reach the game server, so parties are off for now. Check your connection and open this panel again. Single-player is unaffected.</p>';
+  if (!ONLINE.ready) return '<p class="hint">Could not reach the game servers, so online play is off for now. Check your connection and open this panel again. Single-player is unaffected.</p>';
   const P2 = ONLINE.party;
-  if (!P2) return nameRow() + `<p class="hint" style="margin:0 0 12px">Start a party and share its code, or type a friend’s. You will see each other walking the village, and inside the same seeded rift you can race side by side. Each of you fights your own foes.</p>
-    <div class="acts"><button class="btn" type="button" data-act="ptNew">Start a party</button><input id="ptCode" class="lo-name" maxlength="5" placeholder="code" aria-label="Party code" style="max-width:120px;text-transform:uppercase"><button class="btn ghost" type="button" data-act="ptJoin">Join</button></div>`;
+  if (!P2) return nameRow() + `<p class="hint" style="margin:0 0 12px">You are playing solo. Join one of the three servers (up to ${SERVER_MAX} players each) to see other players in the village and fight the same monsters together in rifts.</p>
+    <div class="acts"><button class="btn" type="button" data-act="srvPick">Choose a server</button></div>`;
   const ids = ONLINE.peers.map((p) => p.by || (p.presence && p.presence.uid)); const nm = await names(ids);
   const list = ONLINE.peers.map((p) => { const q = p.presence || {}, id = p.by || q.uid; return `<li><span class="who">${esc(nm[id] || 'A delver')}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')}${q.lvl ? ` · level ${+q.lvl}` : ''} · ${q.sc === 'town' ? 'in the village' : String(q.sc || '').startsWith('rift') ? `in a rift, floor ${q.rift ? +q.rift.fl : '?'}${q.rift && q.rift.done ? ', sealed' : ''}` : 'delving'}</small></span>${typeof q.hp === 'number' ? `<b>${clamp(+q.hp, 0, 100)}%</b>` : ''}</li>`; }).join('');
   // A rift the whole party can survive: its tier follows the lowest level present (and what the caller has
@@ -6856,17 +6893,16 @@ async function onlineHtml() {
   const tier = clamp(Math.floor((low - 4) / 6), 1, riftMax());
   if (!ONLINE.pick || ONLINE.pick.tier !== tier) { const keys = Object.keys(RIFT_MODS), mods = []; while (mods.length < (tier >= 10 ? 3 : tier >= 4 ? 2 : 1)) { const m = pick(keys); if (!mods.includes(m)) mods.push(m); } ONLINE.pick = { tier, code: riftCode(tier, mods, (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0) }; }
   const code = RUN && RUN.rift && RUN.rift.code ? RUN.rift.code : ONLINE.pick.code, daily = dailyCode(), dT = parseRiftCode(daily).tier;
-  return nameRow() + `<div class="purse-row"><span>Party <b>${esc(ONLINE.code.toUpperCase())}</b></span><span>${ONLINE.peers.length} other${ONLINE.peers.length === 1 ? '' : 's'} here</span></div>
-    <ol class="board">${list || '<li><span class="who">Waiting for friends<small>Send them the code above</small></span></li>'}</ol>
-    <p class="hint" style="margin:10px 0 0">The party rift is set for the lowest level here (level ${low}). Tier ${dT} is hard below about level ${dT * 6 + 4}.</p>
-    <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-act="ptGo" data-k="${esc(code)}"${LV.type === 'town' ? '' : ' disabled'}>Call everyone into a tier ${parseRiftCode(code).tier} rift</button>${daily !== code ? `<button class="btn ghost" type="button" data-act="ptGo" data-k="${esc(daily)}"${LV.type === 'town' ? '' : ' disabled'}>Call the Daily Rift (tier ${dT})</button>` : ''}${ONLINE.invite ? `<button class="btn" type="button" data-act="ptAnswer">Answer ${esc(ONLINE.invite.who)}’s call</button>` : ''}<button class="btn ghost" type="button" data-act="ptLeave">Leave party</button></div>`;
+  return nameRow() + `<div class="purse-row"><span><b>${esc(serverName(ONLINE.code))}</b> (${ONLINE.peers.length + 1}/${SERVER_MAX})</span><span>${ONLINE.peers.length} other${ONLINE.peers.length === 1 ? '' : 's'} here</span></div>
+    <ol class="board">${list || '<li><span class="who">Nobody else is here yet<small>Other players appear here when they join this server</small></span></li>'}</ol>
+    <p class="hint" style="margin:10px 0 0">The server rift is set for the lowest level here (level ${low}). Tier ${dT} is hard below about level ${dT * 6 + 4}.</p>
+    <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-act="ptGo" data-k="${esc(code)}"${LV.type === 'town' ? '' : ' disabled'}>Call everyone into a tier ${parseRiftCode(code).tier} rift</button>${daily !== code ? `<button class="btn ghost" type="button" data-act="ptGo" data-k="${esc(daily)}"${LV.type === 'town' ? '' : ' disabled'}>Call the Daily Rift (tier ${dT})</button>` : ''}${ONLINE.invite ? `<button class="btn" type="button" data-act="ptAnswer">Answer ${esc(ONLINE.invite.who)}’s call</button>` : ''}<button class="btn ghost" type="button" data-act="srvPick">Change server</button><button class="btn ghost" type="button" data-act="ptLeave">Play solo</button></div>`;
 }
 
 function onlineAct(d) {
   switch (d.act) {
     case 'olName': nameSave(); return true;
-    case 'ptNew': partyJoin(newPartyCode()); return true;
-    case 'ptJoin': { const v = $('#ptCode'); partyJoin(v ? v.value : ''); return true; }
+    case 'srvPick': closePanel(); serverPick(); return true;
     case 'ptLeave': partyLeave(false); return true;
     case 'ptGo': { const c = parseRiftCode(d.k); if (c && LV.type === 'town') { partyGo(c.code); ONLINE.pick = null; closePanel(); startRift(0, false, c); } return true; }
     case 'ptAnswer': { const I = ONLINE.invite; ONLINE.invite = null; hideInvite(); const c = I && parseRiftCode(I.code); if (c && LV.type === 'town') { closePanel(); startRift(0, false, c); } return true; }
@@ -6927,7 +6963,9 @@ function coopStart(sc) {
   const since = D.push(COOP.ev).key; // only what is sent from now on (push ids sort by time)
   COOP.off.push(D.onChildAdded(D.query(COOP.ev, D.orderByKey(), D.startAfter(since)), (s) => coopEvents(s.val())));
 }
-function coopStop() { for (const f of COOP.off) f(); Object.assign(COOP, { off: [], on: false, host: false, hostId: '', sk: '', out: [], st: null, ev: null, here: [] }); }
+function coopStop() {
+  if (COOP.host && COOP.st) FB.D.remove(COOP.st).catch(() => {}); // servers are long-lived rooms: leave no stale snapshot behind
+  for (const f of COOP.off) f(); Object.assign(COOP, { off: [], on: false, host: false, hostId: '', sk: '', out: [], st: null, ev: null, here: [] }); }
 function coopSanitize() { // taking over the foes (or going solo) after only drawing them: drop the borrowed poses, keep where they stand
   for (const e of enemies) {
     if (e.tx !== undefined) { e.x = e.tx; e.z = e.tz; }
@@ -7251,6 +7289,7 @@ function begin() {
   if (!S.cls) openPanel('class');
   else if (S.runs === 0 && S.kills === 0) hint('move');
   if (S.cls) announcePendingRift();
+  serverPick(); // online: which server to play on (or solo)
 }
 function freshHero() {
   S = newSave(); uid = 1; RUN = null; P.dead = false;
@@ -7416,5 +7455,5 @@ function boot(data) {
 }
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ S, started }));
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot((window.claude && window.claude.hot && window.claude.hot.data) || {});
-return { get S() { return S; }, get RUN() { return RUN; }, get P() { return P; }, get LV() { return LV; }, enemies, renderer, startDelve, begin, freshHero, openPanel, closePanel, loadDungeon, get ready() { return levelReady; }, perf, debug: { dailyCode, partyJoin, partyLeave, get camZoom() { return camZoom; }, haptic, damageEnemy, parseRiftCode, setTouchMode, returnToTown, afterGear, DBG, stick, interacts, interact, usePotion, get skillCd() { return skillCd; }, isPaused, snapCamera, nextFloor, loadTown, rollCaravan, startRift, startArena, die, gainXP, hurtPlayer, calcStats, xpNeed, ARCH, BIOMES, genItem, makeSetItem, scene, sun, hemi, sky, walkable, spawnEnemy, bossPattern, get LVL() { return LV; }, applyTimeOfDay, get pet() { return pet; }, villagers, zones, chooseClass, checkAch, playerAttack, CAM, setCamMode, useSkill, cycleLock, get lockT() { return lockT; }, corpses, skillCd, questEvent, makeQuestOffers, claimQuest, get trail() { return trail; }, spawnDrop, bossIntro, LEGENDS, ascend, gainParagon, GUARDIANS, season, minions, remains, initOnline, setQuality, todPhase, worldWeather, todName, ONLINE, COOP, step(dt) { simTick(dt); onlineTick(dt); }, get drops() { return drops; } } };
+return { get S() { return S; }, get RUN() { return RUN; }, get P() { return P; }, get LV() { return LV; }, enemies, renderer, startDelve, begin, freshHero, openPanel, closePanel, loadDungeon, get ready() { return levelReady; }, perf, debug: { dailyCode, partyJoin, partyLeave, get camZoom() { return camZoom; }, haptic, damageEnemy, parseRiftCode, setTouchMode, returnToTown, afterGear, DBG, stick, interacts, interact, usePotion, get skillCd() { return skillCd; }, isPaused, snapCamera, nextFloor, loadTown, rollCaravan, startRift, startArena, die, gainXP, hurtPlayer, calcStats, xpNeed, ARCH, BIOMES, genItem, makeSetItem, scene, sun, hemi, sky, walkable, spawnEnemy, bossPattern, get LVL() { return LV; }, applyTimeOfDay, get pet() { return pet; }, villagers, zones, chooseClass, checkAch, playerAttack, CAM, setCamMode, useSkill, cycleLock, get lockT() { return lockT; }, corpses, skillCd, questEvent, makeQuestOffers, claimQuest, get trail() { return trail; }, spawnDrop, bossIntro, LEGENDS, ascend, gainParagon, GUARDIANS, season, minions, remains, initOnline, setQuality, serverPick, serverClose, SERVERS, todPhase, worldWeather, todName, ONLINE, COOP, step(dt) { simTick(dt); onlineTick(dt); }, get drops() { return drops; } } };
 };
