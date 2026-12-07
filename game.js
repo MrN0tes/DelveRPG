@@ -5830,7 +5830,7 @@ function renderPanel() {
       title = 'Bag'; sub = `Level ${S.level} delver`;
       tabs = [['gear', 'Gear'], ['loadouts', 'Loadouts'], ['mats', 'Materials'], ['char', 'Character'], ['talents', `Talents${talPoints() ? ' (' + talPoints() + ')' : ''}`]];
       if (S.level >= LVL_CAP) tabs.push(['paragon', `Paragon${paraFree() ? ' (' + paraFree() + ')' : ''}`]);
-      if (p.tab === 'gear') body = purseRow() + `<div class="inv"><section><h3>Equipped</h3>${eqHtml()}</section><section><h3>Bag<small>${S.inv.length}/${BAG_CAP}</small></h3>${S.inv.length ? cellsHtml(S.inv, 'inv', BAG_CAP) : '<p class="hint">Empty. Loot drops from foes, chests and bosses; walk over an item to pick it up.</p>'}<div class="acts" style="margin-top:10px"><button class="btn ghost" type="button" data-act="salvageJunk"${S.inv.some((q) => q.rarity <= 1) ? '' : ' disabled'}>Salvage all Common and Uncommon</button></div></section><section class="detail">${detailFor(it, 'bag')}</section></div>`;
+      if (p.tab === 'gear') body = purseRow() + `<div class="inv"><section><h3>Equipped</h3>${eqHtml()}</section><section><h3>Bag<small>${S.inv.length}/${BAG_CAP}</small></h3>${S.inv.length ? cellsHtml(S.inv, 'inv', BAG_CAP) : '<p class="hint">Empty. Loot drops from foes, chests and bosses; walk over an item to pick it up.</p>'}<div class="acts" style="margin-top:10px"><button class="btn ghost" type="button" data-act="salvageJunk"${S.inv.some((q) => q.rarity <= 1) ? '' : ' disabled'}>Salvage all Common and Uncommon</button><button class="btn" type="button" data-act="equipBest"${S.inv.some((q) => SLOTS.includes(q.slot)) ? '' : ' disabled'} title="Wears the strongest mix of your gear, counting set bonuses, your class's weapons, gems and upgrades">Equip best</button></div></section><section class="detail">${detailFor(it, 'bag')}</section></div>`;
       else if (p.tab === 'mats') body = matsHtml();
       else if (p.tab === 'loadouts') body = loadoutsHtml();
       else if (p.tab === 'paragon') body = paragonHtml();
@@ -6017,6 +6017,7 @@ function doAct(d) {
     }
     case 'unequip': if (it && S.inv.length < BAG_CAP) { S.equip[it.slot] = null; S.inv.push(it); Panel.sel = { src: 'inv', id: it.id }; afterGear(); } break;
     case 'salvage': if (it) { S.inv.splice(S.inv.indexOf(it), 1); const n = RAR[it.rarity].salv + it.up; addMat('essence', n); toast(`Salvaged into ${n} essence`, MATS.essence.c); Panel.sel = null; sfx('craft'); } break;
+    case 'equipBest': equipBest(); break;
     case 'salvageJunk': { const j = S.inv.filter((q) => q.rarity <= 1); let n = 0; for (const q of j) { n += RAR[q.rarity].salv + q.up; S.inv.splice(S.inv.indexOf(q), 1); } addMat('essence', n); toast(`Salvaged ${j.length} items into ${n} essence`, MATS.essence.c); Panel.sel = null; sfx('craft'); break; }
     case 'sell': if (it) { S.inv.splice(S.inv.indexOf(it), 1); S.gold += it.value; Panel.sel = null; sfx('buy'); } break;
     case 'sellJunk': { const j = S.inv.filter((q) => q.rarity <= 1); let g = 0; for (const q of j) { g += q.value; S.inv.splice(S.inv.indexOf(q), 1); } S.gold += g; toast(`Sold ${j.length} items for ${fmt(g)} gold`, 'var(--brass-2)'); Panel.sel = null; sfx('buy'); break; }
@@ -6064,6 +6065,48 @@ function doAct(d) {
     default: if (settingsAct(d) || onlineAct(d)) break; if (metaAct(d, it) === 'stop') return;
   }
   renderPanel(); hud(); save();
+}
+// ---- Equip best: the strongest mix of what you wear and what is in your bag ----
+// Each mix is judged on the hero's full stats (calcStats: class weapons, set bonuses, gems, upgrades, talents),
+// as damage dealt times damage you can take at your deepest depth, with a little for legendary powers, speed and healing.
+function gearScore() {
+  const s = calcStats(), dep = Math.max(1, (RUN && LV && LV.type === 'dungeon' && RUN.depth) || S.best || 1);
+  const off = s.dmg * (1 + (Math.min(75, s.crit) / 100) * (s.critd / 100)) * (1 + s.aspd / 100) * (0.6 + 0.4 * s.skillM) * (1 + (s.burn + s.chill) / 400);
+  const red = s.armor / (s.armor + 40 + 9 * dep);
+  const tough = s.maxHp / ((1 - red) * (1 - Math.min(90, s.dr) / 100) * (1 - s.block / 100) * (1 - s.evade / 100));
+  const extra = (1 + 0.12 * Object.keys(s.powers).length) * (1 + s.move / 300) * (1 + s.ls / 60 + s.regen / Math.max(1, s.maxHp) * 4) * (1 + s.cdr / 200);
+  return Math.log(off) + Math.log(tough) + Math.log(extra);
+}
+function equipBest() {
+  const orig = S.equip, was = Object.assign({}, orig), pool = {};
+  for (const sl of SLOTS) pool[sl] = [was[sl], ...S.inv.filter((q) => q.slot === sl)].filter(Boolean);
+  const judge = (mix) => { S.equip = mix; try { return gearScore(); } finally { S.equip = orig; } };
+  let best = Object.assign({}, was), bestV = judge(best);
+  const improve = (start) => { // one slot at a time, until no single swap helps
+    let cur = Object.assign({}, start), curV = judge(cur);
+    for (let pass = 0; pass < 4; pass++) {
+      let moved = false;
+      for (const sl of SLOTS) for (const it of pool[sl]) {
+        if (it === cur[sl]) continue;
+        const m = Object.assign({}, cur, { [sl]: it }), v = judge(m);
+        if (v > curV + 1e-9) { cur = m; curV = v; moved = true; }
+      }
+      if (!moved) break;
+    }
+    if (curV > bestV + 1e-9) { best = cur; bestV = curV; }
+  };
+  improve(best);
+  // set pieces only pay off together, so also try each set worn as fully as the bag allows, then tune the rest
+  for (const k of Object.keys(SETS)) {
+    const m = Object.assign({}, best); let n = 0;
+    for (const sl of SLOTS) { const ps = pool[sl].filter((q) => q.set === k); if (ps.length) { m[sl] = ps.reduce((a, b) => (judge(Object.assign({}, best, { [sl]: b })) > judge(Object.assign({}, best, { [sl]: a })) ? b : a)); n++; } }
+    if (n >= 2) improve(m);
+  }
+  const on = SLOTS.filter((sl) => best[sl] !== was[sl]);
+  if (!on.length) { toast('You are already wearing your best gear.', 'var(--muted)'); return; }
+  for (const sl of on) { const it = best[sl]; S.inv.splice(S.inv.indexOf(it), 1); if (was[sl]) S.inv.push(was[sl]); S.equip[sl] = it; }
+  Panel.sel = null; afterGear(); sfx('craft');
+  toast(`Equipped ${on.length} better item${on.length === 1 ? '' : 's'}: ${on.map((sl) => best[sl].name).join(', ')}`, 'var(--ok)');
 }
 function afterGear() {
   const before = ST.maxHp; ST = calcStats();
