@@ -105,6 +105,8 @@ function showTitle() {
   const b = $('#mResume') || $('#mSlot' + (SET.slot || 0)); if (b) b.focus();
 }
 function resume() { $('#title').hidden = true; }
+// back to the main menu from the server picker: the hero is saved and the save slots are shown again
+function backToTitle() { save(); closePanel(); started = false; titleSlots = false; $('#hud').hidden = true; $('#touch').hidden = true; showTitle(); }
 function setQuality(q) { SET.q = q; saveSettings(); applyQuality(); perf.cap = Math.min(window.devicePixelRatio || 1, Q.ratioCap); perf.ratio = Math.min(perf.ratio, perf.cap); renderer.setPixelRatio(perf.ratio); Post.setup(); warmLevel(); }
 // behind the title menu the camera drifts slowly around the village
 let flyA = 0.6;

@@ -1,7 +1,7 @@
 // ================= online play: three servers of up to eight players =================
 // Runs on Firebase. Each browser signs in anonymously and keeps its id; a display name lives in Firestore
 // (players/{uid}). A server is a live room in the Realtime Database (rooms/{code}/peers and rooms/{code}/msgs)
-// with a fixed code. After choosing a save the player picks a server (serverPick) or plays solo.
+// with a fixed code. After choosing a save the player must pick a server (serverPick); Back returns to the main menu.
 // The web config comes from <meta name="delve-firebase"> in src/head.html; firebase/*.rules guard the data.
 // window.DELVE_OFFLINE = true (set before the game starts) keeps it offline: the smoke test uses it.
 // With no config, or no connection, the game stays single-player. Everything another player sends is untrusted data.
@@ -182,7 +182,7 @@ function serverClose() { PICK.on = false; for (const f of PICK.off) f(); PICK.of
 function serverDraw() {
   if (!PICK.on) return;
   const el = $('#srvList'); if (!el) return;
-  if (!ONLINE.ready) { el.innerHTML = `<p class="hint">${ONLINE.failed ? 'The servers could not be reached. Check your connection, or play solo.' : 'Connecting to the servers…'}</p>`; return; }
+  if (!ONLINE.ready) { el.innerHTML = `<p class="hint">${ONLINE.failed ? 'The servers could not be reached. Check your connection and try again.' : 'Connecting to the servers…'}</p>`; return; }
   el.innerHTML = SERVERS.map(([code, n]) => {
     const c = PICK.counts[code], mine = ONLINE.code === code && !!ONLINE.party, full = c !== undefined && c >= SERVER_MAX && !mine;
     const note = mine ? 'You are here' : PICK.busy === code ? 'Joining…' : full ? 'Full' : c === undefined ? 'Checking…' : c ? `${c} playing` : 'Empty';
@@ -197,8 +197,8 @@ async function serverChoose(code) {
   if (ONLINE.party && ONLINE.code === code) serverClose(); else serverDraw();
 }
 document.addEventListener('click', (ev) => {
-  const b = ev.target.closest && ev.target.closest('#servers [data-srv], #srvSolo'); if (!b || b.disabled) return;
-  if (b.id === 'srvSolo') { if (ONLINE.party) partyLeave(false); serverClose(); return; }
+  const b = ev.target.closest && ev.target.closest('#servers [data-srv], #srvBack'); if (!b || b.disabled) return;
+  if (b.id === 'srvBack') { partyLeave(true); serverClose(); backToTitle(); return; }
   serverChoose(b.dataset.srv);
 });
 
@@ -219,7 +219,7 @@ async function nameSave() { // the panel redraws around this, so what happened i
 async function onlineHtml() {
   if (!ONLINE.ready) return '<p class="hint">Could not reach the game servers, so online play is off for now. Check your connection and open this panel again. Single-player is unaffected.</p>';
   const P2 = ONLINE.party;
-  if (!P2) return nameRow() + `<p class="hint" style="margin:0 0 12px">You are playing solo. Join one of the three servers (up to ${SERVER_MAX} players each) to see other players in the village and fight the same monsters together in rifts.</p>
+  if (!P2) return nameRow() + `<p class="hint" style="margin:0 0 12px">You are not on a server. Join one of the three servers (up to ${SERVER_MAX} players each) to see other players in the village and fight the same monsters together in rifts.</p>
     <div class="acts"><button class="btn" type="button" data-act="srvPick">Choose a server</button></div>`;
   const ids = ONLINE.peers.map((p) => p.by || (p.presence && p.presence.uid)); const nm = await names(ids);
   const list = ONLINE.peers.map((p) => { const q = p.presence || {}, id = p.by || q.uid; return `<li><span class="who">${esc(nm[id] || 'A delver')}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')}${q.lvl ? ` · level ${+q.lvl}` : ''} · ${q.sc === 'town' ? 'in the village' : String(q.sc || '').startsWith('rift') ? `in a rift, floor ${q.rift ? +q.rift.fl : '?'}${q.rift && q.rift.done ? ', sealed' : ''}` : 'delving'}</small></span>${typeof q.hp === 'number' ? `<b>${clamp(+q.hp, 0, 100)}%</b>` : ''}</li>`; }).join('');
@@ -232,14 +232,13 @@ async function onlineHtml() {
   return nameRow() + `<div class="purse-row"><span><b>${esc(serverName(ONLINE.code))}</b> (${ONLINE.peers.length + 1}/${SERVER_MAX})</span><span>${ONLINE.peers.length} other${ONLINE.peers.length === 1 ? '' : 's'} here</span></div>
     <ol class="board">${list || '<li><span class="who">Nobody else is here yet<small>Other players appear here when they join this server</small></span></li>'}</ol>
     <p class="hint" style="margin:10px 0 0">The server rift is set for the lowest level here (level ${low}). Tier ${dT} is hard below about level ${dT * 6 + 4}.</p>
-    <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-act="ptGo" data-k="${esc(code)}"${LV.type === 'town' ? '' : ' disabled'}>Call everyone into a tier ${parseRiftCode(code).tier} rift</button>${daily !== code ? `<button class="btn ghost" type="button" data-act="ptGo" data-k="${esc(daily)}"${LV.type === 'town' ? '' : ' disabled'}>Call the Daily Rift (tier ${dT})</button>` : ''}${ONLINE.invite ? `<button class="btn" type="button" data-act="ptAnswer">Answer ${esc(ONLINE.invite.who)}’s call</button>` : ''}<button class="btn ghost" type="button" data-act="srvPick">Change server</button><button class="btn ghost" type="button" data-act="ptLeave">Play solo</button></div>`;
+    <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-act="ptGo" data-k="${esc(code)}"${LV.type === 'town' ? '' : ' disabled'}>Call everyone into a tier ${parseRiftCode(code).tier} rift</button>${daily !== code ? `<button class="btn ghost" type="button" data-act="ptGo" data-k="${esc(daily)}"${LV.type === 'town' ? '' : ' disabled'}>Call the Daily Rift (tier ${dT})</button>` : ''}${ONLINE.invite ? `<button class="btn" type="button" data-act="ptAnswer">Answer ${esc(ONLINE.invite.who)}’s call</button>` : ''}<button class="btn ghost" type="button" data-act="srvPick">Change server</button></div>`;
 }
 
 function onlineAct(d) {
   switch (d.act) {
     case 'olName': nameSave(); return true;
     case 'srvPick': closePanel(); serverPick(); return true;
-    case 'ptLeave': partyLeave(false); return true;
     case 'ptGo': { const c = parseRiftCode(d.k); if (c && LV.type === 'town') { partyGo(c.code); ONLINE.pick = null; closePanel(); startRift(0, false, c); } return true; }
     case 'ptAnswer': { const I = ONLINE.invite; ONLINE.invite = null; hideInvite(); const c = I && parseRiftCode(I.code); if (c && LV.type === 'town') { closePanel(); startRift(0, false, c); } return true; }
     default: return false;

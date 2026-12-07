@@ -272,7 +272,7 @@ function renderPanel() {
     }
     case 'credits': { title = 'Credits'; sub = ''; body = creditsHtml(); break; }
     case 'online': {
-      title = 'Online'; sub = !ONLINE.ready ? 'Not connected' : ONLINE.party ? serverName(ONLINE.code) : 'Playing solo';
+      title = 'Online'; sub = !ONLINE.ready ? 'Not connected' : ONLINE.party ? serverName(ONLINE.code) : 'Not on a server';
       tabs = [];
       body = '<p class="hint">Loading\u2026</p>';
       const want = p.tab, tk = (p.onlineTk = (p.onlineTk || 0) + 1);
