@@ -4,7 +4,7 @@
 
 **A free 3D action RPG that runs in your browser.** A village sits on the lip of a hole with no bottom: delve through endless procedurally generated floors, bring loot home, craft at your bench, and grow your shack into a keep.
 
-### [▶ Play now](https://cptnope.github.io/JAT-Dungeon-Crawler/) · [itch.io](https://cptnope.itch.io/hearthdeep) · [❤ Donate](https://cptnope.itch.io/hearthdeep/donate)
+### [▶ Play now](https://mrn0tes.github.io/JAT-Dungeon-Crawler/) · [itch.io](https://cptnope.itch.io/hearthdeep) · [❤ Donate](https://cptnope.itch.io/hearthdeep/donate)
 
 No download, no account. Keyboard and mouse, gamepad or touch. Installs to a phone's home screen and plays offline.
 
@@ -12,9 +12,9 @@ No download, no account. Keyboard and mouse, gamepad or touch. Installs to a pho
 
 💬 [Join the Discord](https://discord.gg/eXWcYpUf4T): **#hearthdeep** for chat, and a voice channel for delving together
 
-[![CI](https://github.com/CptNope/JAT-Dungeon-Crawler/actions/workflows/ci.yml/badge.svg)](https://github.com/CptNope/JAT-Dungeon-Crawler/actions/workflows/ci.yml)
+[![CI](https://github.com/MrN0tes/JAT-Dungeon-Crawler/actions/workflows/ci.yml/badge.svg)](https://github.com/MrN0tes/JAT-Dungeon-Crawler/actions/workflows/ci.yml)
 
-[![Hearthdeep gameplay: a mage holds the Pit against a wave of foes](press/hearthdeep.gif)](https://cptnope.github.io/JAT-Dungeon-Crawler/)
+[![Hearthdeep gameplay: a mage holds the Pit against a wave of foes](press/hearthdeep.gif)](https://mrn0tes.github.io/JAT-Dungeon-Crawler/)
 
 </div>
 
@@ -42,11 +42,11 @@ Hearthdeep is free, with no ads and no purchases, and always will be. If you enj
 
 ## Play
 
-**In the browser:** <https://cptnope.github.io/JAT-Dungeon-Crawler/>
+**In the browser:** <https://mrn0tes.github.io/JAT-Dungeon-Crawler/>
 
 **On itch.io:** <https://cptnope.itch.io/hearthdeep> (free, with an optional donation to support the game)
 
-**Challenge a friend:** seal any rift and press *Copy challenge link* when it is offered (on a phone, *Send challenge* opens the share sheet), or find your last rift and the daily seed under Rift Trials at the Delve. The link looks like `https://cptnope.github.io/JAT-Dungeon-Crawler/?rift=HD-4-SB-1A2B3C`; whoever opens it finds the same rift waiting for them. Pasting a whole message into *Play a code* works too.
+**Challenge a friend:** seal any rift and press *Copy challenge link* when it is offered (on a phone, *Send challenge* opens the share sheet), or find your last rift and the daily seed under Rift Trials at the Delve. The link looks like `https://mrn0tes.github.io/JAT-Dungeon-Crawler/?rift=HD-4-SB-1A2B3C`; whoever opens it finds the same rift waiting for them. Pasting a whole message into *Play a code* works too.
 
 **Host it yourself:** any static host works (GitHub Pages: Settings → Pages → deploy from `main`, root). Locally, ES modules need a server:
 
