@@ -1,0 +1,22 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        "peers": {
+          ".read": "auth != null && $code.matches(/^[a-z0-9]{5}$/)",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && $code.matches(/^[a-z0-9]{5}$/)",
+            ".validate": "newData.hasChild('t')"
+          }
+        },
+        "msgs": {
+          ".read": "auth != null && $code.matches(/^[a-z0-9]{5}$/)",
+          "$m": {
+            ".write": "auth != null && !data.exists() && newData.child('by').val() === auth.uid && $code.matches(/^[a-z0-9]{5}$/)",
+            ".validate": "newData.hasChildren(['by', 't'])"
+          }
+        }
+      }
+    }
+  }
+}

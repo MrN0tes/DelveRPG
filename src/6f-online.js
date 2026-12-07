@@ -44,8 +44,9 @@ async function restFlush() {
 // The Daily Rift board lives only on your own server. A time that cannot be sent is kept and tried again later
 // (the server takes times for today and yesterday, so a day-old one that never got through is simply let go).
 async function submitDaily(day, code, secs) {
-  if (!ONLINE.rest || !REST.daily) return;
+  if (!hasDaily()) return;
   const line = { day, code, time: Math.round(secs * 10) / 10, cls: S.cls || 'warrior', lvl: S.level | 0 };
+  if (ONLINE.fb) { try { if (await fbDailySubmit(line)) toast('Your Daily Rift time is on the board.', '#9fd8ff'); } catch (err) { /* offline: the run still counts at home */ } return; }
   try { await restJoin(); await restCall('PUT', '/me/daily', line, true); toast('Your Daily Rift time is on the board.', '#9fd8ff'); }
   catch (err) { if (!(err.status >= 400 && err.status < 500 && err.status !== 429) && (!REST.pendDaily || REST.pendDaily.day !== day || line.time < REST.pendDaily.time)) { REST.pendDaily = line; restSave(); } }
 }
@@ -53,13 +54,14 @@ async function dailyHtml() {
   const code = dailyCode(), p = parseRiftCode(code), mine = S.seedBest && S.seedBest[code];
   const head = `<p class="hint" style="margin:0 0 12px">Today’s rift, <code>${esc(code)}</code>: tier ${p.tier}, ${p.mods.map((m) => RIFT_MODS[m].n).join(', ')}. The same floors for everyone, fastest first. A new one every day at midnight UTC. Enter it at the Delve, under Rift Trials.${mine ? ` Your best today: ${fmtClock(mine)}.` : ''}</p>`;
   let rows = [];
-  try { const j = await restCall('GET', `/daily?day=${encodeURIComponent(dayKey())}&code=${encodeURIComponent(code)}&limit=20`); rows = Array.isArray(j.rows) ? j.rows : []; }
+  try { if (ONLINE.fb) rows = await fbDailyRows(dayKey(), code, 20); else { const j = await restCall('GET', `/daily?day=${encodeURIComponent(dayKey())}&code=${encodeURIComponent(code)}&limit=20`); rows = Array.isArray(j.rows) ? j.rows : []; } }
   catch (err) { return head + '<p class="hint">The leaderboard could not be reached just now. Try again in a moment.</p>'; }
   if (!rows.length) return head + '<p class="hint">Nobody has sealed today’s rift yet. Be the first.</p>';
   const C = (k) => (CLASSES[k] ? CLASSES[k].n : '');
   return head + `<ol class="board">${rows.map((r, i) => `<li class="${String(r.id) === ONLINE.me ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="who">${esc(String(r.name || '') || (String(r.id) === ONLINE.me ? 'You' : 'A delver'))}<small>${esc(C(r.cls))} · level ${+r.lvl || 1}</small></span><b>${fmtClock(+r.time)}</b></li>`).join('')}</ol>`;
 }
 async function restRename(name) {
+  if (ONLINE.fb) return fbRename(name);
   if (!REST.token) { await restJoin(name); return REST.name; }
   const j = await restCall('PATCH', '/me', { name }, true); REST.name = String(j.name || name); REST.names.set(REST.id, REST.name); restSave(); return REST.name;
 }
@@ -156,7 +158,7 @@ async function initRestOnline() {
   restFlush().catch(() => {});
 }
 function restNameRow() { // a display name for the boards; the only thing the server knows about a player besides their scores
-  return `<div class="row" style="margin-bottom:12px"><div><div class="t">Your name on the boards<small>no account or email; this browser is remembered</small></div><div class="d" id="olMsg" role="status">${REST.msg ? esc(REST.msg) : REST.token ? '' : 'You join the boards the first time you come home from a delve, or when you save a name here.'}</div></div>
+  return `<div class="row" style="margin-bottom:12px"><div><div class="t">Your name on the boards<small>no account or email; this browser is remembered</small></div><div class="d" id="olMsg" role="status">${REST.msg ? esc(REST.msg) : REST.token || ONLINE.fb ? (ONLINE.fb && !REST.name ? 'Pick a name so friends can find you on the boards.' : '') : 'You join the boards the first time you come home from a delve, or when you save a name here.'}</div></div>
     <div class="acts"><input id="olName" class="lo-name" maxlength="16" value="${esc(REST.typed || REST.name)}" placeholder="2 to 16 letters" aria-label="Your name on the leaderboards" style="max-width:190px"><button class="btn ghost" type="button" data-act="olName">Save</button></div></div>`;
 }
 async function restNameSave() { // the panel redraws around this, so what happened is kept in REST.msg, not written into the page
@@ -167,8 +169,131 @@ async function restNameSave() { // the panel redraws around this, so what happen
   if (Panel.kind === 'online') renderPanel();
 }
 
+// ---- Firebase: leaderboards, ghosts and names in Firestore; parties in the Realtime Database ----
+// The project's web config comes from <meta name="delve-firebase"> in src/head.html (it is public by design; the
+// security rules in firebase/ are what guard the data). Each browser signs in anonymously and keeps its id.
+// Firestore layout: players/{uid} {name} · lb/{uid} best depth and this week's time · ghosts/{uid} the weekly ghost
+// · weekly/{week}/runs/{uid} · daily/{day}_{code}/runs/{uid}. Realtime Database: rooms/{code}/peers/{uid}, rooms/{code}/msgs.
+const FB = { uid: null, F: null, D: null, fs: null, rtdb: null };
+const FB_SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
+const fbConfig = () => { const m = document.querySelector('meta[name="delve-firebase"]'); try { const c = JSON.parse((m && m.content) || 'null'); return c && c.apiKey && c.projectId ? c : null; } catch (err) { return null; } };
+async function initFbOnline(cfg) {
+  try {
+    const [A, Au, F, D] = await Promise.all(['app', 'auth', 'firestore', 'database'].map((m) => import(FB_SDK + 'firebase-' + m + '.js')));
+    const app = A.initializeApp(cfg), auth = Au.getAuth(app);
+    const user = auth.currentUser || (await new Promise((ok) => { const off = Au.onAuthStateChanged(auth, (u) => { off(); ok(u); }); })) || (await Au.signInAnonymously(auth)).user;
+    Object.assign(FB, { uid: user.uid, F, D, fs: F.getFirestore(app), rtdb: cfg.databaseURL ? D.getDatabase(app) : null });
+  } catch (err) { console.warn('Online play is off: Firebase could not start.', err); return; }
+  REST.id = FB.uid;
+  try { const s = await FB.F.getDoc(FB.F.doc(FB.fs, 'players', FB.uid)); REST.name = s.exists() ? String(s.data().name || '') : ''; REST.names.set(FB.uid, REST.name); } catch (err) { /* the name shows once the boards answer */ }
+  Object.assign(ONLINE, { db: fbDb(), user: fbUser, room: FB.rtdb ? fbRoom() : null, fb: true, me: FB.uid, ready: true });
+  document.body.classList.add('online');
+  if (Panel.kind === 'online') renderPanel();
+}
+const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} _.'-]{0,14}[\p{L}\p{N}]$/u;
+async function fbRename(name) {
+  name = String(name || '').trim().replace(/\s+/g, ' ');
+  if (!NAME_RE.test(name)) { const e = new Error('bad name'); e.status = 422; throw e; }
+  await FB.F.setDoc(FB.F.doc(FB.fs, 'players', FB.uid), { name });
+  REST.name = name; REST.names.set(FB.uid, name); return name;
+}
+function fbDb() {
+  const { doc, getDoc, setDoc, collection, query, orderBy, limit, getDocs } = FB.F, fs = FB.fs;
+  let lastGhost = null; // the ghost last read or written for this player, so an unchanged one is not sent again
+  return {
+    doc(path) {
+      const id = String(path).split('/')[1];
+      return {
+        async get() {
+          if (!id || id === 'null') return { exists: false, data: () => ({}) };
+          const [a, g] = await Promise.all([getDoc(doc(fs, 'lb', id)), getDoc(doc(fs, 'ghosts', id))]);
+          const d = a.exists() ? a.data() : {};
+          if (g.exists() && g.data().week === d.week) { d.ghost = g.data().ghost; d.gcls = g.data().gcls; }
+          if (id === FB.uid) lastGhost = d.ghost || '';
+          return { exists: a.exists(), data: () => d };
+        },
+        async set(v) {
+          if (id !== FB.uid) throw new Error('not yours');
+          const line = { best: Math.max(0, v.best | 0), cls: String(v.cls || 'warrior'), lvl: Math.max(1, v.lvl | 0), para: Math.max(0, v.para | 0), week: String(v.week || ''), time: typeof v.time === 'number' && v.time > 0 ? v.time : null, hasGhost: !!v.ghost, at: Date.now() };
+          await setDoc(doc(fs, 'lb', id), line);
+          if (v.ghost && v.ghost !== lastGhost) { await setDoc(doc(fs, 'ghosts', id), { week: line.week, ghost: String(v.ghost), gcls: String(v.gcls || line.cls) }); lastGhost = v.ghost; }
+          if (line.time && line.week) await setDoc(doc(fs, 'weekly', line.week, 'runs', id), { time: line.time, cls: line.cls, lvl: line.lvl, para: line.para, hasGhost: line.hasGhost });
+        },
+      };
+    },
+    collection() {
+      const q = { kind: 'deep', week: '', n: 20 };
+      const c = { where(f, op, v) { if (f === 'week') { q.kind = 'week'; q.week = String(v); } return c; }, orderBy(f) { q.kind = f === 'best' ? 'deep' : 'week'; return c; }, limit(n) { q.n = n | 0; return c; },
+        async get() {
+          const qq = q.kind === 'deep' ? query(collection(fs, 'lb'), orderBy('best', 'desc'), limit(q.n)) : query(collection(fs, 'weekly', q.week, 'runs'), orderBy('time', 'asc'), limit(q.n));
+          const s = await getDocs(qq);
+          return { docs: s.docs.map((d) => { const r = d.data(); if (q.kind === 'week') r.week = q.week; r.ghost = r.hasGhost ? '1' : ''; return { id: d.id, data: () => r }; }) };
+        } };
+      return c;
+    },
+  };
+}
+const fbUser = {
+  async id() { return FB.uid; },
+  async profiles(ids) {
+    const miss = ids.filter((i) => i && !REST.names.has(i));
+    await Promise.all(miss.map(async (i) => { try { const s = await FB.F.getDoc(FB.F.doc(FB.fs, 'players', i)); REST.names.set(i, s.exists() ? String(s.data().name || '') : ''); } catch (err) { /* stays blank */ } }));
+    const out = {}; for (const i of ids) out[i] = { name: REST.names.get(i) || '' }; return out;
+  },
+};
+const fbDailyCol = (day, code) => FB.F.collection(FB.fs, 'daily', `${day}_${code}`, 'runs');
+async function fbDailyRows(day, code, n) {
+  const { query, orderBy, limit, getDocs } = FB.F;
+  const s = await getDocs(query(fbDailyCol(day, code), orderBy('time', 'asc'), limit(n)));
+  const rows = s.docs.map((d) => Object.assign({ id: d.id }, d.data())), nm = await names(rows.map((r) => r.id));
+  for (const r of rows) r.name = nm[r.id] || '';
+  return rows;
+}
+async function fbDailySubmit(line) {
+  const ref = FB.F.doc(fbDailyCol(line.day, line.code), FB.uid), old = await FB.F.getDoc(ref);
+  if (old.exists() && +old.data().time <= line.time) return false;
+  await FB.F.setDoc(ref, { time: line.time, cls: line.cls, lvl: Math.max(1, line.lvl | 0) });
+  return true;
+}
+// Party rooms over the Realtime Database: each member keeps one small presence record that everyone listens to,
+// removed by the database itself if the tab closes or drops. Same shape as restRoom above.
+function fbRoom() {
+  const D = FB.D, db = FB.rtdb;
+  return {
+    async join(name) {
+      const code = String(name).replace(/^hd-party-/, ''), base = 'rooms/' + code;
+      const meRef = D.ref(db, `${base}/peers/${FB.uid}`), peersRef = D.ref(db, base + '/peers'), msgsRef = D.ref(db, base + '/msgs');
+      const cur = (await D.get(peersRef)).val() || {};
+      if (Object.keys(cur).filter((k) => k !== FB.uid).length >= 8) { const e = new Error('full'); e.status = 409; throw e; }
+      const mk = (id, v) => ({ peer: id, by: id, isMe: id === FB.uid, presence: v || {} });
+      const R = { known: new Map(), peersCb: null, handlers: {}, off: [], last: '', lastT: 0, gone: false, ready: false, timer: 0,
+        onPeers(cb) { R.peersCb = cb; }, on(ev, cb) { R.handlers[ev] = cb; },
+        presence(p) { // sent only when something changed, and at least every few seconds so the room knows you are there
+          if (R.gone) return Promise.resolve();
+          const s = JSON.stringify(p), t = performance.now(); if (s === R.last && t - R.lastT < 4000) return Promise.resolve();
+          R.last = s; R.lastT = t; return D.set(meRef, Object.assign(JSON.parse(s), { t: D.serverTimestamp() }));
+        },
+        emit(ev, data) { return D.set(D.push(msgsRef), { by: FB.uid, data: data == null ? null : JSON.parse(JSON.stringify(data)), t: D.serverTimestamp() }); },
+        async leave() { R.gone = true; clearInterval(R.timer); R.off.forEach((f) => f()); try { await D.onDisconnect(meRef).cancel(); await D.remove(meRef); } catch (err) { /* the database drops us when the tab goes */ } } };
+      const fire = (joined, left) => { if (R.ready && R.peersCb && !R.gone) R.peersCb({ peers: [...R.known.values()], joined, left }); };
+      for (const [id, v] of Object.entries(cur)) R.known.set(id, mk(id, v));
+      R.known.set(FB.uid, mk(FB.uid, {}));
+      await D.onDisconnect(meRef).remove();
+      await D.set(meRef, { uid: FB.uid, t: D.serverTimestamp() });
+      R.off.push(D.onChildAdded(peersRef, (s) => { const p = R.known.get(s.key); if (p) { p.presence = s.val() || {}; return; } const n = mk(s.key, s.val()); R.known.set(s.key, n); fire([n], []); }));
+      R.off.push(D.onChildChanged(peersRef, (s) => { const p = R.known.get(s.key); if (p) p.presence = s.val() || {}; }));
+      R.off.push(D.onChildRemoved(peersRef, (s) => { const p = R.known.get(s.key); if (!p || s.key === FB.uid) return; R.known.delete(s.key); fire([], [p]); }));
+      const since = D.push(msgsRef).key; // only what is said from now on (push ids sort by time)
+      R.off.push(D.onChildAdded(D.query(msgsRef, D.orderByKey(), D.startAfter(since)), (s) => { const m = s.val() || {}; if (R.handlers.party) R.handlers.party({ data: m.data, by: String(m.by), isMe: String(m.by) === FB.uid }); }));
+      R.timer = setInterval(() => fire([], []), 3000); // keep the party list's levels and places fresh
+      setTimeout(() => { R.ready = true; fire([], []); }, 0); // after the caller has attached its listeners
+      return R;
+    },
+  };
+}
+
 async function initOnline() {
-  if (!window.claude || typeof window.claude.use !== 'function') { await initRestOnline(); return; }
+  if (!window.claude || typeof window.claude.use !== 'function') { const fc = fbConfig(); if (fc) await initFbOnline(fc); else await initRestOnline(); return; }
   const use = (n) => window.claude.use(n).catch(() => null);
   const [db, user, room] = await Promise.all([use('db'), use('user'), use('room')]);
   Object.assign(ONLINE, { db, user, room });
@@ -179,6 +304,8 @@ async function initOnline() {
 }
 const canBoard = () => !!(ONLINE.db && (ONLINE.me || ONLINE.rest)); // on your own server the boards can be read before joining
 const canParty = () => !!ONLINE.room;
+const hasNames = () => !!(ONLINE.rest || ONLINE.fb); // boards where players choose a display name
+const hasDaily = () => !!((ONLINE.rest && REST.daily) || ONLINE.fb);
 async function names(ids) {
   const out = {}; const list = [...new Set(ids.filter(Boolean))];
   if (ONLINE.user && list.length) { try { const ps = await ONLINE.user.profiles(list); for (const id of list) out[id] = (ps[id] && ps[id].name) || ''; } catch (err) { /* names stay blank */ } }
@@ -350,7 +477,7 @@ function onlineTick(dt) { if (!ONLINE.ready) return; ghostRecTick(); updGhost(dt
 
 // --- the Online panel ---
 async function onlineHtml(tab) {
-  if (!ONLINE.ready) return '<p class="hint">Could not reach the game server, so leaderboards, ghosts and parties are off for now. They work on the published game (GitHub Pages and itch.io). If you are running your own copy, add its address to HEARTHDEEP_ORIGINS on the server. Single-player is unaffected.</p>';
+  if (!ONLINE.ready) return '<p class="hint">Could not reach the game server, so leaderboards, ghosts and parties are off for now. Check your connection and open this panel again. Single-player is unaffected.</p>';
   if (tab === 'party') {
     if (!canParty()) return '<p class="hint">Parties are not available on this page.</p>';
     const P2 = ONLINE.party;
@@ -369,8 +496,8 @@ async function onlineHtml(tab) {
       <p class="hint" style="margin:10px 0 0">The party rift is set for the lowest level here (level ${low}). Tier ${dT} is hard below about level ${dT * 6 + 4}.</p>
       <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-act="ptGo" data-k="${esc(code)}"${LV.type === 'town' ? '' : ' disabled'}>Call everyone into a tier ${parseRiftCode(code).tier} rift</button>${daily !== code ? `<button class="btn ghost" type="button" data-act="ptGo" data-k="${esc(daily)}"${LV.type === 'town' ? '' : ' disabled'}>Call the Daily Rift (tier ${dT})</button>` : ''}${ONLINE.invite ? `<button class="btn" type="button" data-act="ptAnswer">Answer ${esc(ONLINE.invite.who)}’s call</button>` : ''}<button class="btn ghost" type="button" data-act="ptLeave">Leave party</button></div>`;
   }
-  if (tab === 'day' && ONLINE.rest && REST.daily) return restNameRow() + await dailyHtml();
-  return `${ONLINE.rest ? restNameRow() : ''}<p class="hint" style="margin:0 0 12px">${tab === 'deep' ? 'Deepest descent by each delver on this page.' : `This week’s rift (${esc(weeklyDef().key)}), fastest first. Race a ghost to see their path beside yours; with none chosen you race the fastest.`}</p>${await boardHtml(tab === 'deep' ? 'deep' : 'week')}`;
+  if (tab === 'day' && hasDaily()) return restNameRow() + await dailyHtml();
+  return `${hasNames() ? restNameRow() : ''}<p class="hint" style="margin:0 0 12px">${tab === 'deep' ? 'Deepest descent by each delver on this page.' : `This week’s rift (${esc(weeklyDef().key)}), fastest first. Race a ghost to see their path beside yours; with none chosen you race the fastest.`}</p>${await boardHtml(tab === 'deep' ? 'deep' : 'week')}`;
 }
 function onlineAct(d) {
   switch (d.act) {

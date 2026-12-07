@@ -1,0 +1,44 @@
+rules_version = '2';
+// Delve RPG online play (src/6f-online.js). Anyone may read the boards; each player may write only their own
+// records, in the shape the game sends, with values in a sensible range. Nothing can be deleted from the game.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function mine(uid) { return request.auth != null && request.auth.uid == uid; }
+    function d() { return request.resource.data; }
+    function okTime(t) { return t is number && t >= 5 && t <= 86400; }
+    function okCls(c) { return c is string && c.size() <= 20; }
+
+    match /players/{uid} {
+      allow read: if true;
+      allow create, update: if mine(uid) && d().keys().hasOnly(['name'])
+        && d().name is string && d().name.size() >= 2 && d().name.size() <= 16;
+    }
+    match /lb/{uid} {
+      allow read: if true;
+      allow create, update: if mine(uid)
+        && d().keys().hasOnly(['best', 'cls', 'lvl', 'para', 'week', 'time', 'hasGhost', 'at'])
+        && d().best is int && d().best >= 0 && d().best <= 5000
+        && d().lvl is int && d().lvl >= 1 && d().lvl <= 1000
+        && d().para is int && d().para >= 0 && d().para <= 100000
+        && okCls(d().cls) && d().week is string && d().week.size() <= 12
+        && (d().time == null || okTime(d().time))
+        && d().hasGhost is bool && d().at is int;
+    }
+    match /ghosts/{uid} {
+      allow read: if true;
+      allow create, update: if mine(uid) && d().keys().hasOnly(['week', 'ghost', 'gcls'])
+        && d().week is string && d().week.size() <= 12
+        && d().ghost is string && d().ghost.size() <= 80000 && okCls(d().gcls);
+    }
+    match /weekly/{week}/runs/{uid} {
+      allow read: if true;
+      allow create, update: if mine(uid) && d().keys().hasOnly(['time', 'cls', 'lvl', 'para', 'hasGhost'])
+        && okTime(d().time) && okCls(d().cls) && d().lvl is int && d().para is int && d().hasGhost is bool;
+    }
+    match /daily/{day}/runs/{uid} {
+      allow read: if true;
+      allow create, update: if mine(uid) && d().keys().hasOnly(['time', 'cls', 'lvl'])
+        && okTime(d().time) && okCls(d().cls) && d().lvl is int;
+    }
+  }
+}
