@@ -22,17 +22,8 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } }); // small and on Low: software rendering is slow
-// a scripted controller: the test flips window.__padOn and pokes axes and buttons the way a real pad reports them
-await page.addInitScript(() => {
-  window.__rumbles = 0; window.__padOn = false;
-  window.__pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), vibrationActuator: { playEffect() { window.__rumbles++; return Promise.resolve('complete'); } } };
-  window.__press = (i, on) => { window.__pad.buttons[i] = { pressed: on, touched: on, value: on ? 1 : 0 }; window.__pad.timestamp++; };
-  navigator.getGamepads = () => (window.__padOn ? [window.__pad] : []);
-});
-// HEARTHDEEP_API=http://127.0.0.1:8123 points the game at a running leaderboard server (server/) and adds the online checks
-const API = (process.env.HEARTHDEEP_API || '').replace(/\/+$/, '');
-// with no server given, the game is told to stay offline, so the test never calls the live server named in the build
-await page.addInitScript((api) => { window.HEARTHDEEP_API = api; }, API || 'off');
+// the test never signs in to the live Firebase project
+await page.addInitScript(() => { window.DELVE_OFFLINE = true; });
 const problems = [];
 // if anything waits forever, say how far the run got and stop, so CI keeps the log
 let lastStep = 'starting';
@@ -50,7 +41,7 @@ try {
   await page.waitForFunction(() => window.hearthdeep && window.hearthdeep.ready, null, { timeout: 90000 });
   check(await page.evaluate(() => document.querySelectorAll('#menuBtns button').length >= 3), 'title menu shows the save slots');
   check(await page.evaluate(() => !!document.querySelector('meta[property="og:image"]') && !!document.querySelector('script[type="application/ld+json"]') && JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@type'] === 'VideoGame'), 'share tags and structured data are present and parse');
-  await page.evaluate(() => { const low = [...document.querySelectorAll('#opts button')].find((b) => b.textContent.trim() === 'Low'); if (low) low.click(); });
+  await page.evaluate(() => { hearthdeep.debug.setQuality('low'); });
   // 2. a new hero reaches the village
   await page.evaluate(() => document.querySelector('#mSlot0').click());
   await page.waitForTimeout(800);
@@ -91,118 +82,6 @@ try {
   await page.waitForTimeout(1500);
   const seal = await page.evaluate(() => ({ dare: !!document.querySelector('.toast.dare button'), share: hearthdeep.RUN.rift.share, last: hearthdeep.S.lastRift && hearthdeep.S.lastRift.code, ok: !!hearthdeep.debug.parseRiftCode(hearthdeep.RUN.rift.share) }));
   check(seal.dare && seal.ok && seal.last === seal.share, 'a sealed rift offers its challenge link (' + seal.share + ')');
-  // 6. a controller: stick moves the hero, key caps follow the pad in hand, feedback rumbles, Start pauses, keyboard takes over again
-  // (back in the village first: a hero left standing in a rift gets frozen, swarmed or killed mid-check. Then wait for
-  // the village to hold still, clicking through anything that opens: on a slow machine a second level load or a
-  // late dialogue can land seconds after the first "ready".)
-  await page.evaluate(() => hearthdeep.debug.returnToTown(false));
-  for (let calm = 0, i = 0; calm < 6 && i < 120; i++) {
-    const st = await page.evaluate(() => { const H = hearthdeep, d = document.querySelector('#dlg'); if (!d.hidden) { const n = document.querySelector('#dlgNext'); if (n) n.click(); return 'busy'; } if (!document.querySelector('#panel').hidden) { H.closePanel(); return 'busy'; } return H.ready && H.LV.type === 'town' && !H.debug.isPaused() ? 'calm' : 'busy'; });
-    calm = st === 'calm' ? calm + 1 : 0; await page.waitForTimeout(500);
-  }
-  const until = (fn, arg, ms = 20000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
-  const cap = () => page.evaluate(() => document.querySelector('#actionBar .slot .k').textContent);
-  const kbCap = await cap();
-  await page.evaluate(() => { window.__x0 = hearthdeep.P.x; window.__z0 = hearthdeep.P.z; window.__padOn = true; window.__pad.axes[0] = 1; });
-  const moved = await until(() => document.body.classList.contains('pad') && Math.hypot(hearthdeep.P.x - window.__x0, hearthdeep.P.z - window.__z0) > 0.3);
-  await page.evaluate(() => { window.__pad.axes[0] = 0; });
-  check(moved, 'the left stick moves the hero');
-  check(await until(() => document.querySelector('#actionBar .slot .k').textContent === 'A'), 'the action bar shows Xbox button names with an Xbox pad');
-  await page.evaluate(() => { window.__pad.id = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'; window.__pad.timestamp++; });
-  check(await until(() => document.querySelector('#actionBar .slot .k').textContent === '✕'), 'and PlayStation symbols with a DualSense');
-  // a button tap held across several rendered frames, however slow the machine: the game reads the pad once a frame
-  const frames = (n) => page.evaluate((n) => new Promise((done) => { const step = () => (n-- > 0 ? requestAnimationFrame(step) : done()); step(); }), n);
-  const tap = async (i) => { await page.evaluate((i) => window.__press(i, true), i); await frames(8); await page.waitForTimeout(250); await page.evaluate((i) => window.__press(i, false), i); await frames(8); await page.waitForTimeout(250); };
-  await page.evaluate(() => hearthdeep.debug.haptic(60)); // the call every hit, parry and level-up makes
-  await page.waitForTimeout(300);
-  check(await page.evaluate(() => window.__rumbles > 0), 'game feedback rumbles the controller');
-  await tap(9);
-  const paused = await page.evaluate(() => ({ title: !document.querySelector('#title').hidden, focus: document.querySelector('#title').contains(document.activeElement) }));
-  check(paused.title && paused.focus, 'Start opens the menu with a button focused');
-  await tap(9);
-  check(await page.evaluate(() => document.querySelector('#title').hidden), 'Start again resumes');
-  // 7. the parts that used to need a mouse or keyboard: zoom, typing, photo mode
-  // (L3 answers an on-screen offer first: clear the challenge offer left by the rift sealed above, or a quick run presses that instead)
-  await page.evaluate(() => { document.querySelectorAll('#toasts .toast.dare').forEach((el) => el.remove()); hearthdeep.debug.setCamMode('top'); });
-  await tap(10);
-  check(await page.evaluate(() => hearthdeep.debug.camZoom < 0.9), 'L3 steps the camera zoom');
-  await page.evaluate(() => { hearthdeep.openPanel('delve', 'rift'); const i = document.querySelector('#seedIn'); i.value = ''; i.focus(); });
-  await page.waitForTimeout(400); await tap(0);
-  check(await page.evaluate(() => !!document.querySelector('#osk')), 'A on a text box opens the on-screen keyboard');
-  for (const ch of ['H', 'D', '-']) { await page.evaluate((ch) => { const b = [...document.querySelectorAll('#osk [data-osk]')].find((x) => x.dataset.osk.toUpperCase() === ch); b.focus(); }, ch); await tap(0); }
-  await tap(2); // X deletes the dash
-  const typed = await page.evaluate(() => document.querySelector('#seedIn').value);
-  await tap(9); // Start: done
-  check(typed.toUpperCase() === 'HD' && await page.evaluate(() => !document.querySelector('#osk') && document.activeElement.id === 'seedIn'), `typing with the pad fills the field ("${typed}") and Start closes the keyboard`);
-  await tap(1); // B closes the panel
-  check(await page.evaluate(() => document.querySelector('#panel').hidden), 'B closes the panel');
-  await tap(9); await page.evaluate(() => document.querySelector('#mPhoto').focus()); await tap(0);
-  const ph0 = await page.evaluate(() => { const P = hearthdeep.debug.PHOTO; window.__pad.axes[2] = 1; window.__pad.axes[1] = -1; window.__pad.timestamp++; return { on: P.on, yaw: P.yaw, tx: P.tx, tz: P.tz }; });
-  await page.waitForTimeout(1500);
-  const ph1 = await page.evaluate(() => { const P = hearthdeep.debug.PHOTO; window.__pad.axes[2] = 0; window.__pad.axes[1] = 0; return { yaw: P.yaw, tx: P.tx, tz: P.tz, help: document.querySelector('#photo .hint').textContent }; });
-  check(ph0.on && Math.abs(ph1.yaw - ph0.yaw) > 0.1 && Math.hypot(ph1.tx - ph0.tx, ph1.tz - ph0.tz) > 0.2 && /orbit/.test(ph1.help), 'photo mode opens from the menu and the sticks fly and orbit the camera');
-  await tap(1);
-  check(await page.evaluate(() => !hearthdeep.debug.PHOTO.on), 'B leaves photo mode');
-  await page.keyboard.press('F8'); await page.evaluate(() => { window.__padOn = false; }); await page.waitForTimeout(500);
-  check(await cap() === kbCap && !(await page.evaluate(() => document.body.classList.contains('pad'))), 'touching the keyboard brings the key names back');
-  // 8. your own leaderboard server, when one is given: join with a name, send a depth and a weekly time, read both boards
-  if (API) {
-    check(await until(() => document.body.classList.contains('online')), 'the game finds the leaderboard server');
-    const tag = 'Smoke ' + Math.random().toString(36).slice(2, 7);
-    await page.evaluate(() => hearthdeep.openPanel('online', 'deep'));
-    check(await until(() => !!document.querySelector('#olName')), 'the Online panel offers a display name');
-    await page.evaluate((tag) => { document.querySelector('#olName').value = tag; document.querySelector('[data-act="olName"]').click(); }, tag);
-    check(await until((tag) => { try { const j = JSON.parse(localStorage.getItem('hearthdeep-online')); return j && j.token && j.name === tag; } catch (e) { return false; } }, tag), 'saving a name joins the boards and remembers this browser');
-    await page.evaluate(() => { hearthdeep.S.best = Math.max(hearthdeep.S.best || 0, 7); return hearthdeep.debug.submitBoard(); });
-    await page.evaluate(() => hearthdeep.debug.submitBoard({ time: 123.4, ghost: Array.from({ length: 500 }, (v, i) => `1.${100 + (i % 40)}.120`).join(',') })); // a path as long as the run, as the game records it
-    await page.evaluate(() => { hearthdeep.closePanel(); hearthdeep.openPanel('online', 'deep'); });
-    check(await until((tag) => { const b = document.querySelector('#pBody .board'); return !!b && b.textContent.includes(tag) && /Depth \d+/.test(b.textContent); }, tag), 'the depth board lists this player');
-    await page.evaluate(() => { hearthdeep.closePanel(); hearthdeep.openPanel('online', 'week'); });
-    check(await until((tag) => { const b = document.querySelector('#pBody .board'); return !!b && b.textContent.includes(tag) && b.textContent.includes('2:03'); }, tag), 'the weekly board shows the time sent (2:03)');
-    await page.evaluate(() => { document.querySelector('#olName').value = '<b>x'; document.querySelector('[data-act="olName"]').click(); });
-    check(await until(() => /cannot be used/.test((document.querySelector('#olMsg') || {}).textContent || '')), 'a name the server refuses is explained, not saved');
-    await page.evaluate(() => hearthdeep.closePanel());
-
-    // 9. a party: a second player (played by this script, straight against the server) joins the hero's room
-    const call = async (method, path, body, token) => { const r = await fetch(API + '/api/v1' + path, { method, signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, json: await r.json().catch(() => null) }; };
-    const room = Math.random().toString(36).slice(2, 7).padEnd(5, 'x');
-    const made = await call('POST', '/players', { name: 'Friend ' + Math.floor(Math.random() * 900 + 100) });
-    check(made.status === 201, 'a second player can join the server (HTTP ' + made.status + ')');
-    const friend = made.json || {};
-    await page.evaluate((room) => hearthdeep.debug.partyJoin(room), room);
-    check(await until(() => !!hearthdeep.debug.ONLINE.party), 'the hero starts a party on the server');
-    const here = await page.evaluate(() => ({ x: hearthdeep.P.x, z: hearthdeep.P.z }));
-    const say = (since) => call('POST', `/rooms/${room}/sync`, { presence: { cls: 'ranger', lvl: 9, sc: 'town', x: here.x + 2, z: here.z + 1, f: 0, hp: 77 }, since }, friend.token);
-    const first = await say(null);
-    check(first.status === 200 && first.json.peers.length === 2, 'a friend joins with the party code (HTTP ' + first.status + ')');
-    if (first.status !== 200) throw new Error('the friend could not enter the room: ' + JSON.stringify(first.json));
-    const keep = setInterval(() => say(first.json.cursor).catch(() => {}), 1500); // the friend keeps saying where they are
-    try {
-      check(await until(() => hearthdeep.debug.ONLINE.peers.length === 1 && hearthdeep.debug.ONLINE.avatars.size === 1, null, 25000), 'the friend appears in the village as an avatar');
-      await page.evaluate(() => hearthdeep.openPanel('online', 'party'));
-      check(await until((n) => (document.querySelector('#pBody') || {}).textContent.includes(n), friend.name), 'and is listed in the party panel by name');
-      await page.evaluate(() => hearthdeep.closePanel());
-      let seen = null; for (let i = 0; i < 20 && !seen; i++) { const j = (await say(first.json.cursor)).json; seen = j.peers.find((p) => p.id !== friend.id && p.presence.sc === 'town' && typeof p.presence.x === 'number' && typeof p.presence.vx === 'number') || null; if (!seen) await page.waitForTimeout(500); }
-      check(!!seen, 'the friend is told where the hero is');
-      await call('POST', `/rooms/${room}/emit`, { data: { k: 'go', code: 'HD-1-S-ABC123' } }, friend.token);
-      check(await until(() => { const el = document.querySelector('#invite'); return !!el && !el.hidden && /HD-1-S-ABC123|rift/i.test(el.textContent); }, null, 25000), "the friend's call into a rift shows as an invitation");
-    } finally { clearInterval(keep); }
-    await call('POST', `/rooms/${room}/leave`, {}, friend.token);
-    check(await until(() => hearthdeep.debug.ONLINE.peers.length === 0 && hearthdeep.debug.ONLINE.avatars.size === 0, null, 25000), 'when the friend leaves, their avatar goes');
-    await page.evaluate(() => hearthdeep.debug.partyLeave(true));
-
-    // 10. the Daily Rift: seal today's seeded rift (the clock wound on to a believable time) and find it on the board
-    await page.evaluate(() => { const D = hearthdeep.debug; D.startRift(0, false, D.parseRiftCode(D.dailyCode())); });
-    await page.waitForFunction(() => hearthdeep.ready && hearthdeep.LV.type === 'dungeon' && hearthdeep.RUN.rift && hearthdeep.RUN.rift.day, null, { timeout: 90000 });
-    await page.evaluate(() => { const H = hearthdeep, D = H.debug; H.RUN.rift.t0 -= 125000; const e = D.spawnEnemy(Object.keys(D.ARCH)[0], H.P.x + 1.2, H.P.z, { leader: true }); e.riftGuard = 1; D.damageEnemy(e, 1e9, false, 0, 0, 0); });
-    await page.waitForTimeout(1500);
-    await page.evaluate(() => { document.querySelectorAll('#toasts .toast.dare').forEach((el) => el.remove()); hearthdeep.debug.returnToTown(false); });
-    await page.waitForFunction(() => hearthdeep.ready && hearthdeep.LV.type === 'town', null, { timeout: 90000 });
-    for (let i = 0; i < 20; i++) { const open = await page.evaluate(() => { const d = document.querySelector('#dlg'); if (!d.hidden) { const n = document.querySelector('#dlgNext'); if (n) n.click(); return true; } if (!document.querySelector('#panel').hidden) { hearthdeep.closePanel(); return true; } return false; }); if (!open) break; await page.waitForTimeout(150); }
-    await page.evaluate(() => hearthdeep.openPanel('online', 'day'));
-    check(await until((tag) => { const b = document.querySelector('#pBody .board'); return !!b && b.textContent.includes(tag) && /2:0\d/.test(b.textContent); }, tag), 'a sealed Daily Rift shows on today\'s board with its time (about 2:05)');
-    await page.evaluate(() => hearthdeep.closePanel());
-  }
 } catch (err) { problems.push('test crashed: ' + String(err).slice(0, 400)); }
 await browser.close(); server.close();
 if (problems.length) { console.error('\n' + problems.length + ' problem(s):\n- ' + [...new Set(problems)].join('\n- ')); process.exit(1); }

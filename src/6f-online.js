@@ -2,13 +2,14 @@
 // Runs on Firebase. Each browser signs in anonymously and keeps its id; a display name lives in Firestore
 // (players/{uid}); parties are live rooms in the Realtime Database (rooms/{code}/peers and rooms/{code}/msgs).
 // The web config comes from <meta name="delve-firebase"> in src/head.html; firebase/*.rules guard the data.
+// window.DELVE_OFFLINE = true (set before the game starts) keeps it offline: the smoke test uses it.
 // With no config, or no connection, the game stays single-player. Everything another player sends is untrusted data.
 const ONLINE = { ready: false, user: null, room: null, me: null, party: null, code: '', peers: [], avatars: new Map(), invite: null, sentT: 0, name: '', names: new Map(), msg: '', typed: '' };
 const PARTY_RE = /^[a-z0-9]{5}$/;
 
 const FB = { uid: null, F: null, D: null, fs: null, rtdb: null };
 const FB_SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
-const fbConfig = () => { const m = document.querySelector('meta[name="delve-firebase"]'); try { const c = JSON.parse((m && m.content) || 'null'); return c && c.apiKey && c.projectId ? c : null; } catch (err) { return null; } };
+const fbConfig = () => { if (window.DELVE_OFFLINE) return null; const m = document.querySelector('meta[name="delve-firebase"]'); try { const c = JSON.parse((m && m.content) || 'null'); return c && c.apiKey && c.projectId ? c : null; } catch (err) { return null; } };
 async function initFbOnline(cfg) {
   try {
     const [A, Au, F, D] = await Promise.all(['app', 'auth', 'firestore', 'database'].map((m) => import(FB_SDK + 'firebase-' + m + '.js')));
