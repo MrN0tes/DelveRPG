@@ -350,7 +350,7 @@ function onlineTick(dt) { if (!ONLINE.ready) return; ghostRecTick(); updGhost(dt
 
 // --- the Online panel ---
 async function onlineHtml(tab) {
-  if (!ONLINE.ready) return '<p class="hint">Could not reach the Hearthdeep server, so leaderboards, ghosts and parties are off for now. They work on the published game (GitHub Pages and itch.io). If you are running your own copy, add its address to HEARTHDEEP_ORIGINS on the server. Single-player is unaffected.</p>';
+  if (!ONLINE.ready) return '<p class="hint">Could not reach the game server, so leaderboards, ghosts and parties are off for now. They work on the published game (GitHub Pages and itch.io). If you are running your own copy, add its address to HEARTHDEEP_ORIGINS on the server. Single-player is unaffected.</p>';
   if (tab === 'party') {
     if (!canParty()) return '<p class="hint">Parties are not available on this page.</p>';
     const P2 = ONLINE.party;

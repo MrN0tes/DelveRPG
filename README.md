@@ -1,10 +1,12 @@
 <div align="center">
 
-# Hearthdeep
+# Delve RPG
+
+*Based on [Hearthdeep](https://github.com/CptNope/JAT-Dungeon-Crawler) by Jeremy Anderson, under the MIT licence.*
 
 **A free 3D action RPG that runs in your browser.** A village sits on the lip of a hole with no bottom: delve through endless procedurally generated floors, bring loot home, craft at your bench, and grow your shack into a keep.
 
-### [▶ Play now](https://mrn0tes.github.io/JAT-Dungeon-Crawler/) · [itch.io](https://cptnope.itch.io/hearthdeep) · [❤ Donate](https://cptnope.itch.io/hearthdeep/donate)
+### [▶ Play now](https://mrn0tes.github.io/JAT-Dungeon-Crawler/) · [Original on itch.io](https://cptnope.itch.io/hearthdeep) · [❤ Donate to the original](https://cptnope.itch.io/hearthdeep/donate)
 
 No download, no account. Keyboard and mouse, gamepad or touch. Installs to a phone's home screen and plays offline.
 
@@ -14,7 +16,7 @@ No download, no account. Keyboard and mouse, gamepad or touch. Installs to a pho
 
 [![CI](https://github.com/MrN0tes/JAT-Dungeon-Crawler/actions/workflows/ci.yml/badge.svg)](https://github.com/MrN0tes/JAT-Dungeon-Crawler/actions/workflows/ci.yml)
 
-[![Hearthdeep gameplay: a mage holds the Pit against a wave of foes](press/hearthdeep.gif)](https://mrn0tes.github.io/JAT-Dungeon-Crawler/)
+[![Delve RPG gameplay: a mage holds the Pit against a wave of foes](press/hearthdeep.gif)](https://mrn0tes.github.io/JAT-Dungeon-Crawler/)
 
 </div>
 
@@ -36,9 +38,9 @@ No download, no account. Keyboard and mouse, gamepad or touch. Installs to a pho
 
 It is about 7,300 lines of plain JavaScript on [three.js](https://threejs.org/) r186 with no other dependencies and no build tooling beyond a shell script. Every texture, model, sound effect and piece of music is generated in code; the repository holds no art or audio files beyond the app icons.
 
-## Support Hearthdeep
+## Support the original creator
 
-Hearthdeep is free, with no ads and no purchases, and always will be. If you enjoy it, **[donate on itch.io](https://cptnope.itch.io/hearthdeep/donate)** to keep the dungeon growing. Starring the repo and sharing a challenge link help too.
+Delve RPG is free, with no ads and no purchases, and always will be. It is built on Hearthdeep; if you enjoy it, **[donate to Hearthdeep on itch.io](https://cptnope.itch.io/hearthdeep/donate)** to support its creator. Starring the repo and sharing a challenge link help too.
 
 ## Play
 

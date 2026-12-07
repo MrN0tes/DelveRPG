@@ -27,7 +27,7 @@ async function makeRunCard() {
   }
   x.fillStyle = col; x.fillRect(H, 0, 6, H);
   const L = H + 48;
-  x.fillStyle = '#f2c56b'; x.font = '28px Georgia, serif'; x.fillText('HEARTHDEEP', L, 70);
+  x.fillStyle = '#f2c56b'; x.font = '28px Georgia, serif'; x.fillText('DELVE RPG', L, 70);
   x.fillStyle = '#efe8da'; x.font = '64px Georgia, serif'; x.fillText(`${C.n}, level ${S.level}`, L, 150);
   x.fillStyle = '#a49f96'; x.font = '22px system-ui, sans-serif';
   const St = S.story || {}; x.fillText(St.final ? 'Freed the Hollow King' : `Story chapter ${St.ch || 0} of 8`, L, 188);
@@ -43,7 +43,7 @@ async function makeRunCard() {
   return cv.toDataURL('image/png');
 }
 function runSummary() {
-  return `Hearthdeep: ${clsOf().n} level ${S.level}, deepest depth ${S.best || 0}, ${S.bossKills} bosses, ${fmt(S.kills)} foes, best rift ${(S.rift && S.rift.cleared) || 0}, best Pit wave ${S.arenaBest || 0}.${canLink() ? ' Play free: ' + playUrl() : ''}`;
+  return `Delve RPG: ${clsOf().n} level ${S.level}, deepest depth ${S.best || 0}, ${S.bossKills} bosses, ${fmt(S.kills)} foes, best rift ${(S.rift && S.rift.cleared) || 0}, best Pit wave ${S.arenaBest || 0}.${canLink() ? ' Play free: ' + playUrl() : ''}`;
 }
 function showShare(url, title, note) {
   const el = $('#share');
@@ -56,7 +56,7 @@ function showShare(url, title, note) {
 let dlNS = null;
 try { if (window.claude && window.claude.use) window.claude.use('downloads').then((n) => { dlNS = n; }, () => {}); } catch (err) { /* not hosted in claude.ai */ }
 async function saveImage(url) {
-  const blob = await (await fetch(url)).blob(), name = `hearthdeep-${Date.now()}.png`;
+  const blob = await (await fetch(url)).blob(), name = `delve-rpg-${Date.now()}.png`;
   if (dlNS) {
     try { await dlNS.save({ filename: name, data: blob }); toast('Image saved.', 'var(--ok)'); }
     catch (err) { if (err && err.code === 'declined') return; toast('Saving is unavailable here. Right-click or long-press the image instead.', 'var(--muted)', true); }
@@ -167,10 +167,10 @@ function announcePendingRift() {
   toast(`A friend's rift is waiting: ${pendingRift.code} (tier ${pendingRift.tier}). Walk to the Delve and choose Rift Trials to race it.`, 'var(--brass)', true);
 }
 function copyChallenge(code, secs) {
-  const link = canLink(), say = secs ? `I sealed this Hearthdeep rift in ${fmtClock(secs)}. Same floors, same foes. Beat it:` : 'Race me in Hearthdeep, same floors, same foes:';
+  const link = canLink(), say = secs ? `I sealed this Delve RPG rift in ${fmtClock(secs)}. Same floors, same foes. Beat it:` : 'Race me in Delve RPG, same floors, same foes:';
   const t = link ? `${say} ${riftLink(code)}` : code;
   // on a phone the share sheet is the natural way to send a link; everywhere else it goes to the clipboard
-  if (link && navigator.share && window.matchMedia('(pointer: coarse)').matches) { navigator.share({ title: 'Hearthdeep', text: say, url: riftLink(code) }).catch(() => {}); return; }
+  if (link && navigator.share && window.matchMedia('(pointer: coarse)').matches) { navigator.share({ title: 'Delve RPG', text: say, url: riftLink(code) }).catch(() => {}); return; }
   try { navigator.clipboard.writeText(t).then(() => toast(link ? 'Challenge link copied. Send it to a friend.' : 'Code copied: ' + t, 'var(--ok)'), () => toast(t, 'var(--muted)', true)); } catch (err) { toast(t, 'var(--muted)', true); }
 }
 // the moment a rift is sealed is when a time is worth showing off: offer the link there, and keep it in the Delve for later

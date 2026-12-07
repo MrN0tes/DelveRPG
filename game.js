@@ -6191,7 +6191,7 @@ function codexHtml(tab) {
   if (tab === 'save') {
     return `<p class="hint" style="margin:0 0 12px">Your hero lives in this browser (slot ${SET.slot + 1} of 3). Copy the code below to keep a backup or move your hero to another device, then paste it into Import there.</p>
       <div class="rows"><div class="row" style="grid-template-columns:1fr"><div class="t">Export</div><textarea id="exportBox" class="code" readonly rows="4">${esc(exportCode())}</textarea><div class="acts"><button class="btn" type="button" data-act="copyExport">Copy code</button></div></div>
-      <div class="row" style="grid-template-columns:1fr"><div class="t">Import<small>replaces the hero in this slot</small></div><textarea id="importBox" class="code" rows="4" placeholder="Paste a Hearthdeep save code here"></textarea><div class="acts"><button class="btn ghost" type="button" data-act="importSave">Import</button></div><div class="hint" id="importMsg"></div></div></div>`;
+      <div class="row" style="grid-template-columns:1fr"><div class="t">Import<small>replaces the hero in this slot</small></div><textarea id="importBox" class="code" rows="4" placeholder="Paste a Delve RPG save code here"></textarea><div class="acts"><button class="btn ghost" type="button" data-act="importSave">Import</button></div><div class="hint" id="importMsg"></div></div></div>`;
   }
   const got = ACH.filter((a) => S.ach[a.id]).length;
   return `<div class="achbar"><i style="width:${(got / ACH.length) * 100}%"></i><span>${got} of ${ACH.length}</span></div><div class="achs">${ACH.map((a) => `<div class="ach${S.ach[a.id] ? ' got' : ''}">${svg('star')}<div><b>${esc(a.n)}</b><span>${esc(a.d)}</span>${S.ach[a.id] ? `<small>${fmtDate(S.ach[a.id])}</small>` : ''}</div></div>`).join('')}</div>`;
@@ -6203,7 +6203,7 @@ function peekSlot(i) { try { const m = safeParse(localStorage.getItem(SLOT_KEYS[
 function exportCode() { try { return 'HD1.' + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); } catch (err) { return ''; } }
 function importCode(txt) {
   const t = String(txt || '').trim().replace(/\s+/g, '');
-  if (!t.startsWith('HD1.')) throw new Error('That does not look like a Hearthdeep save code.');
+  if (!t.startsWith('HD1.')) throw new Error('That does not look like a Delve RPG save code.');
   const s = JSON.parse(decodeURIComponent(escape(atob(t.slice(4)))));
   if (!validSave(s)) throw new Error('The code is damaged or incomplete.');
   return s;
@@ -6525,7 +6525,7 @@ async function makeRunCard() {
   }
   x.fillStyle = col; x.fillRect(H, 0, 6, H);
   const L = H + 48;
-  x.fillStyle = '#f2c56b'; x.font = '28px Georgia, serif'; x.fillText('HEARTHDEEP', L, 70);
+  x.fillStyle = '#f2c56b'; x.font = '28px Georgia, serif'; x.fillText('DELVE RPG', L, 70);
   x.fillStyle = '#efe8da'; x.font = '64px Georgia, serif'; x.fillText(`${C.n}, level ${S.level}`, L, 150);
   x.fillStyle = '#a49f96'; x.font = '22px system-ui, sans-serif';
   const St = S.story || {}; x.fillText(St.final ? 'Freed the Hollow King' : `Story chapter ${St.ch || 0} of 8`, L, 188);
@@ -6541,7 +6541,7 @@ async function makeRunCard() {
   return cv.toDataURL('image/png');
 }
 function runSummary() {
-  return `Hearthdeep: ${clsOf().n} level ${S.level}, deepest depth ${S.best || 0}, ${S.bossKills} bosses, ${fmt(S.kills)} foes, best rift ${(S.rift && S.rift.cleared) || 0}, best Pit wave ${S.arenaBest || 0}.${canLink() ? ' Play free: ' + playUrl() : ''}`;
+  return `Delve RPG: ${clsOf().n} level ${S.level}, deepest depth ${S.best || 0}, ${S.bossKills} bosses, ${fmt(S.kills)} foes, best rift ${(S.rift && S.rift.cleared) || 0}, best Pit wave ${S.arenaBest || 0}.${canLink() ? ' Play free: ' + playUrl() : ''}`;
 }
 function showShare(url, title, note) {
   const el = $('#share');
@@ -6554,7 +6554,7 @@ function showShare(url, title, note) {
 let dlNS = null;
 try { if (window.claude && window.claude.use) window.claude.use('downloads').then((n) => { dlNS = n; }, () => {}); } catch (err) { /* not hosted in claude.ai */ }
 async function saveImage(url) {
-  const blob = await (await fetch(url)).blob(), name = `hearthdeep-${Date.now()}.png`;
+  const blob = await (await fetch(url)).blob(), name = `delve-rpg-${Date.now()}.png`;
   if (dlNS) {
     try { await dlNS.save({ filename: name, data: blob }); toast('Image saved.', 'var(--ok)'); }
     catch (err) { if (err && err.code === 'declined') return; toast('Saving is unavailable here. Right-click or long-press the image instead.', 'var(--muted)', true); }
@@ -6665,10 +6665,10 @@ function announcePendingRift() {
   toast(`A friend's rift is waiting: ${pendingRift.code} (tier ${pendingRift.tier}). Walk to the Delve and choose Rift Trials to race it.`, 'var(--brass)', true);
 }
 function copyChallenge(code, secs) {
-  const link = canLink(), say = secs ? `I sealed this Hearthdeep rift in ${fmtClock(secs)}. Same floors, same foes. Beat it:` : 'Race me in Hearthdeep, same floors, same foes:';
+  const link = canLink(), say = secs ? `I sealed this Delve RPG rift in ${fmtClock(secs)}. Same floors, same foes. Beat it:` : 'Race me in Delve RPG, same floors, same foes:';
   const t = link ? `${say} ${riftLink(code)}` : code;
   // on a phone the share sheet is the natural way to send a link; everywhere else it goes to the clipboard
-  if (link && navigator.share && window.matchMedia('(pointer: coarse)').matches) { navigator.share({ title: 'Hearthdeep', text: say, url: riftLink(code) }).catch(() => {}); return; }
+  if (link && navigator.share && window.matchMedia('(pointer: coarse)').matches) { navigator.share({ title: 'Delve RPG', text: say, url: riftLink(code) }).catch(() => {}); return; }
   try { navigator.clipboard.writeText(t).then(() => toast(link ? 'Challenge link copied. Send it to a friend.' : 'Code copied: ' + t, 'var(--ok)'), () => toast(t, 'var(--muted)', true)); } catch (err) { toast(t, 'var(--muted)', true); }
 }
 // the moment a rift is sealed is when a time is worth showing off: offer the link there, and keep it in the Delve for later
@@ -6897,9 +6897,9 @@ function captureRebind(ev) {
   rebinding = null; renderPanel(); return true;
 }
 function creditsHtml() {
-  return `<div class="credits"><h3>Hearthdeep</h3><p>A JAT Dungeon Crawler by Jeremy Anderson (Jeremy Anderson Tech).</p>
+  return `<div class="credits"><h3>Delve RPG</h3><p>Based on Hearthdeep, a JAT Dungeon Crawler by Jeremy Anderson (Jeremy Anderson Tech). MIT licence.</p>
     <h3>Built with</h3><p>three.js r186 · © 2010–2026 three.js authors · MIT licence</p><p>Fonts: IM Fell English SC, Alegreya Sans, Spline Sans Mono (SIL Open Font License), via Google Fonts</p><p>Every texture, model, sound and note of music is generated by the game's own code.</p>
-    <h3>Support Hearthdeep</h3><p>Hearthdeep is free and always will be. If you enjoy it, <a href="https://cptnope.itch.io/hearthdeep/donate" target="_blank" rel="noopener">a donation on itch.io</a> keeps the dungeon growing.</p>
+    <h3>Support the original creator</h3><p>Delve RPG is free and always will be. If you enjoy it, <a href="https://cptnope.itch.io/hearthdeep/donate" target="_blank" rel="noopener">a donation to Hearthdeep on itch.io</a> supports the game it is built on.</p>
     <h3>Thanks</h3><p>To everyone who answered the bell.</p></div>`;
 }
 // ================= online play =================
@@ -7254,7 +7254,7 @@ function onlineTick(dt) { if (!ONLINE.ready) return; ghostRecTick(); updGhost(dt
 
 // --- the Online panel ---
 async function onlineHtml(tab) {
-  if (!ONLINE.ready) return '<p class="hint">Could not reach the Hearthdeep server, so leaderboards, ghosts and parties are off for now. They work on the published game (GitHub Pages and itch.io). If you are running your own copy, add its address to HEARTHDEEP_ORIGINS on the server. Single-player is unaffected.</p>';
+  if (!ONLINE.ready) return '<p class="hint">Could not reach the game server, so leaderboards, ghosts and parties are off for now. They work on the published game (GitHub Pages and itch.io). If you are running your own copy, add its address to HEARTHDEEP_ORIGINS on the server. Single-player is unaffected.</p>';
   if (tab === 'party') {
     if (!canParty()) return '<p class="hint">Parties are not available on this page.</p>';
     const P2 = ONLINE.party;

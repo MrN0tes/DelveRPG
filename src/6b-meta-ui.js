@@ -114,7 +114,7 @@ function codexHtml(tab) {
   if (tab === 'save') {
     return `<p class="hint" style="margin:0 0 12px">Your hero lives in this browser (slot ${SET.slot + 1} of 3). Copy the code below to keep a backup or move your hero to another device, then paste it into Import there.</p>
       <div class="rows"><div class="row" style="grid-template-columns:1fr"><div class="t">Export</div><textarea id="exportBox" class="code" readonly rows="4">${esc(exportCode())}</textarea><div class="acts"><button class="btn" type="button" data-act="copyExport">Copy code</button></div></div>
-      <div class="row" style="grid-template-columns:1fr"><div class="t">Import<small>replaces the hero in this slot</small></div><textarea id="importBox" class="code" rows="4" placeholder="Paste a Hearthdeep save code here"></textarea><div class="acts"><button class="btn ghost" type="button" data-act="importSave">Import</button></div><div class="hint" id="importMsg"></div></div></div>`;
+      <div class="row" style="grid-template-columns:1fr"><div class="t">Import<small>replaces the hero in this slot</small></div><textarea id="importBox" class="code" rows="4" placeholder="Paste a Delve RPG save code here"></textarea><div class="acts"><button class="btn ghost" type="button" data-act="importSave">Import</button></div><div class="hint" id="importMsg"></div></div></div>`;
   }
   const got = ACH.filter((a) => S.ach[a.id]).length;
   return `<div class="achbar"><i style="width:${(got / ACH.length) * 100}%"></i><span>${got} of ${ACH.length}</span></div><div class="achs">${ACH.map((a) => `<div class="ach${S.ach[a.id] ? ' got' : ''}">${svg('star')}<div><b>${esc(a.n)}</b><span>${esc(a.d)}</span>${S.ach[a.id] ? `<small>${fmtDate(S.ach[a.id])}</small>` : ''}</div></div>`).join('')}</div>`;
@@ -126,7 +126,7 @@ function peekSlot(i) { try { const m = safeParse(localStorage.getItem(SLOT_KEYS[
 function exportCode() { try { return 'HD1.' + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); } catch (err) { return ''; } }
 function importCode(txt) {
   const t = String(txt || '').trim().replace(/\s+/g, '');
-  if (!t.startsWith('HD1.')) throw new Error('That does not look like a Hearthdeep save code.');
+  if (!t.startsWith('HD1.')) throw new Error('That does not look like a Delve RPG save code.');
   const s = JSON.parse(decodeURIComponent(escape(atob(t.slice(4)))));
   if (!validSave(s)) throw new Error('The code is damaged or incomplete.');
   return s;

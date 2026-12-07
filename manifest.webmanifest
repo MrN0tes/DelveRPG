@@ -1,6 +1,6 @@
 {
-  "name": "Hearthdeep",
-  "short_name": "Hearthdeep",
+  "name": "Delve RPG",
+  "short_name": "Delve RPG",
   "description": "A free 3D action RPG: endless dungeons, four classes, loot, crafting and a home to build. Plays offline.",
   "start_url": "./",
   "scope": "./",
