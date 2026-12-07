@@ -258,8 +258,6 @@ function returnToTown(died) {
     S.records.push({ deep: RUN.depth, from: RUN.start, floors: RUN.floors, gold: RUN.gold, items: RUN.items, died: !!died, cls: S.cls, lvl: S.level, at: Date.now() });
     S.records.sort((a, b) => b.deep - a.deep || b.floors - a.floors); S.records.length = Math.min(S.records.length, 12);
   }
-  S.tod = ((S.tod || 0.42) + 0.17) % 1; // time passes while you are below
-  rollWeather();
   S.shop = null; S.questOffers = null;
   RUN = null;
   loadTown();

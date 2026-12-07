@@ -15,11 +15,15 @@ const _ca = new THREE.Color(), _cb = new THREE.Color();
 const mixHex = (a, b, k, out) => out.set(_ca.setHex(a).lerp(_cb.setHex(b), k));
 let nightK = 0, todT = 0;
 const LAMPS = [[6, 14.2], [16, 14.2], [27, 14.2], [38, 14.2], [19, 24], [25, 24], [19.2, 29.6], [24.8, 29.6]];
-function todPhase() { const t = ((S.tod || 0.42) % 1 + 1) % 1; return t; }
+// One world clock for everyone: the time of day and the weather come from the real time (UTC), so every player sees
+// the same sky at the same moment. Online, the game corrects for a wrong computer clock with the server's offset.
+const worldNow = () => Date.now() + (COOP.skew || 0);
+function todPhase() { return ((worldNow() / 1000 / DAY_LEN + 0.42) % 1 + 1) % 1; }
 function weatherName() { return S.weather && WEATHER[S.weather] ? WEATHER[S.weather].n : ''; }
 function todName() { const t = todPhase(); return t < 0.08 ? 'Dawn' : t < 0.36 ? 'Day' : t < 0.48 ? 'Golden hour' : t < 0.58 ? 'Dusk' : t < 0.94 ? 'Night' : 'Dawn'; }
 function applyTimeOfDay(force) {
   if (!LV || LV.type !== 'town') return;
+  S.weather = worldWeather();
   const t = todPhase();
   let i = 0; while (i < TOD_KEYS.length - 2 && TOD_KEYS[i + 1].t <= t) i++;
   const A = TOD_KEYS[i], B = TOD_KEYS[i + 1], k = clamp((t - A.t) / (B.t - A.t || 1), 0, 1);
@@ -44,7 +48,6 @@ function applyTimeOfDay(force) {
 }
 function updTimeOfDay(dt) {
   if (!LV || LV.type !== 'town') return;
-  S.tod = ((S.tod || 0.42) + dt / DAY_LEN) % 1;
   todT -= dt; if (todT <= 0) { todT = 0.25; applyTimeOfDay(); }
   // after dark the lamp posts (and your lantern posts) get real lights, nearest first
   const lit = nightK > 0.25;
@@ -166,9 +169,18 @@ function buildDecor(grp) {
 }
 
 // ================= weather =================
-// Rolled each time you come home. Rain darkens the sky and wets the ground, fog closes in, snow drifts.
+// The same for everyone: it changes every WEATHER_LEN seconds of real time, picked from the clock (see worldNow).
+// Rain darkens the sky and wets the ground, fog closes in, snow drifts.
 const WEATHER = { clear: { n: '', w: 55 }, rain: { n: 'Rain', w: 25 }, fog: { n: 'Fog', w: 12 }, snow: { n: 'Snow', w: 8 } };
-function rollWeather() { S.weather = wpick(Object.entries(WEATHER).map(([k, q]) => [k, q.w])); }
+const WEATHER_LEN = 600;
+function worldWeather() {
+  let h = Math.floor(worldNow() / 1000 / WEATHER_LEN) >>> 0; // a fixed shuffle of the period number: no Math.random, so every player agrees
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h ^= h >>> 16;
+  const list = Object.entries(WEATHER), tot = list.reduce((a, [, q]) => a + q.w, 0);
+  let r = ((h >>> 0) / 4294967296) * tot;
+  for (const [k, q] of list) { r -= q.w; if (r < 0) return k; }
+  return 'clear';
+}
 const RAIN_N = 900;
 let rainSys = null, rainSnd = null, thunderT = 8;
 function ensureRain() {
@@ -208,6 +220,7 @@ function stopRainSound() { if (!rainSnd) return; try { rainSnd.gn.gain.linearRam
 // applied on top of the time of day
 function applyWeather() {
   const w = S.weather || 'clear', W = worldMats(), u = sky.material.uniforms;
+  if (scene.fog) { scene.fog.near = SET.cam === 'top' ? 40 : 30; scene.fog.far = SET.cam === 'top' ? 95 : 150; } // the town's own fog, before the weather's (it can change while you stand there)
   if (W.path.userData.r0 === undefined) W.path.userData.r0 = W.path.roughness;
   W.grass.roughness = w === 'rain' ? 0.45 : 0.95; W.path.roughness = w === 'rain' ? 0.22 : W.path.userData.r0;
   W.grass.color.setHex(w === 'snow' ? 0xc4cdd6 : 0x7aa65a); // a dusting of snow on the green
