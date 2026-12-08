@@ -125,7 +125,7 @@ BIOMES.push(
   { id: 'blood', name: 'The Bloodroot Warren', floor: 0x362a2a, floor2: 0x2e2424, wall: 0x4e3434, torch: 0xffa27a, fog: 0x100608, amb: 0x8a5a5e, bolt: 0xff3a5a, eye: 0xffd06a, mats: ['sap', 'thorn'], deco: 'roots',
     enemies: { grunt: ['Thornling', 0x8a4a3a], brute: ['Root Colossus', 0x5a3a2a], archer: ['Seed Spitter', 0x9a6a4a], caster: ['Blood Druid', 0xa03a4a], skitter: ['Tick Swarm', 0x6a2a2a], bomber: ['Gore Pod', 0xc04a5a], summoner: ['Heartwood Crone', 0x6a3a4a], warden: ['Bark Warden', 0x5a4a3a] },
     boss: { name: 'The Heart of the Wood', shape: 'summoner', color: 0xd03a5a, patterns: ['roots', 'summon', 'meteor', 'whirlpool'] } },
-  // past the Hollow King: depths 41 to 50
+  // depths 41 to 50
   { id: 'shore', name: 'The Starless Shore', floor: 0x24272e, floor2: 0x1f2228, wall: 0x343a46, torch: 0xa8c8ff, fog: 0x04060c, amb: 0x4f6c9e, bolt: 0x7ab8ff, eye: 0xc8e8ff, mats: ['moonpearl', 'driftwood'], deco: 'pools',
     enemies: { grunt: ['Shoal Wretch', 0x5a6a8a], brute: ['Tidewalker Giant', 0x3a4a6a], archer: ['Pearl Sniper', 0xb8c8e0], caster: ['Moon Oracle', 0x8a9ae8], skitter: ['Glass Shrimp', 0xa8e0ff], bomber: ['Ink Sac', 0x2a2a44], summoner: ['Shell Mother', 0xe0b8c8], warden: ['Barnacle Knight', 0x6a7a8a] },
     boss: { name: 'The Drowned Moon', shape: 'caster', color: 0xbfd8ff, patterns: ['ripple', 'wave', 'spiral', 'summon'] } },
@@ -163,45 +163,6 @@ const NEW_FOES = {
 };
 for (const B of BIOMES) Object.assign(B.enemies, NEW_FOES[B.id]);
 
-// ================= achievements =================
-const ACH = [
-  { id: 'blood', n: 'First Blood', d: 'Slay a foe', ok: () => S.kills >= 1 },
-  { id: 'k100', n: 'Hundred-Slayer', d: 'Slay 100 foes', ok: () => S.kills >= 100 },
-  { id: 'k1000', n: 'Thousand-Slayer', d: 'Slay 1,000 foes', ok: () => S.kills >= 1000 },
-  { id: 'k5000', n: 'Bane of the Deep', d: 'Slay 5,000 foes', ok: () => S.kills >= 5000 },
-  { id: 'd5', n: 'Into the Dark', d: 'Reach depth 5', ok: () => S.best >= 5 },
-  { id: 'd10', n: 'Hollow-Walker', d: 'Reach depth 10', ok: () => S.best >= 10 },
-  { id: 'd25', n: 'Riftborn', d: 'Reach depth 25', ok: () => S.best >= 25 },
-  { id: 'd40', n: 'Below the Roots', d: 'Reach depth 40', ok: () => S.best >= 40 },
-  { id: 'b1', n: 'Kingslayer', d: 'Slay a boss', ok: () => S.bossKills >= 1 },
-  { id: 'b5', n: 'Trophy Hunter', d: 'Slay 5 bosses', ok: () => S.bossKills >= 5 },
-  { id: 'b10', n: 'Legend of Hearthdeep', d: 'Slay 10 bosses', ok: () => S.bossKills >= 10 },
-  { id: 'lead', n: 'Headhunter', d: 'Slay a pack leader', ok: () => (S.stats.leaders || 0) >= 1 },
-  { id: 'champ', n: 'Champion of Champions', d: 'Slay 25 champions', ok: () => (S.stats.champs || 0) >= 25 },
-  { id: 'leg', n: 'Touched by Legend', d: 'Find a legendary item', ok: () => (S.stats.legs || 0) >= 1 },
-  { id: 'setp', n: 'Matched Pieces', d: 'Find a set item', ok: () => (S.stats.sets || 0) >= 1 },
-  { id: 'fullset', n: 'Fully Arrayed', d: 'Wear every piece of a set', ok: () => Object.values(setCounts()).some((n) => n >= 3) },
-  { id: 'gold', n: 'Dragon Hoard', d: 'Hold 10,000 gold', ok: () => S.gold >= 10000 },
-  { id: 'build', n: 'Homesteader', d: 'Fully build any part of your home', ok: () => Object.entries(HOME).some(([k, h]) => S.home[k] >= h.levels.length - 1) },
-  { id: 'keep', n: 'Lord of the Keep', d: 'Build the Hearth Keep', ok: () => S.home.house >= 4 },
-  { id: 'craft', n: 'Artisan', d: 'Craft 25 things at your bench', ok: () => (S.stats.crafts || 0) >= 25 },
-  { id: 'quest', n: 'Friend of the Village', d: 'Finish 10 of Elder Maren\'s tasks', ok: () => (S.questsDone || 0) >= 10 },
-  { id: 'tal', n: 'Honed', d: 'Spend 10 talent points', ok: () => talSpent() >= 10 },
-  { id: 'gem', n: 'Jeweller', d: 'Set a gem in a socket', ok: () => (S.stats.socketed || 0) >= 1 },
-  { id: 'pgem', n: 'Flawless Victory', d: 'Cut a Perfect gem', ok: () => (S.stats.perfect || 0) >= 1 },
-  { id: 'run10', n: 'Deep Breath', d: 'Descend 10 floors in a single trip', ok: () => (S.stats.longest || 0) >= 10 },
-  { id: 'pet', n: 'Good Companion', d: 'Take a companion into the deep', ok: () => S.home.kennel >= 1 },
-  { id: 'altar', n: 'Silence the Altars', d: 'Silence 5 cursed altars', ok: () => (S.stats.altars || 0) >= 5 },
-  { id: 'decor', n: 'House Proud', d: 'Place 4 decorations at home', ok: () => Object.values(S.decor || {}).filter(Boolean).length >= 4 },
-];
-function checkAch() {
-  if (!S || !started) return;
-  for (const a of ACH) {
-    if (S.ach[a.id] || !a.ok()) continue;
-    S.ach[a.id] = Date.now();
-    toast(`Achievement: ${a.n}`, 'var(--brass-2)', true); sfx('quest');
-  }
-}
 const statInit = () => { if (S && !S.hints) S.hints = {}; };
 const stat = (k, n) => { S.stats[k] = (S.stats[k] || 0) + (n === undefined ? 1 : n); };
 

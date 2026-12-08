@@ -328,26 +328,8 @@ body.touch #hint{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
 #hObj.late{color:var(--bad)}
 
 /* ---- dialogue ---- */
-#dlg{position:fixed;inset:auto 0 calc(110px + env(safe-area-inset-bottom,0px)) 0;display:flex;justify-content:center;z-index:40;padding:0 max(16px,env(safe-area-inset-left,0px))}
-#dlg .dlg-in{display:grid;gap:6px;width:min(640px,100%);padding:16px 18px 14px;border:1px solid var(--brass);border-radius:6px;background:rgba(14,13,20,.94);box-shadow:0 14px 40px rgba(0,0,0,.6)}
-#dlg b{font-family:var(--f-display);font-weight:400;font-size:19px;color:var(--brass-2)}
-#dlg p{margin:0;font-size:17px;line-height:1.5}
-#dlg button{justify-self:end}
-body.touch #dlg{bottom:calc(220px + env(safe-area-inset-bottom,0px))}
 /* ---- the ending ---- */
-#ending{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(6,5,10,.92);padding:24px max(16px,env(safe-area-inset-left,0px))}
-#ending .end-in{display:grid;gap:18px;justify-items:center;max-width:620px;text-align:center}
-#ending p,#ending h2,#ending button{opacity:0;animation:endIn 1.6s forwards}
-#ending p{margin:0;font-size:19px;line-height:1.6;font-family:var(--f-display)}
-#ending h2{margin:10px 0 0;font-family:var(--f-display);font-weight:400;font-size:54px;color:var(--brass-2)}
-#ending .sub{font-family:var(--f-body);font-size:15px;color:var(--muted)}
-@keyframes endIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 /* ---- share ---- */
-#share{position:fixed;inset:0;z-index:55;display:grid;place-items:center;background:rgba(6,5,10,.8);padding:16px max(16px,env(safe-area-inset-left,0px))}
-#share .share-in{display:grid;gap:10px;width:min(760px,100%);max-height:100%;overflow:auto;padding:16px;border:1px solid var(--line-2);border-radius:6px;background:var(--ink-2)}
-#share header{display:flex;justify-content:space-between;align-items:center}#share header b{font-family:var(--f-display);font-weight:400;font-size:22px}
-#share img{width:100%;height:auto;border-radius:4px;border:1px solid var(--line)}
-#share .acts{display:flex;flex-wrap:wrap;gap:8px}#share a.btn{text-decoration:none}
 </style>
 <style>
 /* settings, accessibility */
@@ -369,7 +351,7 @@ body.cb .cell.r0::after{content:"C"}body.cb .cell.r1::after{content:"U"}body.cb 
 body.cb .eqs em.r0::before{content:"C · "}body.cb .eqs em.r1::before{content:"U · "}body.cb .eqs em.r2::before{content:"R · "}body.cb .eqs em.r3::before{content:"E · "}body.cb .eqs em.r4::before{content:"L · "}body.cb .eqs em.set::before{content:"S · "}
 body.cb .lbl.drop[data-r]::before{content:attr(data-r) " · ";opacity:.8}
 /* interface size */
-#hud,#panel .card,#title .over-in,#dlg,#hint,#toasts,#death .over-in,#banner,#ending .over-in{zoom:var(--ui,1)}
+#hud,#panel .card,#title .over-in,#hint,#toasts,#death .over-in,#banner{zoom:var(--ui,1)}
 /* reduced motion */
 body.calm *,body.calm *::before,body.calm *::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
 /* phones held sideways: tighten the touch cluster so it clears the HUD */
@@ -417,7 +399,6 @@ body.alt .lbl.drop.r0{visibility:visible}
 #ldTip::before{content:"Tip";display:block;font:600 11px var(--f-body);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 </style>
 <style>@media (orientation:portrait){body.touch #hint{bottom:auto;top:calc(214px + env(safe-area-inset-top,0px))}}</style>
-<style>body:has(#panel:not([hidden])) #dlg{visibility:hidden}</style>
 <style>
 /* Ancient and Primal gear */
 .cell.anc1{box-shadow:inset 0 0 0 2px var(--r4),0 0 10px -2px var(--r4)}
@@ -518,9 +499,6 @@ body.online .online-only{display:inline-flex}
   </div>
 </div>
 <div id="hint" role="status" aria-live="polite"></div>
-<div id="dlg" role="dialog" aria-live="polite" hidden></div>
-<div id="ending" hidden></div>
-<div id="share" role="dialog" aria-label="Share" hidden></div>
 <pre id="perf" hidden></pre>
 <script>
 window.startHearthdeep = function (THREE) {
@@ -784,7 +762,7 @@ function newSave() {
     bossKills: 0, slain: [], best: 0, kills: 0, deaths: 0, waypoints: [1], shop: null,
     elixirs: { might: 0, stone: 0, swift: 0 }, rested: false, runs: 0,
     quest: null, questOffers: null, questsDone: 0,
-    cls: null, diff: 'normal', filter: 'none', learned: [], tal: {}, hints: {}, shards: 0, rift: { max: 1, best: {} }, arenaBest: 0, caravan: null, gems: {}, stats: {}, ach: {}, bestiary: {}, records: [], decor: {}, time: 0, pet: null, created: Date.now(),
+    cls: null, diff: 'normal', filter: 'none', learned: [], tal: {}, hints: {}, shards: 0, rift: { max: 1, best: {} }, arenaBest: 0, caravan: null, gems: {}, stats: {}, bestiary: {}, records: [], decor: {}, time: 0, pet: null, created: Date.now(),
   };
   return s;
 }
@@ -960,7 +938,7 @@ BIOMES.push(
   { id: 'blood', name: 'The Bloodroot Warren', floor: 0x362a2a, floor2: 0x2e2424, wall: 0x4e3434, torch: 0xffa27a, fog: 0x100608, amb: 0x8a5a5e, bolt: 0xff3a5a, eye: 0xffd06a, mats: ['sap', 'thorn'], deco: 'roots',
     enemies: { grunt: ['Thornling', 0x8a4a3a], brute: ['Root Colossus', 0x5a3a2a], archer: ['Seed Spitter', 0x9a6a4a], caster: ['Blood Druid', 0xa03a4a], skitter: ['Tick Swarm', 0x6a2a2a], bomber: ['Gore Pod', 0xc04a5a], summoner: ['Heartwood Crone', 0x6a3a4a], warden: ['Bark Warden', 0x5a4a3a] },
     boss: { name: 'The Heart of the Wood', shape: 'summoner', color: 0xd03a5a, patterns: ['roots', 'summon', 'meteor', 'whirlpool'] } },
-  // past the Hollow King: depths 41 to 50
+  // depths 41 to 50
   { id: 'shore', name: 'The Starless Shore', floor: 0x24272e, floor2: 0x1f2228, wall: 0x343a46, torch: 0xa8c8ff, fog: 0x04060c, amb: 0x4f6c9e, bolt: 0x7ab8ff, eye: 0xc8e8ff, mats: ['moonpearl', 'driftwood'], deco: 'pools',
     enemies: { grunt: ['Shoal Wretch', 0x5a6a8a], brute: ['Tidewalker Giant', 0x3a4a6a], archer: ['Pearl Sniper', 0xb8c8e0], caster: ['Moon Oracle', 0x8a9ae8], skitter: ['Glass Shrimp', 0xa8e0ff], bomber: ['Ink Sac', 0x2a2a44], summoner: ['Shell Mother', 0xe0b8c8], warden: ['Barnacle Knight', 0x6a7a8a] },
     boss: { name: 'The Drowned Moon', shape: 'caster', color: 0xbfd8ff, patterns: ['ripple', 'wave', 'spiral', 'summon'] } },
@@ -998,45 +976,6 @@ const NEW_FOES = {
 };
 for (const B of BIOMES) Object.assign(B.enemies, NEW_FOES[B.id]);
 
-// ================= achievements =================
-const ACH = [
-  { id: 'blood', n: 'First Blood', d: 'Slay a foe', ok: () => S.kills >= 1 },
-  { id: 'k100', n: 'Hundred-Slayer', d: 'Slay 100 foes', ok: () => S.kills >= 100 },
-  { id: 'k1000', n: 'Thousand-Slayer', d: 'Slay 1,000 foes', ok: () => S.kills >= 1000 },
-  { id: 'k5000', n: 'Bane of the Deep', d: 'Slay 5,000 foes', ok: () => S.kills >= 5000 },
-  { id: 'd5', n: 'Into the Dark', d: 'Reach depth 5', ok: () => S.best >= 5 },
-  { id: 'd10', n: 'Hollow-Walker', d: 'Reach depth 10', ok: () => S.best >= 10 },
-  { id: 'd25', n: 'Riftborn', d: 'Reach depth 25', ok: () => S.best >= 25 },
-  { id: 'd40', n: 'Below the Roots', d: 'Reach depth 40', ok: () => S.best >= 40 },
-  { id: 'b1', n: 'Kingslayer', d: 'Slay a boss', ok: () => S.bossKills >= 1 },
-  { id: 'b5', n: 'Trophy Hunter', d: 'Slay 5 bosses', ok: () => S.bossKills >= 5 },
-  { id: 'b10', n: 'Legend of Hearthdeep', d: 'Slay 10 bosses', ok: () => S.bossKills >= 10 },
-  { id: 'lead', n: 'Headhunter', d: 'Slay a pack leader', ok: () => (S.stats.leaders || 0) >= 1 },
-  { id: 'champ', n: 'Champion of Champions', d: 'Slay 25 champions', ok: () => (S.stats.champs || 0) >= 25 },
-  { id: 'leg', n: 'Touched by Legend', d: 'Find a legendary item', ok: () => (S.stats.legs || 0) >= 1 },
-  { id: 'setp', n: 'Matched Pieces', d: 'Find a set item', ok: () => (S.stats.sets || 0) >= 1 },
-  { id: 'fullset', n: 'Fully Arrayed', d: 'Wear every piece of a set', ok: () => Object.values(setCounts()).some((n) => n >= 3) },
-  { id: 'gold', n: 'Dragon Hoard', d: 'Hold 10,000 gold', ok: () => S.gold >= 10000 },
-  { id: 'build', n: 'Homesteader', d: 'Fully build any part of your home', ok: () => Object.entries(HOME).some(([k, h]) => S.home[k] >= h.levels.length - 1) },
-  { id: 'keep', n: 'Lord of the Keep', d: 'Build the Hearth Keep', ok: () => S.home.house >= 4 },
-  { id: 'craft', n: 'Artisan', d: 'Craft 25 things at your bench', ok: () => (S.stats.crafts || 0) >= 25 },
-  { id: 'quest', n: 'Friend of the Village', d: 'Finish 10 of Elder Maren\'s tasks', ok: () => (S.questsDone || 0) >= 10 },
-  { id: 'tal', n: 'Honed', d: 'Spend 10 talent points', ok: () => talSpent() >= 10 },
-  { id: 'gem', n: 'Jeweller', d: 'Set a gem in a socket', ok: () => (S.stats.socketed || 0) >= 1 },
-  { id: 'pgem', n: 'Flawless Victory', d: 'Cut a Perfect gem', ok: () => (S.stats.perfect || 0) >= 1 },
-  { id: 'run10', n: 'Deep Breath', d: 'Descend 10 floors in a single trip', ok: () => (S.stats.longest || 0) >= 10 },
-  { id: 'pet', n: 'Good Companion', d: 'Take a companion into the deep', ok: () => S.home.kennel >= 1 },
-  { id: 'altar', n: 'Silence the Altars', d: 'Silence 5 cursed altars', ok: () => (S.stats.altars || 0) >= 5 },
-  { id: 'decor', n: 'House Proud', d: 'Place 4 decorations at home', ok: () => Object.values(S.decor || {}).filter(Boolean).length >= 4 },
-];
-function checkAch() {
-  if (!S || !started) return;
-  for (const a of ACH) {
-    if (S.ach[a.id] || !a.ok()) continue;
-    S.ach[a.id] = Date.now();
-    toast(`Achievement: ${a.n}`, 'var(--brass-2)', true); sfx('quest');
-  }
-}
 const statInit = () => { if (S && !S.hints) S.hints = {}; };
 const stat = (k, n) => { S.stats[k] = (S.stats[k] || 0) + (n === undefined ? 1 : n); };
 
@@ -3876,7 +3815,7 @@ const BOSS_EPI = { crypt: 'Keeper of the bone-halls', fungal: 'The rot that thin
 let bossIntroId = 0;
 function bossIntro(e) {
   const B = biomeOf(RUN.depth), el = $('#bossIntro'), id = ++bossIntroId;
-  $('#biEpi').textContent = /Hollow King/.test(e.name) ? 'The crown beneath the world' : BOSS_EPI[B.id] || B.name;
+  $('#biEpi').textContent = BOSS_EPI[B.id] || B.name;
   $('#biName').textContent = e.name;
   $('#biWhere').textContent = `${B.name} · depth ${RUN.depth}`;
   el.hidden = false; el.classList.remove('out'); void el.offsetWidth; el.classList.add('in');
@@ -4147,7 +4086,6 @@ function loadTown() {
   releaseLock(); setMusic('town');
   P.u.uRim.value.setRGB(0.05, 0.06, 0.08);
   spawnPet(); spawnVillagers(); spawnCaravan(); placeSeasonDecor(false); applyTimeOfDay(true);
-  setTimeout(() => { if (LV && LV.type === 'town' && started && S.cls) storyOnTown(); }, 900);
   warmLevel();
 }
 // threejs-performance, "Shader compile stalls": build every program the new level needs
@@ -4183,8 +4121,7 @@ function populate() {
   };
   if (L.boss) {
     const a = L.arena;
-    if (d === 40 && !story().final) spawnHollowKing(a.x + a.w / 2, a.y + 6); // the end of the story
-    else spawnEnemy('grunt', a.x + a.w / 2, a.y + 6, { boss: true });
+    spawnEnemy('grunt', a.x + a.w / 2, a.y + 6, { boss: true });
     const ante = L.rooms[1];
     for (let k = 0; k < 3 + Math.floor(d / 10); k++) { const [x, z] = spot(ante); spawnEnemy(wpick(pool), x, z, { champ: k === 0 }); }
     addChest(...spot(ante, 1.5));
@@ -4213,7 +4150,6 @@ function populate() {
     else addStairs(er.x + er.w / 2, er.y + er.h / 2);
     placeSpecialRooms(vault);
     placeTraps();
-    maybePlacePage(L.rooms);
     // shrines and altars claim tiles after the foes are placed: nudge anyone left standing inside one (found by the autoplay bot)
     for (const e of enemies) {
       if (walkable(e.x, e.z)) continue;
@@ -4327,7 +4263,6 @@ function nextFloor() {
   loadDungeon(d);
 }
 function bossDefeated(e) {
-  storyBossSlain(e);
   setMusic('dng:' + biomeOf(RUN.depth).id); questEvent('boss', RUN.depth);
   S.bossKills++; S.slain.push({ n: e.name, c: e.color });
   const wp = RUN.depth + 1;
@@ -4718,7 +4653,7 @@ function normalizeSave(s) {
   if (!DIFF[s.diff]) s.diff = 'normal';
   if (!['none', 'common', 'uncommon'].includes(s.filter)) s.filter = 'none';
   if (typeof s.shards !== 'number') s.shards = 0;
-  if (!s.story || typeof s.story !== 'object' || !Array.isArray(s.story.pages)) s.story = null;
+  delete s.story; delete s.ach; // the story and achievements, now gone
   delete s.seedBest; delete s.lastRift; delete s.weekly; // from the daily, weekly and code rifts, now gone
   if (!s.rift || typeof s.rift !== 'object') s.rift = { max: 1, best: {} };
   // repair anything a bad write or an old version could have left behind
@@ -5989,136 +5924,6 @@ function pitHtml() {
   return `<div class="purse-row"><span>Best wave: <b>${S.arenaBest || 0}</b></span><span>Starts at depth ${arenaDepthBase()}</span><span>No gold is lost if you fall in the Pit</span></div>
     <div class="rows"><div class="row"><div><div class="t">The Pit<small>endless waves</small></div><div class="d">Waves grow larger and deeper; a pack leader every fifth wave and a Pit Champion every tenth. Gold and experience after each wave, a chest and rift shards every fifth. A way out opens between waves.</div></div><button class="btn" type="button" data-act="pit">Enter the Pit</button></div></div>`;
 }
-// ================= the story =================
-// Eight chapters, one per biome's keeper, told by Elder Maren when you come home; Aldric's journal pages
-// turn up in the deep; the first time down at depth 40 the last keeper is the Hollow King himself.
-const STORY = {
-  prologue: [
-    ['Elder Maren', "So you're the one who answered the bell. I'm Maren. I keep the village, and the village keeps the hole."],
-    ['Elder Maren', 'We call it the Delve. Nobody has found the bottom. My grandfather, Aldric, went looking a hundred years ago.'],
-    ['Elder Maren', 'He never came back. But things come up out of it. More of them every winter.'],
-    ['Elder Maren', "Go down. Bring back what you find, and anything with his name on it. I'd like to know how far he got."],
-  ],
-  chapters: [
-    { n: 'The First Keeper', boss: 'crypt', lines: [
-      ['Elder Maren', 'The Bone Regent. I know that name from his stories: the keeper of the first seal.'],
-      ['Elder Maren', 'A keeper is meant to hold the dark down, not wear it like a crown. If the keepers have turned, the seals are failing.'],
-      ['Elder Maren', 'That would explain the winters. Below the crypt are the Hollows. Mind the spores.'] ] },
-    { n: 'Roots of Rot', boss: 'fungal', lines: [
-      ['Elder Maren', 'Mycelia was set to bind the walls with root, so nothing could climb. Now the rot does the climbing.'],
-      ['Elder Maren', "There's a word in Aldric's pages I can't make sense of. Hollow. He writes it with a capital, like a name."] ] },
-    { n: 'Banked Fires', boss: 'magma', lines: [
-      ['Elder Maren', 'A forge-wyrm, tamed to keep the fires lit so the cold underneath could not rise. You have let the cold in.'],
-      ['Elder Maren', "Don't look at me like that. It was always coming. Better that you meet it before it meets us."] ] },
-    { n: 'The Door of Rime', boss: 'frost', lines: [
-      ['Elder Maren', 'Aldric wrote that the Sovereign kept the door between the made halls and the Rift.'],
-      ['Elder Maren', 'Past her, he said, the deep stops pretending to be a place.'] ] },
-    { n: 'A Star That Sings', boss: 'void', lines: [
-      ['Elder Maren', "Hollow again. A star that eats light. The pages say he followed it down because it sang to him in my grandmother's voice."],
-      ['Elder Maren', 'Three keepers left, if his count was right. Then whatever waits at the bottom.'] ] },
-    { n: 'The Sea That Isn\'t', boss: 'drowned', lines: [
-      ['Elder Maren', 'He drowned down there once, he wrote, and woke up dry. I think he stopped being entirely himself after that.'],
-      ['Elder Maren', 'His handwriting changes on the next page. Smaller. Very neat. As if someone else were holding the pen.'] ] },
-    { n: 'Nothing Is Counting', boss: 'clock', lines: [
-      ['Elder Maren', 'The Orrery counted the years the Hollow sleeps. You broke it. So now nothing is counting.'],
-      ['Elder Maren', 'One keeper left: the Warren, under everything. Bring a lantern you trust. And come back up. Please.'] ] },
-    { n: 'The Hollow King', boss: 'blood', lines: [
-      ['Elder Maren', '...You found him.'],
-      ['Elder Maren', "I always thought I'd be angry. I'm not. I'm glad it was you who brought him home."],
-      ['Elder Maren', "He'd want you to keep going down. He never could stop either. The hole has no bottom, but it sleeps easier now."] ] },
-  ],
-  ending: [
-    'The Hollow King kneels. Under the crown of roots is a face you have seen before, in the portrait over Maren\'s hearth.',
-    '"Tell her," he says, "that I counted every step back up. I just never reached the last one."',
-    'The roots let go. The deep falls quiet. For the first time in a hundred years, the bell in Hearthdeep does not ring.',
-  ],
-};
-const LORE = [
-  'Day one. Maren\'s mother made me promise to be home by the first snow. I have a good lantern, a better rope, and no idea how deep this goes.',
-  'The crypt is older than the village. Older than the valley, maybe. The bones here were buried facing down, as if to keep watch on something below.',
-  'Met the first keeper. He let me pass. He said, "You will come back up this way, or you will not come back at all." Friendly sort.',
-  'The mushrooms hum when the lantern goes out. I have stopped letting the lantern go out.',
-  'Found the roots that hold the walls. They are warm. They have a pulse. I did not stay to find out whose.',
-  'The forge runs on nothing I can name. The wyrm watches me drink from my flask and seems to find it funny.',
-  'Cold, below the forge. Not winter cold. The cold of a held breath. Something down here has been holding its breath for a very long time.',
-  'The Sovereign asked my name and wrote it in the frost on her door. When I looked back from the stairs, it had melted.',
-  'There is a star in the Rift. It sings. I know it is not her. I know. I am going to follow it a little way anyway.',
-  'I drowned today. I am writing this, so I suppose I did not. The water here is not water. It remembers you.',
-  'Lost count of the days. The clockwork in the vault counts for me: so many turns of the great wheel, so many years asleep.',
-  'The wheel says the Hollow wakes soon. The keepers know it. They are frightened, and frightened keepers make poor jailers.',
-  'I understand it now. The Hollow is not a hole. It is a hunger, and the deep is just the shape it has eaten out of the world.',
-  'Somebody has to sit on the lid. I am already very far down. I am already a little hollow. It might as well be me.',
-  'If you are reading this, you came further than anyone. Tell Maren I am sorry about the snow.',
-  'The roots are kind, at first. They take the cold away. Then they take the rest. — A.',
-];
-const story = () => (S.story = S.story || { ch: 0, told: 0, pages: [], final: false, intro: false });
-const pageAvailable = (d) => Math.min(LORE.length, 1 + Math.floor((d - 1) / 2.5)); // pages unlock roughly two per biome, in order
-function storyBossSlain(e) {
-  const St = story(), bi = BIOMES.findIndex((B) => B === biomeOf(RUN.depth));
-  if (e.hollowKing) { St.final = true; St.ch = 8; setTimeout(() => playEnding(), 2200); return; }
-  if (bi >= 0 && bi < 7 && St.ch < bi + 1) St.ch = bi + 1;
-}
-function storyOnTown() {
-  const St = story();
-  if (!St.intro && S.cls) { St.intro = true; dialogue(STORY.prologue); return; }
-  if (St.told < St.ch) { const c = STORY.chapters[St.ch - 1]; St.told = St.ch; dialogue([['', `Chapter ${St.ch}: ${c.n}`]].concat(c.lines)); }
-}
-// a journal page on some floors, in order
-function maybePlacePage(rooms) {
-  const St = story(), next = St.pages.length;
-  if (next >= pageAvailable(LV.depth) || RUN.mode || !chance(0.6)) return;
-  const r = pick(rooms.slice(1)); if (!r) return;
-  for (let t = 0; t < 30; t++) {
-    const x = rand(r.x + 1, r.x + r.w - 1), z = rand(r.y + 1, r.y + r.h - 1);
-    if (!walkable(x, z)) continue;
-    const g = new THREE.Group();
-    const pg = mesh(G.box, mat(0xf2e6c8, 1.6), 0.36, 0.02, 0.46, 0, 0.5, 0); pg.rotation.set(-0.5, 0.3, 0.15); g.add(pg);
-    const beam = new THREE.Mesh(G.cyl, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe8b0).multiplyScalar(1.4), transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
-    beam.scale.set(0.3, 4, 0.3); beam.position.y = 2; g.add(beam); levelDisp.push(beam.material);
-    g.position.set(x, 0, z); g.userData.spin = 0.8; world.add(g); spinners.push(g);
-    const o = addInteract({ x, z, r: 1.4, kind: 'page', label: 'A journal page', ly: 1.6, cls: '', verb: 'Read the page', act: () => {
-      const n = St.pages.length; if (n >= LORE.length) return;
-      St.pages.push(n); o.dead = true; world.remove(g); sfx('page');
-      dialogue([[`Aldric's journal · page ${n + 1} of ${LORE.length}`, LORE[n]]]);
-      stat('pages');
-    } });
-    return;
-  }
-}
-// ================= dialogue overlay =================
-let dlgQ = [], dlgOn = false;
-function dialogue(lines) { dlgQ = dlgQ.concat(lines); if (!dlgOn) dlgNext(); }
-function dlgNext() {
-  const el = $('#dlg');
-  if (!dlgQ.length) { dlgOn = false; el.hidden = true; return; }
-  dlgOn = true; el.hidden = false; mouseDown = false; touchAtk = false;
-  const [who, text] = dlgQ.shift();
-  el.innerHTML = `<div class="dlg-in">${who ? `<b>${esc(who)}</b>` : ''}<p>${esc(text)}</p><button type="button" class="btn sm" id="dlgNext">${dlgQ.length ? 'Next' : 'Close'}</button></div>`;
-  setTimeout(() => { const b = $('#dlgNext'); if (b) b.focus(); }, 30);
-}
-// ================= the Hollow King =================
-function spawnHollowKing(x, z) {
-  const e = spawnEnemy('grunt', x, z, { boss: true });
-  e.hollowKing = 1; e.name = 'The Hollow King'; $('#bossName').textContent = e.name;
-  e.hp = e.maxHp = e.maxHp * 1.6; e.dmg *= 1.1;
-  e.patterns = ['beam', 'whirlpool', 'roots', 'summon', 'wave', 'meteor'];
-  e.mats[0].emissive.setHex(0x8a5aff).multiplyScalar(0.3);
-  bossDress(e.mesh, 'void', e.h); bossDress(e.mesh, 'crown', e.h); // the Warren's antlers are already on the body
-  return e;
-}
-function playEnding() {
-  const el = $('#ending');
-  el.innerHTML = `<div class="end-in">${STORY.ending.map((t, i) => `<p style="animation-delay:${0.6 + i * 2.6}s">${esc(t)}</p>`).join('')}
-    <h2 style="animation-delay:${0.6 + STORY.ending.length * 2.6}s">The End</h2>
-    <p class="sub" style="animation-delay:${1.6 + STORY.ending.length * 2.6}s">...but the Delve has no bottom. Every floor below is still new.</p>
-    <button class="btn" type="button" id="endOk" style="animation-delay:${2.4 + STORY.ending.length * 2.6}s">Keep delving</button></div>`;
-  el.hidden = false; setMusic(null); sfx('quest');
-  stat('endings');
-}
-document.addEventListener('click', (ev) => {
-  if (ev.target && ev.target.id === 'dlgNext') dlgNext();
-  else if (ev.target && ev.target.id === 'endOk') { $('#ending').hidden = true; setMusic('dng:' + biomeOf(RUN ? RUN.depth : 1).id); }
-});
 // ================= icons =================
 const IC = {
   sword: '<path d="M18.5 4.5 20 4l-.5 1.5L9 16l-1-1z"/><path d="M6 13l5 5"/><path d="M7.5 16.5 4 20"/>',
@@ -6248,7 +6053,7 @@ function hud() {
 
 // ================= panels =================
 const Panel = { kind: null, tab: null, sel: null, forge: {}, elix: {} };
-function isPaused() { return !started || Panel.kind !== null || !$('#title').hidden || !$('#death').hidden || dlgOn || PICK.on || !$('#ending').hidden || !$('#share').hidden; }
+function isPaused() { return !started || Panel.kind !== null || !$('#title').hidden || !$('#death').hidden || PICK.on; }
 function openPanel(kind, tab) {
   Panel.kind = kind; Panel.sel = null;
   rebinding = null;
@@ -6618,7 +6423,6 @@ function rebuildHero() {
   if (P.mesh) { scene.remove(P.mesh); P.mesh.traverse((o) => { if (o.material && o.material.dispose) o.material.dispose(); }); }
   P.mesh = null; P.wkind = null; placePlayerMesh();
 }
-function chooseClassThen() { if (LV && LV.type === 'town') storyOnTown(); }
 function chooseClass(k) {
   const fresh = !S.runs && !S.kills;
   S.cls = k; S.tal = {};
@@ -6628,7 +6432,6 @@ function chooseClass(k) {
   closePanel(); save();
   toast(`You walk the ${CLASSES[k].n}'s path.`, 'var(--brass-2)', true); sfx('level');
   if (fresh) hint('move');
-  setTimeout(chooseClassThen, 400);
 }
 
 // ================= talents =================
@@ -6761,86 +6564,6 @@ function metaAct(d, it) {
   }
 }
 
-// ================= sharing: frame capture and run card =================
-function captureFrame() { Post.render(); try { return renderer.domElement.toDataURL('image/png'); } catch (err) { return null; } }
-const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
-function wrapText(ctx, text, x, y, maxW, lh) {
-  const words = text.split(' '); let line = '';
-  for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); line = w; y += lh; } else line = t; }
-  if (line) ctx.fillText(line, x, y); return y + lh;
-}
-// a portrait: the camera steps round in front of the hero for one frame, then goes back where it was
-function heroPortrait() {
-  const pos = camera.position.clone(), q = camera.quaternion.clone(), fov = camera.fov, vis = P.mesh.visible;
-  const a = P.face + 0.5;
-  camera.position.set(P.x + Math.sin(a) * 3.3, 1.75, P.z + Math.cos(a) * 3.3); camera.lookAt(P.x, 1.0, P.z);
-  camera.fov = 38; camera.updateProjectionMatrix(); P.mesh.visible = true; if (viewmodel.g) viewmodel.g.visible = false;
-  const url = captureFrame();
-  camera.position.copy(pos); camera.quaternion.copy(q); camera.fov = fov; camera.updateProjectionMatrix(); P.mesh.visible = vis;
-  return url;
-}
-async function makeRunCard() {
-  const shot = await loadImg(heroPortrait());
-  const C = clsOf(), W = 1200, H = 630, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const x = cv.getContext('2d'), col = '#' + C.col.toString(16).padStart(6, '0');
-  const bg = x.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#15131c'); bg.addColorStop(1, '#0c0b10'); x.fillStyle = bg; x.fillRect(0, 0, W, H);
-  if (shot) { // square crop from the middle of the current view
-    const s = Math.min(shot.width, shot.height); x.drawImage(shot, (shot.width - s) / 2, (shot.height - s) / 2, s, s, 0, 0, H, H);
-    const fade = x.createLinearGradient(H - 160, 0, H, 0); fade.addColorStop(0, 'rgba(12,11,16,0)'); fade.addColorStop(1, 'rgba(12,11,16,1)'); x.fillStyle = fade; x.fillRect(H - 160, 0, 160, H);
-  }
-  x.fillStyle = col; x.fillRect(H, 0, 6, H);
-  const L = H + 48;
-  x.fillStyle = '#f2c56b'; x.font = '28px Georgia, serif'; x.fillText('DELVE RPG', L, 70);
-  x.fillStyle = '#efe8da'; x.font = '64px Georgia, serif'; x.fillText(`${C.n}, level ${S.level}`, L, 150);
-  x.fillStyle = '#a49f96'; x.font = '22px system-ui, sans-serif';
-  const St = S.story || {}; x.fillText(St.final ? 'Freed the Hollow King' : `Story chapter ${St.ch || 0} of 8`, L, 188);
-  const stats = [['Deepest depth', S.best || 0], ['Bosses slain', S.bossKills], ['Foes slain', fmt(S.kills)], ['Best rift', (S.rift && S.rift.cleared) || 0], ['Best Pit wave', S.arenaBest || 0], ['Achievements', `${Object.keys(S.ach || {}).length}/${ACH.length}`]];
-  stats.forEach(([k, v], i) => {
-    const cx = L + (i % 2) * 250, cy = 250 + Math.floor(i / 2) * 92;
-    x.fillStyle = '#7d786e'; x.font = '16px system-ui, sans-serif'; x.fillText(k.toUpperCase(), cx, cy);
-    x.fillStyle = '#efe8da'; x.font = '600 40px system-ui, sans-serif'; x.fillText(String(v), cx, cy + 44);
-  });
-  const w = S.equip.weapon; x.font = '20px system-ui, sans-serif'; x.fillStyle = w && w.set ? '#5fd38a' : w ? ['#bdb7a7', '#74c269', '#5c8ff2', '#b56ff2', '#f19a33'][w.rarity] : '#a49f96';
-  wrapText(x, w ? `Wielding ${w.name}` : 'Fighting bare-handed', L, 548, W - L - 40, 26);
-  x.fillStyle = '#5a564e'; x.font = '15px system-ui, sans-serif'; x.fillText(`${fmtTime(S.time || 0)} played`, L, 596);
-  return cv.toDataURL('image/png');
-}
-function runSummary() {
-  return `Delve RPG: ${clsOf().n} level ${S.level}, deepest depth ${S.best || 0}, ${S.bossKills} bosses, ${fmt(S.kills)} foes, best rift ${(S.rift && S.rift.cleared) || 0}, best Pit wave ${S.arenaBest || 0}.${canLink() ? ' Play free: ' + playUrl() : ''}`;
-}
-function showShare(url, title, note) {
-  const el = $('#share');
-  el.innerHTML = `<div class="share-in"><header><b>${esc(title)}</b><button class="x" type="button" id="shareX">Close</button></header>
-    <img src="${url}" alt="${esc(title)}"><p class="hint">${esc(note || 'If your browser blocks saving, right-click or long-press the image to save it.')}</p>
-    <div class="acts"><button class="btn" type="button" id="shareCopy">Copy image</button><button class="btn ghost" type="button" id="shareSave">Save image</button><button class="btn ghost" type="button" id="shareText">Copy summary</button></div></div>`;
-  el.hidden = false; el.dataset.url = url;
-}
-// Saving: inside claude.ai the page asks the viewer through the downloads capability; elsewhere a plain download.
-let dlNS = null;
-try { if (window.claude && window.claude.use) window.claude.use('downloads').then((n) => { dlNS = n; }, () => {}); } catch (err) { /* not hosted in claude.ai */ }
-async function saveImage(url) {
-  const blob = await (await fetch(url)).blob(), name = `delve-rpg-${Date.now()}.png`;
-  if (dlNS) {
-    try { await dlNS.save({ filename: name, data: blob }); toast('Image saved.', 'var(--ok)'); }
-    catch (err) { if (err && err.code === 'declined') return; toast('Saving is unavailable here. Right-click or long-press the image instead.', 'var(--muted)', true); }
-    return;
-  }
-  if (window.claude && window.claude.use) { toast('Saving is unavailable here. Right-click or long-press the image instead.', 'var(--muted)', true); return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-}
-async function copyImage(url) {
-  try { const b = await (await fetch(url)).blob(); await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); toast('Image copied.', 'var(--ok)'); }
-  catch (err) { toast('Copying images is blocked here. Save it instead.', 'var(--muted)'); }
-}
-document.addEventListener('click', async (ev) => {
-  const id = ev.target && ev.target.id;
-  if (id === 'shareX') $('#share').hidden = true;
-  else if (id === 'shareCopy') copyImage($('#share').dataset.url);
-  else if (id === 'shareSave') saveImage($('#share').dataset.url);
-  else if (id === 'shareText') { try { await navigator.clipboard.writeText(runSummary()); toast('Summary copied.', 'var(--ok)'); } catch (err) { toast(runSummary(), 'var(--muted)', true); } }
-  else if (id === 'runCard') { const u = await makeRunCard(); showShare(u, 'Run card'); }
-});
-
 // ================= rift codes (a server rift travels to the other players as one) =================
 const MOD_L = { swift: 'S', brutal: 'B', horde: 'H', elite: 'E', glass: 'G', dark: 'L', volatile: 'V', drain: 'D', frenzy: 'F' };
 const riftCode = (tier, mods, seed) => `HD-${tier}-${mods.map((m) => MOD_L[m]).join('')}-${(seed >>> 0).toString(36).toUpperCase()}`;
@@ -6852,8 +6575,6 @@ function parseRiftCode(code) {
   const tier = clamp(+m[1], 1, 30), seed = parseInt(m[3], 36) >>> 0;
   return seed ? { tier, mods, seed, code: riftCode(tier, mods, seed) } : null;
 }
-const canLink = () => /^https?:$/.test(location.protocol) && !window.claude;
-const playUrl = () => location.origin + location.pathname;
 // ================= endgame: Paragon, Ancient and Primal gear, Rift Guardians, seasons =================
 const LVL_CAP = 60;
 const paraNeed = (p) => Math.floor(xpNeed(LVL_CAP) * (0.6 + 0.015 * p));
@@ -7582,8 +7303,6 @@ const GAME_KEYS = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 
 window.addEventListener('keydown', (ev) => {
   if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
   if (captureRebind(ev)) return;
-  if (dlgOn) { if (['Space', 'Enter', 'KeyE', 'Escape'].includes(ev.code)) { ev.preventDefault(); dlgNext(); } return; }
-  if (!$('#share').hidden) { if (ev.code === 'Escape') $('#share').hidden = true; return; }
 
   if (!$('#title').hidden) { if (ev.code === 'Escape' && started) resume(); return; }
   if (!$('#death').hidden) return;
@@ -7778,7 +7497,7 @@ function perfTick(dt, cpuMs) {
 // ================= main loop =================
 const timer = new THREE.Timer();
 timer.connect(document);
-let hudT = 0, saveT = 0, achT = 0;
+let hudT = 0, saveT = 0;
 let DBG = { turbo: 0 };
 function simTick(dt) {
   let gdt = dt;
@@ -7848,7 +7567,7 @@ function frame(ts) {
   Post.render();
   updOverlays(dt); updLockMark();
   updHints(dt);
-  hudT -= dt; if (hudT <= 0) { hudT = 0.1; hud(); achT -= 1; if (achT <= 0) { achT = 10; checkAch(); } }
+  hudT -= dt; if (hudT <= 0) { hudT = 0.1; hud(); }
   perfTick(dt, performance.now() - t0);
 }
 
@@ -7869,7 +7588,7 @@ function boot(data) {
 }
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ S, started }));
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot); else boot((window.claude && window.claude.hot && window.claude.hot.data) || {});
-return { get S() { return S; }, get RUN() { return RUN; }, get P() { return P; }, get LV() { return LV; }, enemies, renderer, startDelve, begin, freshHero, openPanel, closePanel, loadDungeon, get ready() { return levelReady; }, perf, debug: { partyJoin, partyLeave, get camZoom() { return camZoom; }, haptic, damageEnemy, parseRiftCode, setTouchMode, returnToTown, afterGear, DBG, stick, interacts, interact, usePotion, get skillCd() { return skillCd; }, isPaused, snapCamera, nextFloor, loadTown, rollCaravan, startRift, startArena, die, gainXP, hurtPlayer, calcStats, xpNeed, ARCH, BIOMES, genItem, makeSetItem, scene, sun, hemi, sky, walkable, spawnEnemy, bossPattern, get LVL() { return LV; }, applyTimeOfDay, get pet() { return pet; }, villagers, zones, chooseClass, checkAch, playerAttack, CAM, setCamMode, useSkill, cycleLock, get lockT() { return lockT; }, corpses, skillCd, questEvent, makeQuestOffers, claimQuest, get trail() { return trail; }, spawnDrop, bossIntro, LEGENDS, ascend, gainParagon, GUARDIANS, season, minions, remains, initOnline, setQuality, serverPick, serverClose, SERVERS, todPhase, worldWeather, todName, ONLINE, COOP, step(dt) { simTick(dt); onlineTick(dt); }, get drops() { return drops; } } };
+return { get S() { return S; }, get RUN() { return RUN; }, get P() { return P; }, get LV() { return LV; }, enemies, renderer, startDelve, begin, freshHero, openPanel, closePanel, loadDungeon, get ready() { return levelReady; }, perf, debug: { partyJoin, partyLeave, get camZoom() { return camZoom; }, haptic, damageEnemy, parseRiftCode, setTouchMode, returnToTown, afterGear, DBG, stick, interacts, interact, usePotion, get skillCd() { return skillCd; }, isPaused, snapCamera, nextFloor, loadTown, rollCaravan, startRift, startArena, die, gainXP, hurtPlayer, calcStats, xpNeed, ARCH, BIOMES, genItem, makeSetItem, scene, sun, hemi, sky, walkable, spawnEnemy, bossPattern, get LVL() { return LV; }, applyTimeOfDay, get pet() { return pet; }, villagers, zones, chooseClass, playerAttack, CAM, setCamMode, useSkill, cycleLock, get lockT() { return lockT; }, corpses, skillCd, questEvent, makeQuestOffers, claimQuest, get trail() { return trail; }, spawnDrop, bossIntro, LEGENDS, ascend, gainParagon, GUARDIANS, season, minions, remains, initOnline, setQuality, serverPick, serverClose, SERVERS, todPhase, worldWeather, todName, ONLINE, COOP, step(dt) { simTick(dt); onlineTick(dt); }, get drops() { return drops; } } };
 };
 </script>
 <script type="module">

@@ -41,7 +41,7 @@ for (const sc of scenes) {
   if (sc.mode === 'town') {
     await p.evaluate((sc) => { const H = hearthdeep; if (H.LV.type !== 'town') H.debug.returnToTown(false); H.debug.setCamMode(sc.cam || 'third'); }, sc);
     await p.waitForTimeout(4000);
-    for (let k = 0; k < 12; k++) { const o = await p.evaluate(() => { const d = document.querySelector('#dlg'); if (!d.hidden) { const n = document.querySelector('#dlgNext'); if (n) n.click(); return 1; } if (!document.querySelector('#panel').hidden) { hearthdeep.closePanel(); return 1; } return 0; }); if (!o) break; await p.waitForTimeout(200); }
+    for (let k = 0; k < 12; k++) { const o = await p.evaluate(() => { if (!document.querySelector('#panel').hidden) { hearthdeep.closePanel(); return 1; } return 0; }); if (!o) break; await p.waitForTimeout(200); }
     await p.waitForTimeout(2500);
     if (sc.nohud) await p.addStyleTag({ content: '#hud{display:none!important}' });
     for (let k = 0; k < (sc.shots || 1); k++) { await p.screenshot({ path: `${OUT}/shots/${sc.name}-${k}.png` }); if (sc.yaw) await p.evaluate((y) => { hearthdeep.debug.CAM.yaw += y; }, sc.yaw); await p.waitForTimeout(1500); } console.log(sc.name); continue;

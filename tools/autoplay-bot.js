@@ -48,8 +48,6 @@ window.startBot = (cls, plan) => {
     try {
       const now = performance.now(), P = H.P, R = H.RUN;
       if (!document.querySelector('#death').hidden) { log.deaths++; document.querySelector('#btnRevive').click(); setTimeout(nextPhase, 300); return; }
-      if (!document.querySelector('#dlg').hidden) { const b = document.querySelector('#dlgNext'); if (b) b.click(); log.dialogues = (log.dialogues || 0) + 1; return; }
-      if (!document.querySelector('#ending').hidden) { log.ending = true; document.querySelector('#ending').hidden = true; return; }
       if (!document.querySelector('#panel').hidden) { if (H.S.cls) H.closePanel(); return; }
       if (!document.querySelector('#title').hidden) return;
       if (phase < 0 || now - phaseT > plan[phase][2] * 1000 || (R && R.rift && R.rift.done && H.LV.type === 'dungeon' && now - phaseT > 4000 && !H.enemies.some((e) => !e.dead && e.awake))) { if (R && R.rift && R.rift.done) log.rifts++; nextPhase(); return; }

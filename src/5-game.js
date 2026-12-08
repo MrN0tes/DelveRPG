@@ -39,7 +39,6 @@ function loadTown() {
   releaseLock(); setMusic('town');
   P.u.uRim.value.setRGB(0.05, 0.06, 0.08);
   spawnPet(); spawnVillagers(); spawnCaravan(); placeSeasonDecor(false); applyTimeOfDay(true);
-  setTimeout(() => { if (LV && LV.type === 'town' && started && S.cls) storyOnTown(); }, 900);
   warmLevel();
 }
 // threejs-performance, "Shader compile stalls": build every program the new level needs
@@ -75,8 +74,7 @@ function populate() {
   };
   if (L.boss) {
     const a = L.arena;
-    if (d === 40 && !story().final) spawnHollowKing(a.x + a.w / 2, a.y + 6); // the end of the story
-    else spawnEnemy('grunt', a.x + a.w / 2, a.y + 6, { boss: true });
+    spawnEnemy('grunt', a.x + a.w / 2, a.y + 6, { boss: true });
     const ante = L.rooms[1];
     for (let k = 0; k < 3 + Math.floor(d / 10); k++) { const [x, z] = spot(ante); spawnEnemy(wpick(pool), x, z, { champ: k === 0 }); }
     addChest(...spot(ante, 1.5));
@@ -105,7 +103,6 @@ function populate() {
     else addStairs(er.x + er.w / 2, er.y + er.h / 2);
     placeSpecialRooms(vault);
     placeTraps();
-    maybePlacePage(L.rooms);
     // shrines and altars claim tiles after the foes are placed: nudge anyone left standing inside one (found by the autoplay bot)
     for (const e of enemies) {
       if (walkable(e.x, e.z)) continue;
@@ -219,7 +216,6 @@ function nextFloor() {
   loadDungeon(d);
 }
 function bossDefeated(e) {
-  storyBossSlain(e);
   setMusic('dng:' + biomeOf(RUN.depth).id); questEvent('boss', RUN.depth);
   S.bossKills++; S.slain.push({ n: e.name, c: e.color });
   const wp = RUN.depth + 1;
@@ -610,7 +606,7 @@ function normalizeSave(s) {
   if (!DIFF[s.diff]) s.diff = 'normal';
   if (!['none', 'common', 'uncommon'].includes(s.filter)) s.filter = 'none';
   if (typeof s.shards !== 'number') s.shards = 0;
-  if (!s.story || typeof s.story !== 'object' || !Array.isArray(s.story.pages)) s.story = null;
+  delete s.story; delete s.ach; // the story and achievements, now gone
   delete s.seedBest; delete s.lastRift; delete s.weekly; // from the daily, weekly and code rifts, now gone
   if (!s.rift || typeof s.rift !== 'object') s.rift = { max: 1, best: {} };
   // repair anything a bad write or an old version could have left behind

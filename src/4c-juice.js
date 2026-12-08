@@ -172,7 +172,7 @@ const BOSS_EPI = { crypt: 'Keeper of the bone-halls', fungal: 'The rot that thin
 let bossIntroId = 0;
 function bossIntro(e) {
   const B = biomeOf(RUN.depth), el = $('#bossIntro'), id = ++bossIntroId;
-  $('#biEpi').textContent = /Hollow King/.test(e.name) ? 'The crown beneath the world' : BOSS_EPI[B.id] || B.name;
+  $('#biEpi').textContent = BOSS_EPI[B.id] || B.name;
   $('#biName').textContent = e.name;
   $('#biWhere').textContent = `${B.name} · depth ${RUN.depth}`;
   el.hidden = false; el.classList.remove('out'); void el.offsetWidth; el.classList.add('in');

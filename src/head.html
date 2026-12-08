@@ -327,26 +327,8 @@ body.touch #hint{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
 #hObj.late{color:var(--bad)}
 
 /* ---- dialogue ---- */
-#dlg{position:fixed;inset:auto 0 calc(110px + env(safe-area-inset-bottom,0px)) 0;display:flex;justify-content:center;z-index:40;padding:0 max(16px,env(safe-area-inset-left,0px))}
-#dlg .dlg-in{display:grid;gap:6px;width:min(640px,100%);padding:16px 18px 14px;border:1px solid var(--brass);border-radius:6px;background:rgba(14,13,20,.94);box-shadow:0 14px 40px rgba(0,0,0,.6)}
-#dlg b{font-family:var(--f-display);font-weight:400;font-size:19px;color:var(--brass-2)}
-#dlg p{margin:0;font-size:17px;line-height:1.5}
-#dlg button{justify-self:end}
-body.touch #dlg{bottom:calc(220px + env(safe-area-inset-bottom,0px))}
 /* ---- the ending ---- */
-#ending{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(6,5,10,.92);padding:24px max(16px,env(safe-area-inset-left,0px))}
-#ending .end-in{display:grid;gap:18px;justify-items:center;max-width:620px;text-align:center}
-#ending p,#ending h2,#ending button{opacity:0;animation:endIn 1.6s forwards}
-#ending p{margin:0;font-size:19px;line-height:1.6;font-family:var(--f-display)}
-#ending h2{margin:10px 0 0;font-family:var(--f-display);font-weight:400;font-size:54px;color:var(--brass-2)}
-#ending .sub{font-family:var(--f-body);font-size:15px;color:var(--muted)}
-@keyframes endIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 /* ---- share ---- */
-#share{position:fixed;inset:0;z-index:55;display:grid;place-items:center;background:rgba(6,5,10,.8);padding:16px max(16px,env(safe-area-inset-left,0px))}
-#share .share-in{display:grid;gap:10px;width:min(760px,100%);max-height:100%;overflow:auto;padding:16px;border:1px solid var(--line-2);border-radius:6px;background:var(--ink-2)}
-#share header{display:flex;justify-content:space-between;align-items:center}#share header b{font-family:var(--f-display);font-weight:400;font-size:22px}
-#share img{width:100%;height:auto;border-radius:4px;border:1px solid var(--line)}
-#share .acts{display:flex;flex-wrap:wrap;gap:8px}#share a.btn{text-decoration:none}
 </style>
 <style>
 /* settings, accessibility */
@@ -368,7 +350,7 @@ body.cb .cell.r0::after{content:"C"}body.cb .cell.r1::after{content:"U"}body.cb 
 body.cb .eqs em.r0::before{content:"C · "}body.cb .eqs em.r1::before{content:"U · "}body.cb .eqs em.r2::before{content:"R · "}body.cb .eqs em.r3::before{content:"E · "}body.cb .eqs em.r4::before{content:"L · "}body.cb .eqs em.set::before{content:"S · "}
 body.cb .lbl.drop[data-r]::before{content:attr(data-r) " · ";opacity:.8}
 /* interface size */
-#hud,#panel .card,#title .over-in,#dlg,#hint,#toasts,#death .over-in,#banner,#ending .over-in{zoom:var(--ui,1)}
+#hud,#panel .card,#title .over-in,#hint,#toasts,#death .over-in,#banner{zoom:var(--ui,1)}
 /* reduced motion */
 body.calm *,body.calm *::before,body.calm *::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
 /* phones held sideways: tighten the touch cluster so it clears the HUD */
@@ -416,7 +398,6 @@ body.alt .lbl.drop.r0{visibility:visible}
 #ldTip::before{content:"Tip";display:block;font:600 11px var(--f-body);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 </style>
 <style>@media (orientation:portrait){body.touch #hint{bottom:auto;top:calc(214px + env(safe-area-inset-top,0px))}}</style>
-<style>body:has(#panel:not([hidden])) #dlg{visibility:hidden}</style>
 <style>
 /* Ancient and Primal gear */
 .cell.anc1{box-shadow:inset 0 0 0 2px var(--r4),0 0 10px -2px var(--r4)}

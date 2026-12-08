@@ -48,11 +48,6 @@ try {
   await page.evaluate(() => { hearthdeep.debug.chooseClass('mage'); });
   await page.waitForTimeout(1500);
   check(await page.evaluate(() => hearthdeep.LV.type === 'town' && hearthdeep.S.cls === 'mage'), 'a new mage stands in the village');
-  // 3. the opening dialogue clicks through
-  for (let i = 0; i < 20; i++) { // click through the opening dialogue the way a player would
-    const open = await page.evaluate(() => { const d = document.querySelector('#dlg'); if (d.hidden) return false; const n = document.querySelector('#dlgNext'); if (n) n.click(); return true; });
-    if (!open) break; await page.waitForTimeout(150);
-  }
   // 4. the bot delves
   await page.addScriptTag({ content: fs.readFileSync(path.join(root, 'tools/autoplay-bot.js'), 'utf8') });
   // turbo 3, not the bot's default 8: at a few frames a second, big simulation jumps make it overshoot its waypoints
