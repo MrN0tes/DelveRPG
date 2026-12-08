@@ -17,12 +17,13 @@ async function initFbOnline(cfg) {
     const app = A.initializeApp(cfg), auth = Au.getAuth(app);
     const user = auth.currentUser || (await new Promise((ok) => { const off = Au.onAuthStateChanged(auth, (u) => { off(); ok(u); }); })) || (await Au.signInAnonymously(auth)).user;
     Object.assign(FB, { uid: user.uid, F, D, fs: F.getFirestore(app), rtdb: cfg.databaseURL ? D.getDatabase(app) : null });
-  } catch (err) { console.warn('Online play is off: Firebase could not start.', err); ONLINE.failed = true; serverDraw(); return; }
+  } catch (err) { console.warn('Online play is off: Firebase could not start.', err); ONLINE.failed = true; serverDraw(); nameBox(); return; }
   try { const s = await FB.F.getDoc(FB.F.doc(FB.fs, 'players', FB.uid)); ONLINE.name = s.exists() ? String(s.data().name || '') : ''; ONLINE.names.set(FB.uid, ONLINE.name); } catch (err) { /* the name can be set again in the Online panel */ }
   Object.assign(ONLINE, { user: fbUser, room: FB.rtdb ? fbRoom() : null, me: FB.uid, ready: !!FB.rtdb });
   document.body.classList.toggle('online', ONLINE.ready);
   if (Panel.kind === 'online') renderPanel();
   if (PICK.on) serverWatch();
+  nameBox();
 }
 const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} _.'-]{0,14}[\p{L}\p{N}]$/u;
 async function fbRename(name) {
@@ -126,7 +127,7 @@ async function partyNote(p, what) { const nm = await names([p.by || (p.presence 
 function partyPresence(force) {
   const R = ONLINE.party; if (!R) return;
   const now = performance.now(); if (!force && now - ONLINE.sentT < 150) return; ONLINE.sentT = now;
-  R.presence({ uid: ONLINE.me || null, ca: COOP.arrive || 0, cls: S.cls || 'warrior', lvl: S.level, para: S.para || 0, sc: partyScene(), x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, f: Math.round(P.face * 100) / 100, hp: Math.round((P.hp / ST.maxHp) * 100), rift: RUN && RUN.rift ? { fl: RUN.rift.floor, done: !!RUN.rift.done, t: RUN.rift.done ? Math.round(riftTime() * 10) / 10 : null } : null }).catch(() => {});
+  R.presence({ uid: ONLINE.me || null, nm: ONLINE.name || '', ca: COOP.arrive || 0, cls: S.cls || 'warrior', lvl: S.level, para: S.para || 0, sc: partyScene(), x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, f: Math.round(P.face * 100) / 100, hp: Math.round((P.hp / ST.maxHp) * 100), rift: RUN && RUN.rift ? { fl: RUN.rift.floor, done: !!RUN.rift.done, t: RUN.rift.done ? Math.round(riftTime() * 10) / 10 : null } : null }).catch(() => {});
 }
 function updParty(dt) {
   if (!ONLINE.party) return;
@@ -137,11 +138,12 @@ function updParty(dt) {
     seen.add(p.peer);
     let A = ONLINE.avatars.get(p.peer);
     if (!A || A.lv !== LV) { if (A) dropAvatar(A); A = makeAvatar(CLASSES[q.cls] ? q.cls : 'warrior', 'Party member'); A.lv = LV; A.x = q.x; A.z = q.z; A.peer = p.peer; ONLINE.avatars.set(p.peer, A); nameAvatar(A, p); }
+    if (A.nm !== q.nm && typeof q.nm === 'string' && NAME_RE.test(q.nm)) { A.nm = q.nm; ONLINE.names.set(p.peer, q.nm); if (A.label) A.label.el.textContent = q.nm; }
     A.tx = clamp(q.x, 0, 200); A.tz = clamp(q.z, 0, 200); moveAvatar(A, dt);
   }
   for (const [k, A] of ONLINE.avatars) if (!seen.has(k)) { dropAvatar(A); ONLINE.avatars.delete(k); }
 }
-async function nameAvatar(A, p) { const id = p.by || (p.presence && p.presence.uid); const nm = await names([id]); if (A.label) A.label.el.textContent = nm[id] || 'Party member'; }
+async function nameAvatar(A, p) { const id = p.by || (p.presence && p.presence.uid); const nm = await names([id]); if (A.label && !A.nm) A.label.el.textContent = nm[id] || 'Party member'; }
 // the party leader (anyone) can send everyone into the same seeded rift; each player chooses to follow
 function partyGo(code) {
   const R = ONLINE.party; if (!R) return;
@@ -205,22 +207,32 @@ document.addEventListener('click', (ev) => {
 
 function onlineTick(dt) { if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
 
-// --- the Online panel: your name, then the party ---
-function nameRow() {
-  return `<div class="row" style="margin-bottom:12px"><div><div class="t">Your name<small>shown to other players · no account or email; this browser is remembered</small></div><div class="d" id="olMsg" role="status">${ONLINE.msg ? esc(ONLINE.msg) : ONLINE.name ? '' : 'Pick a name so other players know who you are.'}</div></div>
-    <div class="acts"><input id="olName" class="txt-in" maxlength="16" value="${esc(ONLINE.typed || ONLINE.name)}" placeholder="2 to 16 letters" aria-label="Your name" style="max-width:190px"><button class="btn ghost" type="button" data-act="olName">Save</button></div></div>`;
+// --- your name: set from the in-game menu at any time; other players see the change straight away ---
+function nameBox() { // drawn into the in-game menu (#mNameBox)
+  const el = $('#mNameBox'); if (!el) return;
+  if (!ONLINE.ready) { el.innerHTML = `<div class="nm-h">Your name</div><p class="hint">${ONLINE.failed ? 'The servers could not be reached, so names are off for now.' : 'Connecting…'}</p>`; return; }
+  el.innerHTML = `<label class="nm-h" for="mName">Your name<small>shown to other players</small></label>
+    <div class="nm-row"><input id="mName" class="txt-in" maxlength="16" value="${esc(ONLINE.typed || ONLINE.name)}" placeholder="2 to 16 letters" autocomplete="off" spellcheck="false"><button class="btn ghost" type="button" id="mNameSave">Save</button></div>
+    <p class="hint" id="mNameMsg" role="status">${ONLINE.msg ? esc(ONLINE.msg) : ONLINE.name ? '' : 'Pick a name so other players know who you are.'}</p>`;
 }
-async function nameSave() { // the panel redraws around this, so what happened is kept in ONLINE.msg, not written into the page
-  const inp = $('#olName'); if (!inp) return;
+async function nameSave() {
+  const inp = $('#mName'); if (!inp) return;
   ONLINE.typed = inp.value.trim(); ONLINE.msg = '';
-  try { const n = await fbRename(ONLINE.typed); ONLINE.typed = ''; toast('Other players will see you as ' + n + '.', 'var(--ok)'); }
+  if (ONLINE.typed === ONLINE.name) { ONLINE.typed = ''; nameBox(); return; }
+  const b = $('#mNameSave'); if (b) b.disabled = true;
+  try { const n = await fbRename(ONLINE.typed); ONLINE.typed = ''; partyPresence(true); toast('Other players will see you as ' + n + '.', 'var(--ok)'); }
   catch (err) { ONLINE.msg = err.status === 422 ? 'That name cannot be used. Try 2 to 16 letters or numbers.' : 'The server could not be reached. Try again in a moment.'; }
+  nameBox();
   if (Panel.kind === 'online') renderPanel();
 }
+document.addEventListener('click', (ev) => { if (ev.target && ev.target.id === 'mNameSave') nameSave(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target && ev.target.id === 'mName') { ev.preventDefault(); nameSave(); } });
+document.addEventListener('input', (ev) => { if (ev.target && ev.target.id === 'mName') ONLINE.typed = ev.target.value; });
+// --- the Online panel: the server and who is on it ---
 async function onlineHtml() {
   if (!ONLINE.ready) return '<p class="hint">Could not reach the game servers, so online play is off for now. Check your connection and open this panel again. Single-player is unaffected.</p>';
   const P2 = ONLINE.party;
-  if (!P2) return nameRow() + `<p class="hint" style="margin:0 0 12px">You are not on a server. Join one of the three servers (up to ${SERVER_MAX} players each) to see other players in the village and fight the same monsters together in rifts.</p>
+  if (!P2) return `<p class="hint" style="margin:0 0 12px">You are not on a server. Join one of the three servers (up to ${SERVER_MAX} players each) to see other players in the village and fight the same monsters together in rifts.</p>
     <div class="acts"><button class="btn" type="button" data-act="srvPick">Choose a server</button></div>`;
   const ids = ONLINE.peers.map((p) => p.by || (p.presence && p.presence.uid)); const nm = await names(ids);
   const list = ONLINE.peers.map((p) => { const q = p.presence || {}, id = p.by || q.uid; return `<li><span class="who">${esc(nm[id] || 'A delver')}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')}${q.lvl ? ` · level ${+q.lvl}` : ''} · ${q.sc === 'town' ? 'in the village' : String(q.sc || '').startsWith('rift') ? `in a rift, floor ${q.rift ? +q.rift.fl : '?'}${q.rift && q.rift.done ? ', sealed' : ''}` : 'delving'}</small></span>${typeof q.hp === 'number' ? `<b>${clamp(+q.hp, 0, 100)}%</b>` : ''}</li>`; }).join('');
@@ -230,7 +242,7 @@ async function onlineHtml() {
   const tier = clamp(Math.floor((low - 4) / 6), 1, riftMax());
   if (!ONLINE.pick || ONLINE.pick.tier !== tier) { const keys = Object.keys(RIFT_MODS), mods = []; while (mods.length < (tier >= 10 ? 3 : tier >= 4 ? 2 : 1)) { const m = pick(keys); if (!mods.includes(m)) mods.push(m); } ONLINE.pick = { tier, code: riftCode(tier, mods, (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0) }; }
   const code = RUN && RUN.rift && RUN.rift.code ? RUN.rift.code : ONLINE.pick.code;
-  return nameRow() + `<div class="purse-row"><span><b>${esc(serverName(ONLINE.code))}</b> (${ONLINE.peers.length + 1}/${SERVER_MAX})</span><span>${ONLINE.peers.length} other${ONLINE.peers.length === 1 ? '' : 's'} here</span></div>
+  return `<div class="purse-row"><span><b>${esc(serverName(ONLINE.code))}</b> (${ONLINE.peers.length + 1}/${SERVER_MAX})</span><span>${ONLINE.peers.length} other${ONLINE.peers.length === 1 ? '' : 's'} here</span></div>
     <ol class="board">${list || '<li><span class="who">Nobody else is here yet<small>Other players appear here when they join this server</small></span></li>'}</ol>
     <p class="hint" style="margin:10px 0 0">The server rift is set for the lowest level here (level ${low}). Tier ${tier} is hard below about level ${tier * 6 + 4}.</p>
     <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-act="ptGo" data-k="${esc(code)}"${LV.type === 'town' ? '' : ' disabled'}>Call everyone into a tier ${parseRiftCode(code).tier} rift</button>${ONLINE.invite ? `<button class="btn" type="button" data-act="ptAnswer">Answer ${esc(ONLINE.invite.who)}’s call</button>` : ''}<button class="btn ghost" type="button" data-act="srvPick">Change server</button></div>`;
@@ -238,7 +250,6 @@ async function onlineHtml() {
 
 function onlineAct(d) {
   switch (d.act) {
-    case 'olName': nameSave(); return true;
     case 'srvPick': closePanel(); serverPick(); return true;
     case 'ptGo': { const c = parseRiftCode(d.k); if (c && LV.type === 'town') { partyGo(c.code); ONLINE.pick = null; closePanel(); startRift(0, c); } return true; }
     case 'ptAnswer': { const I = ONLINE.invite; ONLINE.invite = null; hideInvite(); const c = I && parseRiftCode(I.code); if (c && LV.type === 'town') { closePanel(); startRift(0, c); } return true; }
