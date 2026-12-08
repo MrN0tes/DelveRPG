@@ -96,7 +96,7 @@ const WEAPONS = {
   axe: { n: 'Axe', dmg: 1.5, range: 2.05, arc: 2.5, cd: 0.72, kb: 4.5 },
   dagger: { n: 'Dagger', dmg: 0.6, range: 1.55, arc: 1.4, cd: 0.28, kb: 1.5, crit: 10 },
   spear: { n: 'Spear', dmg: 1.12, range: 3.0, arc: 0.75, cd: 0.56, kb: 3.5 },
-  hammer: { n: 'Warhammer', dmg: 1.95, range: 2.25, arc: 3.3, cd: 0.98, kb: 7.5 },
+  hammer: { n: 'Warhammer', dmg: 1.95, range: 2.25, arc: 2.7, cd: 0.98, kb: 7.5 },
   bow: { n: 'Longbow', dmg: 0.92, cd: 0.5, ranged: 1, pspd: 20, pierce: 0, size: 0.11, col: 0xf0dcb0 },
   staff: { n: 'Staff', dmg: 1.08, cd: 0.66, ranged: 1, pspd: 13, pierce: 2, size: 0.24, col: 0xa98cff },
 };

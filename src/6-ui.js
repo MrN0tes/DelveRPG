@@ -165,7 +165,7 @@ function itemCard(it, cmp) {
     const dd = main - cm;
     if (Math.abs(dd) >= 0.5 && !W) diff = ` <span class="${dd > 0 ? 'up' : 'dn'}">${dd > 0 ? '▲' : '▼'} ${fmt(Math.abs(dd))}</span>`; // weapons are compared overall, below
   }
-  if (W) base = `<div class="base"><b>${fmt(main)}</b> damage <span class="sub">· ${fmt(main / W.cd)} per second · ${W.cd.toFixed(2)}s swing · ${W.ranged ? 'ranged' + (W.pierce ? `, pierces ${W.pierce}` : '') : `reach ${W.range.toFixed(1)}, ${W.arc >= 3 ? 'wide' : W.arc >= 1.9 ? 'medium' : 'narrow'} sweep`}</span></div>`;
+  if (W) base = `<div class="base"><b>${fmt(main)}</b> damage <span class="sub">· ${fmt(main / W.cd)} per second · ${W.cd.toFixed(2)}s swing · ${W.ranged ? 'ranged' + (W.pierce ? `, pierces ${W.pierce}` : '') : `reach ${W.range.toFixed(1)}, ${W.arc >= 2.6 ? 'wide' : W.arc >= 1.9 ? 'medium' : 'narrow'} sweep`}</span></div>`;
   else if (it.base) base = `<div class="base"><b>${fmt(main)}</b> armor${diff}</div>`;
   const affs = it.aff.map((a) => `<li>${esc(AFF[a.k].l(a.v * am)).replace(/^\+ ?/, '')}</li>`).join('');
   const leg = it.set ? setInfoHtml(it) : it.power ? `<div class="leg">${esc(legendOf(it).desc)}</div>` : '';
