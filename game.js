@@ -5265,11 +5265,14 @@ const riftPar = (t) => 210 + 8 * t;
 const riftMod = (k) => !!(RUN && RUN.rift && RUN.rift.mods.includes(k));
 const riftMax = () => Math.max(1, (S.rift && S.rift.max) || 1);
 const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+// a Rift Trial's tier, modifiers and floors, rolled when its lobby opens so the whole party gets the same rift
+function riftRoll(t) { const n = t >= 10 ? 3 : t >= 4 ? 2 : 1, keys = Object.keys(RIFT_MODS), mods = []; while (mods.length < n) { const m = pick(keys); if (!mods.includes(m)) mods.push(m); } return riftCode(t, mods, (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0); }
 function startRift(t, coded) {
   let mods, seed = 0;
   if (coded) { t = coded.tier; mods = coded.mods; seed = coded.seed; }
   else { const n = t >= 10 ? 3 : t >= 4 ? 2 : 1, keys = Object.keys(RIFT_MODS); mods = []; while (mods.length < n) { const m = pick(keys); if (!mods.includes(m)) mods.push(m); } seed = (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0; }
-  startDelve(riftDepth(t), [], { mode: 'rift', rift: { tier: t, mods, floor: 1, t0: performance.now(), par: riftPar(t), seed, code: coded ? coded.code : null } }); // code: set for a server rift
+  // code: set for a server rift or a Rift Trial opened from the lobby; trial: it counts toward unlocking tiers; partyId: a party came along
+  startDelve(riftDepth(t), [], { mode: 'rift', rift: { tier: t, mods, floor: 1, t0: performance.now(), par: riftPar(t), seed, code: coded ? coded.code : null, trial: !!(coded && coded.trial) }, coop: coded && coded.partyId ? { id: coded.partyId, seed } : null });
   hint('rift');
   banner(`Rift tier ${t}`, mods.map((m) => RIFT_MODS[m].n).join(' · '));
 }
@@ -5300,7 +5303,7 @@ function riftComplete(e) {
   const shards = (2 + t * 2) * (fast ? 2 : 1);
   S.shards = (S.shards || 0) + shards;
   S.rift = S.rift || { max: 1, best: {} };
-  if (fast && !R.code) S.rift.max = Math.max(S.rift.max || 1, t + 1);
+  if (fast && (!R.code || R.trial)) S.rift.max = Math.max(S.rift.max || 1, t + 1);
   S.rift.cleared = Math.max(S.rift.cleared || 0, t);
   if (!S.rift.best[t] || secs < S.rift.best[t]) S.rift.best[t] = secs;
   partyDone(secs);
@@ -5308,7 +5311,7 @@ function riftComplete(e) {
   gainXP(80 * t + 40);
   addChest(e.x, e.z, true);
   slowT = 1; shake(0.6); sfx('quest');
-  banner(fast ? 'Rift sealed in time' : 'Rift sealed', `${fmtClock(secs)} · +${shards} rift shards${fast && !R.code ? ` · tier ${t + 1} unlocked` : ''}`);
+  banner(fast ? 'Rift sealed in time' : 'Rift sealed', `${fmtClock(secs)} · +${shards} rift shards${fast && (!R.code || R.trial) ? ` · tier ${t + 1} unlocked` : ''}`);
 }
 
 // ================= the pit (endless arena) =================
@@ -5433,6 +5436,7 @@ function caravanBuy(i) {
 
 // ================= delve panel tabs for the modes =================
 function riftHtml() {
+  if (Panel.dv === 'rift') return delveDepthHtml('rift');
   const mx = riftMax(), t = Math.min(Panel.riftT || mx, mx);
   const best = (S.rift && S.rift.best) || {};
   return `<div class="purse-row"><span><b style="color:#b07aff">${S.shards || 0}</b> rift shards</span><span>Highest tier unlocked: ${mx}</span><span>Three floors · beat the par time to unlock the next tier and double the shards</span></div>
@@ -5440,7 +5444,7 @@ function riftHtml() {
     <div class="row"><div><div class="t">Rift Trial<small>tier ${t} · depth ${riftDepth(t)} · par ${fmtClock(riftPar(t))}${best[t] ? ` · best ${fmtClock(best[t])}` : ''}</small></div>
       <div class="d">Random modifiers each attempt (${t >= 10 ? 3 : t >= 4 ? 2 : 1} at this tier). The third floor's seal opens when its guardian falls. No way home but a scroll.</div>
       <div class="tierpick">${Array.from({ length: mx }, (_, i) => i + 1).slice(-12).map((k) => `<button class="tog${k === t ? ' on' : ''}" type="button" data-act="riftT" data-t="${k}">${k}</button>`).join('')}</div></div>
-      <button class="btn" type="button" data-act="rift">Open tier ${t}</button></div>
+      <button class="btn" type="button" data-act="riftPick">Open tier ${t}</button></div>
     </div>`;
 }
 function pitHtml() {
@@ -5815,15 +5819,16 @@ function delveDepthHtml(d) {
   const on = !!ONLINE.party, mates = on ? delveMates(d) : [], inv = Panel.dvInv || {}, inParty = Panel.dvJoin || {};
   const list = !on ? '<p class="hint">Join a server from the Online menu to bring other players along.</p>'
     : mates.length ? `<ol class="board">${mates.map((p) => { const q = p.presence || {}; return `<li><span class="who">${esc(peerName(p))}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')} · level ${+q.lvl || 1}</small></span><button class="btn ghost sm" type="button" data-act="dvInv" data-u="${esc(p.by)}"${inv[p.by] || inParty[p.by] ? ' disabled' : ''}>${inParty[p.by] ? 'In your party' : inv[p.by] ? 'Invited' : 'Invite'}</button></li>`; }).join('')}</ol>`
-    : d === 'pit' ? '<p class="hint">Nobody else is in town right now.</p>' : `<p class="hint">Nobody can join depth ${d} right now. Players need to be in town and have reached depth ${d}.</p>`;
-  const head = d === 'pit' ? `<div class="t">The Pit<small>endless waves · starts at depth ${pitPartyBase()}${Object.keys(Panel.dvJoin || {}).length ? ', the lowest in your party' : ''}</small></div>` : `<div class="t">Depth ${d}<small>${esc(biomeOf(d).name)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</small></div>`;
-  const go = d === 'pit' ? '<button class="btn" type="button" data-act="pitGo">Enter the Pit</button>' : `<button class="btn" type="button" data-act="delve" data-d="${d}">Descend</button>`;
+    : d === 'pit' ? '<p class="hint">Nobody else is in town right now.</p>' : d === 'rift' ? `<p class="hint">Nobody can join a tier ${Panel.dvRun.t} rift right now. Players need to be in town and have unlocked tier ${Panel.dvRun.t}.</p>` : `<p class="hint">Nobody can join depth ${d} right now. Players need to be in town and have reached depth ${d}.</p>`;
+  const rc = d === 'rift' ? parseRiftCode(Panel.dvRun.rcode) : null;
+  const head = rc ? `<div class="t">Rift Trial · tier ${rc.tier}<small>depth ${riftDepth(rc.tier)} · par ${fmtClock(riftPar(rc.tier))} · ${rc.mods.map((m) => RIFT_MODS[m].n).join(', ')}</small></div>` : d === 'pit' ? `<div class="t">The Pit<small>endless waves · starts at depth ${pitPartyBase()}${Object.keys(Panel.dvJoin || {}).length ? ', the lowest in your party' : ''}</small></div>` : `<div class="t">Depth ${d}<small>${esc(biomeOf(d).name)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</small></div>`;
+  const go = rc ? `<button class="btn" type="button" data-act="riftGo">Open tier ${rc.tier}</button>` : d === 'pit' ? '<button class="btn" type="button" data-act="pitGo">Enter the Pit</button>' : `<button class="btn" type="button" data-act="delve" data-d="${d}">Descend</button>`;
   return `<div class="row" style="margin-bottom:14px"><div>${head}</div>
     <div class="acts"><button class="btn ghost" type="button" data-act="dvBack">Back</button>${go}</div></div>
     <h3>Invite players</h3>${list}`;
 }
 function delveHtml() {
-  if (Panel.dv && Panel.dv !== 'pit') return delveDepthHtml(Panel.dv);
+  if (typeof Panel.dv === 'number' && Panel.dv) return delveDepthHtml(Panel.dv);
   const B = (d) => biomeOf(d).name;
   const wps = S.waypoints.map((d) => `<button class="wpb" type="button" data-act="dvPick" data-d="${d}"><b>Depth ${d}</b><span>${B(d)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</span><span>${d === 1 ? 'From the top' : 'Waypoint from a slain boss'}</span></button>`).join('');
   const el = [['might', 'Elixir of Might', '+25% damage'], ['stone', 'Elixir of Stoneskin', '+40% armor'], ['swift', 'Elixir of the Gale', '+15% speed']].concat(S.elixirs.plenty ? [['plenty', 'Elixir of Plenty', '+50% gold and experience']] : []);
@@ -5884,7 +5889,8 @@ function doAct(d) {
     case 'dvBack': delveCancel(); Panel.dv = 0; break;
     case 'dvInv': if (Panel.dv && Panel.dvRun) { Panel.dvInv[d.u] = 1; delveInvite(d.u, Panel.dv, Panel.dvRun); } break;
     case 'delve': { const el = Object.keys(Panel.elix).filter((k) => Panel.elix[k]); Panel.elix = {}; const cd = Panel.dvRun; delveGo(+d.d, cd); Panel.dvJoin = {}; startDelve(+d.d, el, cd && ONLINE.party ? { coop: { id: cd.id, seed: cd.seed } } : null); return; }
-    case 'rift': startRift(Math.min(Panel.riftT || riftMax(), riftMax())); return;
+    case 'riftPick': { delveCancel(); const t = Math.min(Panel.riftT || riftMax(), riftMax()); Panel.dv = 'rift'; Panel.dvInv = {}; Panel.dvRun = Object.assign(newCoopDelve(), { t, rcode: riftRoll(t) }); break; }
+    case 'riftGo': { const cd = Panel.dvRun, party = Object.keys(Panel.dvJoin || {}).length > 0 && !!ONLINE.party; delveGo('rift', cd); Panel.dvJoin = {}; const c = cd && parseRiftCode(cd.rcode); if (c) startRift(0, Object.assign(c, { trial: true, partyId: party ? cd.id : null })); return; }
     case 'riftT': Panel.riftT = +d.t; break;
     case 'pitPick': delveCancel(); Panel.dv = 'pit'; Panel.dvInv = {}; Panel.dvRun = newCoopDelve(); break;
     case 'pitGo': { const cd = Panel.dvRun, party = Object.keys(Panel.dvJoin || {}).length > 0; const base = party ? pitPartyBase() : 0; delveGo('pit', cd, base); Panel.dvJoin = {}; startArena(cd && party && ONLINE.party ? { id: cd.id, seed: cd.seed } : null, base); return; }
@@ -6461,7 +6467,7 @@ async function partyNote(p, what) { const nm = await names([p.by || (p.presence 
 function partyPresence(force) {
   const R = ONLINE.party; if (!R) return;
   const now = performance.now(); if (!force && now - ONLINE.sentT < 150) return; ONLINE.sentT = now;
-  R.presence({ uid: ONLINE.me || null, nm: ONLINE.name || '', ca: COOP.arrive || 0, cls: S.cls || 'warrior', lvl: S.level, para: S.para || 0, sc: partyScene(), x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, f: Math.round(P.face * 100) / 100, hp: Math.round((P.hp / ST.maxHp) * 100), wp: S.waypoints.slice(-60), bst: S.best || 1, rift: RUN && RUN.rift ? { fl: RUN.rift.floor, done: !!RUN.rift.done, t: RUN.rift.done ? Math.round(riftTime() * 10) / 10 : null } : null }).catch(() => {});
+  R.presence({ uid: ONLINE.me || null, nm: ONLINE.name || '', ca: COOP.arrive || 0, cls: S.cls || 'warrior', lvl: S.level, para: S.para || 0, sc: partyScene(), x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, f: Math.round(P.face * 100) / 100, hp: Math.round((P.hp / ST.maxHp) * 100), wp: S.waypoints.slice(-60), bst: S.best || 1, rt: riftMax(), rift: RUN && RUN.rift ? { fl: RUN.rift.floor, done: !!RUN.rift.done, t: RUN.rift.done ? Math.round(riftTime() * 10) / 10 : null } : null }).catch(() => {});
 }
 function updParty(dt) {
   if (!ONLINE.party) return;
@@ -6484,19 +6490,21 @@ const newCoopDelve = () => ({ id: Math.random().toString(36).slice(2, 8) + Date.
 const DV_ID = /^[a-z0-9]{4,16}$/;
 const peerWps = (q) => (Array.isArray(q.wp) ? q.wp : q.wp && typeof q.wp === 'object' ? Object.values(q.wp) : []).map(Number);
 const peerName = (p) => { const q = p.presence || {}; return (typeof q.nm === 'string' && NAME_RE.test(q.nm) ? q.nm : '') || ONLINE.names.get(p.by) || 'A delver'; };
-function delveMates(d) { return ONLINE.peers.filter((p) => { const q = p.presence || {}; return q.sc === 'town' && (d === 'pit' || peerWps(q).includes(d)); }); } // the Pit: anyone in town
+// who can come: anyone in town for the Pit; for a depth, those who have reached it; for a Rift Trial, those who have unlocked its tier
+function delveMates(d) { const t = Panel.dvRun ? Panel.dvRun.t : 0; return ONLINE.peers.filter((p) => { const q = p.presence || {}; return q.sc === 'town' && (d === 'pit' || (d === 'rift' ? (+q.rt || 1) >= t : peerWps(q).includes(d))); }); }
 function delveInvite(uid, d, cd) {
   const R = ONLINE.party; if (!R || !cd) return;
-  R.emit('party', { k: 'dv', to: uid, d: d === 'pit' ? 0 : d, pit: d === 'pit' ? 1 : 0, id: cd.id, seed: cd.seed }).then(() => toast('Invite sent.', 'var(--ok)'), () => toast('The invite did not go through.', 'var(--bad)'));
+  R.emit('party', { k: 'dv', to: uid, d: typeof d === 'number' ? d : 0, pit: d === 'pit' ? 1 : 0, rt: d === 'rift' ? cd.t : 0, code: d === 'rift' ? cd.rcode : '', id: cd.id, seed: cd.seed }).then(() => toast('Invite sent.', 'var(--ok)'), () => toast('The invite did not go through.', 'var(--bad)'));
 }
 // Answering an invite puts you in the party; you wait in town until the one who invited you goes down, then all go together.
 function delveAnswer(I) {
   if (!LV || LV.type !== 'town' || RUN) { toast('Head back to town first.', 'var(--bad)'); return; }
-  if (!I.pit && !S.waypoints.includes(I.d)) { toast(`You have not reached depth ${I.d} yet.`, 'var(--bad)'); return; }
+  if (!I.pit && !I.rift && !S.waypoints.includes(I.d)) { toast(`You have not reached depth ${I.d} yet.`, 'var(--bad)'); return; }
+  if (I.rift && riftMax() < I.rift) { toast(`You have not unlocked tier ${I.rift} yet.`, 'var(--bad)'); return; }
   const R = ONLINE.party; if (R) R.emit('party', { k: 'dvYes', to: I.by, d: I.d, id: I.id }).catch(() => {});
   ONLINE.dvWait = I; dvWaitShow();
 }
-function dvWaitShow() { const W = ONLINE.dvWait, el = $('#dvWait'); if (!W || !el) return; $('#dvWaitTxt').textContent = W.pit ? `In ${W.who}'s party for the Pit. Waiting for ${W.who} to go in…` : `In ${W.who}'s party for depth ${W.d}. Waiting for ${W.who} to head down…`; el.hidden = false; }
+function dvWaitShow() { const W = ONLINE.dvWait, el = $('#dvWait'); if (!W || !el) return; $('#dvWaitTxt').textContent = W.rift ? `In ${W.who}'s party for a tier ${W.rift} rift. Waiting for ${W.who} to open it…` : W.pit ? `In ${W.who}'s party for the Pit. Waiting for ${W.who} to go in…` : `In ${W.who}'s party for depth ${W.d}. Waiting for ${W.who} to head down…`; el.hidden = false; }
 function dvWaitEnd(why) { if (!ONLINE.dvWait) return; ONLINE.dvWait = null; const el = $('#dvWait'); if (el) el.hidden = true; if (why) toast(why, 'var(--muted)', true); }
 function dvSend(m) { const R = ONLINE.party; if (R) R.emit('party', m).catch(() => {}); }
 // the one who invited: everyone in the party goes down with you when you descend
@@ -6524,9 +6532,11 @@ async function partyMsg(m) {
   const nm = await names([m.by]), who = nm[m.by] || 'A delver';
   if (d.k === 'go') { const c = parseRiftCode(d.code); if (!c) return; ONLINE.invite = { code: c.code, who }; showInvite(); }
   else if (d.k === 'dv' && d.to === ONLINE.me) {
-    const pit = !!d.pit, dd = pit ? 0 : +d.d; if ((!pit && (!Number.isInteger(dd) || dd < 1 || !S.waypoints.includes(dd))) || !DV_ID.test(String(d.id)) || !(+d.seed > 0) || !LV || LV.type !== 'town' || RUN) return;
+    const pit = !!d.pit, rc = +d.rt ? parseRiftCode(d.code) : null, rift = rc ? rc.tier : 0;
+    if (+d.rt && (!rc || rc.tier !== +d.rt || riftMax() < rc.tier)) return; // a rift: you need its tier unlocked
+    const dd = pit || rift ? 0 : +d.d; if ((!pit && !rift && (!Number.isInteger(dd) || dd < 1 || !S.waypoints.includes(dd))) || !DV_ID.test(String(d.id)) || !(+d.seed > 0) || !LV || LV.type !== 'town' || RUN) return;
     if (ONLINE.dvWait) return; // already waiting to go down with someone
-    const I = ONLINE.invite = { kind: 'dv', pit, d: dd, id: String(d.id), seed: (+d.seed) >>> 0, who, by: m.by }; showInvite();
+    const I = ONLINE.invite = { kind: 'dv', pit, rift, rcode: rc ? rc.code : '', d: dd, id: String(d.id), seed: (+d.seed) >>> 0, who, by: m.by }; showInvite();
     setTimeout(() => { if (ONLINE.invite === I) { ONLINE.invite = null; hideInvite(); } }, 60000); // an invite lasts a minute
   }
   else if (d.k === 'dvYes' && d.to === ONLINE.me) {
@@ -6537,7 +6547,7 @@ async function partyMsg(m) {
   else if (d.k === 'dvNo' && d.to === ONLINE.me && Panel.dvJoin && Panel.dvJoin[m.by]) { delete Panel.dvJoin[m.by]; toast(`${who} left your party.`, 'var(--muted)'); if (Panel.kind === 'delve') renderPanel(); }
   else if (d.k === 'dvGo' && ONLINE.dvWait && ONLINE.dvWait.id === d.id && ONLINE.dvWait.by === m.by) {
     const W = ONLINE.dvWait; dvWaitEnd();
-    if (LV && LV.type === 'town' && !RUN) { closePanel(); if (W.pit) startArena({ id: W.id, seed: W.seed }, +d.b || 0); else startDelve(W.d, [], { coop: { id: W.id, seed: W.seed } }); }
+    if (LV && LV.type === 'town' && !RUN) { closePanel(); if (W.rift) { const c = parseRiftCode(W.rcode); if (c) startRift(0, Object.assign(c, { trial: true, partyId: W.id })); } else if (W.pit) startArena({ id: W.id, seed: W.seed }, +d.b || 0); else startDelve(W.d, [], { coop: { id: W.id, seed: W.seed } }); }
   }
   else if (d.k === 'dvCancel' && ONLINE.dvWait && ONLINE.dvWait.id === d.id && ONLINE.dvWait.by === m.by && (!d.to || d.to === ONLINE.me)) dvWaitEnd(`${who} is not going down after all.`);
   else if (d.k === 'dvNext' && RUN && RUN.coop && RUN.coop.id === d.id && +d.d === RUN.depth + 1 && LV && LV.type === 'dungeon' && !P.dead) { toast(`${who} found the way down.`, '#9fd8ff', true); nextFloor(true); }
@@ -6547,7 +6557,7 @@ function partyDone(t) { const R = ONLINE.party; if (R) R.emit('party', { k: 'don
 function showInvite() {
   const I = ONLINE.invite, el = $('#invite'); if (!I || !el) return;
   $('#invGo').textContent = I.kind === 'dv' ? 'Join' : 'Join the rift';
-  if (I.kind === 'dv') $('#invTxt').textContent = I.pit ? `${I.who} invites you to the Pit.` : `${I.who} invites you to depth ${I.d} (${biomeOf(I.d).name}).`;
+  if (I.kind === 'dv') $('#invTxt').textContent = I.rift ? `${I.who} invites you to a tier ${I.rift} Rift Trial (${(parseRiftCode(I.rcode) || { mods: [] }).mods.map((m) => RIFT_MODS[m].n).join(', ')}).` : I.pit ? `${I.who} invites you to the Pit.` : `${I.who} invites you to depth ${I.d} (${biomeOf(I.d).name}).`;
   else { const c = parseRiftCode(I.code); $('#invTxt').textContent = `${I.who} calls the server into a tier ${c ? c.tier : '?'} rift${c && c.tier * 6 + 4 > S.level ? `. It is hard below about level ${c.tier * 6 + 4}; you are level ${S.level}` : ''}.`; }
   el.hidden = false;
 }

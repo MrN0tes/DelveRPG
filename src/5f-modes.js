@@ -21,11 +21,14 @@ const riftPar = (t) => 210 + 8 * t;
 const riftMod = (k) => !!(RUN && RUN.rift && RUN.rift.mods.includes(k));
 const riftMax = () => Math.max(1, (S.rift && S.rift.max) || 1);
 const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+// a Rift Trial's tier, modifiers and floors, rolled when its lobby opens so the whole party gets the same rift
+function riftRoll(t) { const n = t >= 10 ? 3 : t >= 4 ? 2 : 1, keys = Object.keys(RIFT_MODS), mods = []; while (mods.length < n) { const m = pick(keys); if (!mods.includes(m)) mods.push(m); } return riftCode(t, mods, (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0); }
 function startRift(t, coded) {
   let mods, seed = 0;
   if (coded) { t = coded.tier; mods = coded.mods; seed = coded.seed; }
   else { const n = t >= 10 ? 3 : t >= 4 ? 2 : 1, keys = Object.keys(RIFT_MODS); mods = []; while (mods.length < n) { const m = pick(keys); if (!mods.includes(m)) mods.push(m); } seed = (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0; }
-  startDelve(riftDepth(t), [], { mode: 'rift', rift: { tier: t, mods, floor: 1, t0: performance.now(), par: riftPar(t), seed, code: coded ? coded.code : null } }); // code: set for a server rift
+  // code: set for a server rift or a Rift Trial opened from the lobby; trial: it counts toward unlocking tiers; partyId: a party came along
+  startDelve(riftDepth(t), [], { mode: 'rift', rift: { tier: t, mods, floor: 1, t0: performance.now(), par: riftPar(t), seed, code: coded ? coded.code : null, trial: !!(coded && coded.trial) }, coop: coded && coded.partyId ? { id: coded.partyId, seed } : null });
   hint('rift');
   banner(`Rift tier ${t}`, mods.map((m) => RIFT_MODS[m].n).join(' · '));
 }
@@ -56,7 +59,7 @@ function riftComplete(e) {
   const shards = (2 + t * 2) * (fast ? 2 : 1);
   S.shards = (S.shards || 0) + shards;
   S.rift = S.rift || { max: 1, best: {} };
-  if (fast && !R.code) S.rift.max = Math.max(S.rift.max || 1, t + 1);
+  if (fast && (!R.code || R.trial)) S.rift.max = Math.max(S.rift.max || 1, t + 1);
   S.rift.cleared = Math.max(S.rift.cleared || 0, t);
   if (!S.rift.best[t] || secs < S.rift.best[t]) S.rift.best[t] = secs;
   partyDone(secs);
@@ -64,7 +67,7 @@ function riftComplete(e) {
   gainXP(80 * t + 40);
   addChest(e.x, e.z, true);
   slowT = 1; shake(0.6); sfx('quest');
-  banner(fast ? 'Rift sealed in time' : 'Rift sealed', `${fmtClock(secs)} · +${shards} rift shards${fast && !R.code ? ` · tier ${t + 1} unlocked` : ''}`);
+  banner(fast ? 'Rift sealed in time' : 'Rift sealed', `${fmtClock(secs)} · +${shards} rift shards${fast && (!R.code || R.trial) ? ` · tier ${t + 1} unlocked` : ''}`);
 }
 
 // ================= the pit (endless arena) =================
@@ -189,6 +192,7 @@ function caravanBuy(i) {
 
 // ================= delve panel tabs for the modes =================
 function riftHtml() {
+  if (Panel.dv === 'rift') return delveDepthHtml('rift');
   const mx = riftMax(), t = Math.min(Panel.riftT || mx, mx);
   const best = (S.rift && S.rift.best) || {};
   return `<div class="purse-row"><span><b style="color:#b07aff">${S.shards || 0}</b> rift shards</span><span>Highest tier unlocked: ${mx}</span><span>Three floors · beat the par time to unlock the next tier and double the shards</span></div>
@@ -196,7 +200,7 @@ function riftHtml() {
     <div class="row"><div><div class="t">Rift Trial<small>tier ${t} · depth ${riftDepth(t)} · par ${fmtClock(riftPar(t))}${best[t] ? ` · best ${fmtClock(best[t])}` : ''}</small></div>
       <div class="d">Random modifiers each attempt (${t >= 10 ? 3 : t >= 4 ? 2 : 1} at this tier). The third floor's seal opens when its guardian falls. No way home but a scroll.</div>
       <div class="tierpick">${Array.from({ length: mx }, (_, i) => i + 1).slice(-12).map((k) => `<button class="tog${k === t ? ' on' : ''}" type="button" data-act="riftT" data-t="${k}">${k}</button>`).join('')}</div></div>
-      <button class="btn" type="button" data-act="rift">Open tier ${t}</button></div>
+      <button class="btn" type="button" data-act="riftPick">Open tier ${t}</button></div>
     </div>`;
 }
 function pitHtml() {
