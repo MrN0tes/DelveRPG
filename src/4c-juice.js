@@ -62,12 +62,44 @@ function updFxLife(dt) {
 }
 
 // ================= stat deltas for gear comparison =================
-const dpsOf = (s) => s.dmg * (1 + (Math.min(75, s.crit) / 100) * (s.critd / 100)) * (1 + s.aspd / 100) / WEAPONS[s.wk].cd;
+// ---- judging gear: one model of how strong a set of stats is, used by Equip best and the item comparison ----
+// A crit hits for (150% + crit damage); melee strings are two swings and a slower 135% finisher.
+const critF = (s) => 1 + (Math.min(75, s.crit) / 100) * (0.5 + s.critd / 100);
+const COMBO = (3.35 / 3) / (3.25 / 3); // the finisher's extra damage over its extra swing time
+const dpsOf = (s) => { const W = WEAPONS[s.wk]; return s.dmg * critF(s) * (1 + s.aspd / 100) / W.cd * (W.ranged ? 1 : COMBO); };
+function hitsOf(s) { // foes a basic attack is expected to strike, in a crowd
+  const W = WEAPONS[s.wk];
+  if (W.ranged) return 1 + 0.3 * ((W.pierce || 0) + (s.pierce || 0));
+  const reach = W.range * s.reachM, arc = W.arc * s.arcM + 0.3;
+  return 1 + 0.06 * (arc / 2) * reach * reach;
+}
+function gearEval(s) {
+  const W = WEAPONS[s.wk], dep = Math.max(1, (RUN && LV && LV.type === 'dungeon' && RUN.depth) || S.best || 1);
+  // damage: basic attacks (half against a lone target, half against a crowd) plus skills, which hit for your damage however fast you swing
+  const atk = dpsOf(s) / Math.max(1, s.dmg) * (0.5 + 0.5 * hitsOf(s));
+  const skills = 1.05 * critF(s) * s.skillM * (1 + s.cdr / 100);
+  const off = s.dmg * (atk + skills) * (1 + (s.burn * (s.burnM || 1) + s.chill) / 400);
+  // survival: health against armor at your depth, damage reduction, block and evasion; reach and knockback keep foes off you
+  const red = s.armor / (s.armor + 40 + 9 * dep);
+  const tough = s.maxHp / ((1 - red) * (1 - Math.min(90, s.dr) / 100) * (1 - s.block / 100) * (1 - s.evade / 100)) * (W.ranged ? 1.12 : 1 + W.kb / 150);
+  // the rest: legendary powers, speed, healing, cooldowns, and a little for gold and magic find
+  const extra = (1 + 0.12 * Object.keys(s.powers).length) * (1 + s.move / 300) * (1 + s.ls / 60 + s.regen / Math.max(1, s.maxHp) * 4) * (1 + (s.gold + s.mf) / 2000);
+  return { off, tough, extra, score: Math.log(off) + Math.log(tough) + Math.log(extra) };
+}
 function gearDelta(it) {
   const sl = it.slot, prev = S.equip[sl];
-  const a = calcStats(); S.equip[sl] = it; const b = calcStats(); S.equip[sl] = prev;
+  let a, b, ea, eb;
+  try { a = calcStats(); ea = gearEval(a); S.equip[sl] = it; b = calcStats(); eb = gearEval(b); } finally { S.equip[sl] = prev; }
+  const pct = (Math.exp(eb.score - ea.score) - 1) * 100;
+  const head = Math.abs(pct) < 0.5 ? '<div class="overall">Overall: about the same as what you wear</div>'
+    : `<div class="overall ${pct > 0 ? 'up' : 'dn'}">Overall: ${pct > 0 ? '▲' : '▼'} ${Math.abs(pct) >= 10 ? Math.round(Math.abs(pct)) : Math.abs(pct).toFixed(1)}% ${pct > 0 ? 'stronger' : 'weaker'}</div>`;
+  const pw = (s) => Object.keys(s.powers).sort().join();
   const rows = [
-    ['Damage per second', dpsOf(a), dpsOf(b), 0], ['Max health', a.maxHp, b.maxHp, 0], ['Armor', a.armor, b.armor, 0],
+    ['Damage per second', dpsOf(a), dpsOf(b), 0], ['Damage per hit', a.dmg, b.dmg, 0], ['Foes hit per swing', hitsOf(a), hitsOf(b), 1],
+    ['Max health', a.maxHp, b.maxHp, 0], ['Armor', a.armor, b.armor, 0],
+    ['Block', a.block, b.block, 0, '%'], ['Evasion', a.evade, b.evade, 0, '%'], ['Damage reduction', a.dr, b.dr, 0, '%'],
+    ['Skill damage', a.skillM * 100, b.skillM * 100, 0, '%'], ['Cooldown reduction', a.cdr, b.cdr, 0, '%'],
+    ['Burn chance', a.burn, b.burn, 0, '%'], ['Chill chance', a.chill, b.chill, 0, '%'],
     ['Critical chance', a.crit, b.crit, 1, '%'], ['Critical damage', a.critd, b.critd, 0, '%'], ['Attack speed', a.aspd, b.aspd, 0, '%'],
     ['Move speed', a.move, b.move, 0, '%'], ['Life steal', a.ls, b.ls, 1, '%'], ['Health per second', a.regen, b.regen, 1],
     ['Magic find', a.mf, b.mf, 0, '%'], ['Gold found', a.gold, b.gold, 0, '%'],
@@ -76,7 +108,8 @@ function gearDelta(it) {
     const d = y - x, up = d > 0;
     return `<li class="${up ? 'up' : 'dn'}"><span>${n}</span><b>${up ? '▲' : '▼'} ${up ? '+' : '−'}${dp ? Math.abs(d).toFixed(1) : fmt(Math.abs(d))}${u || ''}</b></li>`;
   });
-  return out.length ? `<div class="delta"><div class="hint">If you equip this</div><ul>${out.join('')}</ul></div>` : '<div class="delta"><div class="hint">If you equip this: no change to your stats.</div></div>';
+  if (pw(a) !== pw(b)) { const gain = Object.keys(b.powers).filter((k) => !a.powers[k]).length, loss = Object.keys(a.powers).filter((k) => !b.powers[k]).length; if (gain) out.push(`<li class="up"><span>Legendary powers</span><b>▲ +${gain}</b></li>`); if (loss) out.push(`<li class="dn"><span>Legendary powers</span><b>▼ −${loss}</b></li>`); }
+  return `<div class="delta"><div class="hint">If you equip this</div>${head}${out.length ? `<ul>${out.join('')}</ul>` : '<div class="hint">No change to your stats.</div>'}</div>`;
 }
 
 // ================= boss dressing =================

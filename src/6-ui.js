@@ -163,9 +163,9 @@ function itemCard(it, cmp) {
   if (cmp && cmp !== it && (cmp.base || it.base)) {
     const cm = (cmp.base || 0) * (1 + 0.1 * cmp.up);
     const dd = main - cm;
-    if (Math.abs(dd) >= 0.5) diff = ` <span class="${dd > 0 ? 'up' : 'dn'}">${dd > 0 ? '▲' : '▼'} ${fmt(Math.abs(dd))}</span>`;
+    if (Math.abs(dd) >= 0.5 && !W) diff = ` <span class="${dd > 0 ? 'up' : 'dn'}">${dd > 0 ? '▲' : '▼'} ${fmt(Math.abs(dd))}</span>`; // weapons are compared overall, below
   }
-  if (W) base = `<div class="base"><b>${fmt(main)}</b> damage${diff} <span class="sub">· ${W.cd.toFixed(2)}s · ${W.ranged ? 'ranged' : 'reach ' + W.range.toFixed(1)}</span></div>`;
+  if (W) base = `<div class="base"><b>${fmt(main)}</b> damage <span class="sub">· ${fmt(main / W.cd)} per second · ${W.cd.toFixed(2)}s swing · ${W.ranged ? 'ranged' + (W.pierce ? `, pierces ${W.pierce}` : '') : `reach ${W.range.toFixed(1)}, ${W.arc >= 3 ? 'wide' : W.arc >= 1.9 ? 'medium' : 'narrow'} sweep`}</span></div>`;
   else if (it.base) base = `<div class="base"><b>${fmt(main)}</b> armor${diff}</div>`;
   const affs = it.aff.map((a) => `<li>${esc(AFF[a.k].l(a.v * am)).replace(/^\+ ?/, '')}</li>`).join('');
   const leg = it.set ? setInfoHtml(it) : it.power ? `<div class="leg">${esc(legendOf(it).desc)}</div>` : '';
@@ -447,16 +447,9 @@ function doAct(d) {
   renderPanel(); hud(); save();
 }
 // ---- Equip best: the strongest mix of what you wear and what is in your bag ----
-// Each mix is judged on the hero's full stats (calcStats: class weapons, set bonuses, gems, upgrades, talents),
-// as damage dealt times damage you can take at your deepest depth, with a little for legendary powers, speed and healing.
-function gearScore() {
-  const s = calcStats(), dep = Math.max(1, (RUN && LV && LV.type === 'dungeon' && RUN.depth) || S.best || 1);
-  const off = s.dmg * (1 + (Math.min(75, s.crit) / 100) * (s.critd / 100)) * (1 + s.aspd / 100) * (0.6 + 0.4 * s.skillM) * (1 + (s.burn + s.chill) / 400);
-  const red = s.armor / (s.armor + 40 + 9 * dep);
-  const tough = s.maxHp / ((1 - red) * (1 - Math.min(90, s.dr) / 100) * (1 - s.block / 100) * (1 - s.evade / 100));
-  const extra = (1 + 0.12 * Object.keys(s.powers).length) * (1 + s.move / 300) * (1 + s.ls / 60 + s.regen / Math.max(1, s.maxHp) * 4) * (1 + s.cdr / 200);
-  return Math.log(off) + Math.log(tough) + Math.log(extra);
-}
+// Each mix is judged on the hero's full stats (calcStats: class weapons, set bonuses, gems, upgrades, talents)
+// by gearEval: damage per second with swing speed, reach and skills, times survival at your depth, times the rest.
+function gearScore() { return gearEval(calcStats()).score; }
 function equipBest() {
   const orig = S.equip, was = Object.assign({}, orig), pool = {};
   for (const sl of SLOTS) pool[sl] = [was[sl], ...S.inv.filter((q) => q.slot === sl)].filter(Boolean);
