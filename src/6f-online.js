@@ -110,7 +110,7 @@ async function partyJoin(code) {
   try {
     const R = await ONLINE.room.join('hd-party-' + code);
     ONLINE.party = R; ONLINE.code = code;
-    R.onPeers((ch) => { ONLINE.peers = ch.peers.filter((p) => !p.isMe); for (const p of ch.joined) if (!p.isMe) partyNote(p, 'joined ' + serverName(code)); for (const p of ch.left) if (!p.isMe) partyNote(p, 'left ' + serverName(code)); if (Panel.kind === 'online' || (Panel.kind === 'delve' && Panel.dv)) renderPanel(); });
+    R.onPeers((ch) => { ONLINE.peers = ch.peers.filter((p) => !p.isMe); for (const p of ch.joined) if (!p.isMe) partyNote(p, 'joined ' + serverName(code)); for (const p of ch.left) if (!p.isMe) partyNote(p, 'left ' + serverName(code)); if (ONLINE.dvWait && !ONLINE.peers.some((p) => p.by === ONLINE.dvWait.by)) dvWaitEnd(`${ONLINE.dvWait.who} left the server.`); if (Panel.kind === 'online' || (Panel.kind === 'delve' && Panel.dv)) renderPanel(); });
     R.on('party', (m) => partyMsg(m));
     toast(`Joined ${serverName(code)}`, '#9fd8ff', true);
     partyPresence(true);
@@ -118,6 +118,7 @@ async function partyJoin(code) {
   if (Panel.kind === 'online') renderPanel();
 }
 async function partyLeave(quiet) {
+  dvWaitEnd();
   const R = ONLINE.party; ONLINE.party = null; ONLINE.code = ''; ONLINE.peers = []; ONLINE.invite = null;
   for (const A of ONLINE.avatars.values()) dropAvatar(A); ONLINE.avatars.clear();
   if (R) { try { await R.leave(); } catch (err) { /* already gone */ } if (!quiet) toast('You are playing solo.', 'var(--muted)'); }
@@ -155,12 +156,25 @@ function delveInvite(uid, d, cd) {
   const R = ONLINE.party; if (!R || !cd) return;
   R.emit('party', { k: 'dv', to: uid, d, id: cd.id, seed: cd.seed }).then(() => toast('Invite sent.', 'var(--ok)'), () => toast('The invite did not go through.', 'var(--bad)'));
 }
+// Answering an invite puts you in the party; you wait in town until the one who invited you goes down, then all go together.
 function delveAnswer(I) {
   if (!LV || LV.type !== 'town' || RUN) { toast('Head back to town first.', 'var(--bad)'); return; }
   if (!S.waypoints.includes(I.d)) { toast(`You have not reached depth ${I.d} yet.`, 'var(--bad)'); return; }
-  const R = ONLINE.party; if (R) R.emit('party', { k: 'dvYes', to: I.by, d: I.d }).catch(() => {});
-  closePanel(); startDelve(I.d, [], { coop: { id: I.id, seed: I.seed } });
+  const R = ONLINE.party; if (R) R.emit('party', { k: 'dvYes', to: I.by, d: I.d, id: I.id }).catch(() => {});
+  ONLINE.dvWait = I; dvWaitShow();
 }
+function dvWaitShow() { const W = ONLINE.dvWait, el = $('#dvWait'); if (!W || !el) return; $('#dvWaitTxt').textContent = `In ${W.who}'s party for depth ${W.d}. Waiting for ${W.who} to head down…`; el.hidden = false; }
+function dvWaitEnd(why) { if (!ONLINE.dvWait) return; ONLINE.dvWait = null; const el = $('#dvWait'); if (el) el.hidden = true; if (why) toast(why, 'var(--muted)', true); }
+function dvSend(m) { const R = ONLINE.party; if (R) R.emit('party', m).catch(() => {}); }
+// the one who invited: everyone in the party goes down with you when you descend
+function delveGo(d, cd) { if (cd && Object.keys(Panel.dvJoin || {}).length) dvSend({ k: 'dvGo', id: cd.id, d }); }
+function delveCancel() { const cd = Panel.dvRun; if (cd && Object.keys(Panel.dvJoin || {}).length) dvSend({ k: 'dvCancel', id: cd.id }); Panel.dvJoin = {}; }
+// one player takes the stairs: the rest of the party on that floor is brought down too
+function delveNext(d) { if (RUN && RUN.coop && ONLINE.party) dvSend({ k: 'dvNext', id: RUN.coop.id, d }); }
+document.addEventListener('click', (ev) => {
+  if (!(ev.target && ev.target.id === 'dvWaitLeave')) return;
+  const W = ONLINE.dvWait; if (W) dvSend({ k: 'dvNo', to: W.by, id: W.id }); dvWaitEnd('You left the party.');
+});
 // the party leader (anyone) can send everyone into the same seeded rift; each player chooses to follow
 function partyGo(code) {
   const R = ONLINE.party; if (!R) return;
@@ -172,10 +186,22 @@ async function partyMsg(m) {
   if (d.k === 'go') { const c = parseRiftCode(d.code); if (!c) return; ONLINE.invite = { code: c.code, who }; showInvite(); }
   else if (d.k === 'dv' && d.to === ONLINE.me) {
     const dd = +d.d; if (!Number.isInteger(dd) || dd < 1 || !DV_ID.test(String(d.id)) || !(+d.seed > 0) || !S.waypoints.includes(dd) || !LV || LV.type !== 'town' || RUN) return;
+    if (ONLINE.dvWait) return; // already waiting to go down with someone
     const I = ONLINE.invite = { kind: 'dv', d: dd, id: String(d.id), seed: (+d.seed) >>> 0, who, by: m.by }; showInvite();
     setTimeout(() => { if (ONLINE.invite === I) { ONLINE.invite = null; hideInvite(); } }, 60000); // an invite lasts a minute
   }
-  else if (d.k === 'dvYes' && d.to === ONLINE.me) toast(`${who} is joining you on depth ${+d.d || '?'}.`, '#9fd8ff', true);
+  else if (d.k === 'dvYes' && d.to === ONLINE.me) {
+    const cd = Panel.dvRun;
+    if (Panel.kind === 'delve' && cd && cd.id === d.id && !RUN) { Panel.dvJoin = Panel.dvJoin || {}; Panel.dvJoin[m.by] = 1; toast(`${who} joined your party.`, '#9fd8ff', true); renderPanel(); }
+    else dvSend({ k: 'dvCancel', id: d.id, to: m.by }); // too late: you have already gone down, or stepped away
+  }
+  else if (d.k === 'dvNo' && d.to === ONLINE.me && Panel.dvJoin && Panel.dvJoin[m.by]) { delete Panel.dvJoin[m.by]; toast(`${who} left your party.`, 'var(--muted)'); if (Panel.kind === 'delve') renderPanel(); }
+  else if (d.k === 'dvGo' && ONLINE.dvWait && ONLINE.dvWait.id === d.id && ONLINE.dvWait.by === m.by) {
+    const W = ONLINE.dvWait; dvWaitEnd();
+    if (LV && LV.type === 'town' && !RUN) { closePanel(); startDelve(W.d, [], { coop: { id: W.id, seed: W.seed } }); }
+  }
+  else if (d.k === 'dvCancel' && ONLINE.dvWait && ONLINE.dvWait.id === d.id && ONLINE.dvWait.by === m.by && (!d.to || d.to === ONLINE.me)) dvWaitEnd(`${who} is not going down after all.`);
+  else if (d.k === 'dvNext' && RUN && RUN.coop && RUN.coop.id === d.id && +d.d === RUN.depth + 1 && LV && LV.type === 'dungeon' && !P.dead) { toast(`${who} found the way down.`, '#9fd8ff', true); nextFloor(true); }
   else if (d.k === 'done' && typeof d.t === 'number') toast(`${who} sealed the rift in ${fmtClock(d.t)}.`, '#9fd8ff', true);
 }
 function partyDone(t) { const R = ONLINE.party; if (R) R.emit('party', { k: 'done', t: Math.round(t * 10) / 10 }).catch(() => {}); }

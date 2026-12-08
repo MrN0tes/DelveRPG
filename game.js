@@ -3766,8 +3766,9 @@ function addPortalHome(x, z) {
   g.position.set(x, 0, z); world.add(g); facers.push(g);
   addInteract({ x, z, r: 1.6, kind: 'portal', label: 'Way home', ly: 3, cls: '', verb: 'Return to Hearthdeep', act: () => returnToTown(false) });
 }
-function nextFloor() {
+function nextFloor(net) { // net: another party member took the stairs
   const d = RUN.depth + 1;
+  if (!net) delveNext(d);
   if (RUN.rift) RUN.rift.floor++;
   RUN.floors++; S.stats.longest = Math.max(S.stats.longest || 0, RUN.floors);
   loadDungeon(d);
@@ -3793,6 +3794,7 @@ function bossDefeated(e) {
   save();
 }
 function startDelve(depth, elix, mode) {
+  if (ONLINE.dvWait) { dvSend({ k: 'dvNo', to: ONLINE.dvWait.by, id: ONLINE.dvWait.id }); dvWaitEnd(); } // went down alone instead of waiting
   RUN = { depth, start: depth, buffs: {}, rested: S.rested, phoenixUsed: false, gold: 0, items: 0, floors: 1, fresh: true, t0: performance.now(), kills: 0, taken: 0 };
   if (mode) Object.assign(RUN, mode);
   for (const k of elix) if (S.elixirs[k] > 0) { S.elixirs[k]--; RUN.buffs[k] = 1; }
@@ -5570,13 +5572,13 @@ function openPanel(kind, tab) {
   Panel.tab = tab || { settings: 'game', online: 'party', bag: 'gear', home: 'home', smith: 'buy', trader: 'buy', alch: 'buy', delve: 'delve', elder: 'tasks', class: 'class' }[kind];
   $('#pClose').hidden = kind === 'class';
   if (kind === 'elder' && !S.quest && !S.questOffers) S.questOffers = makeQuestOffers();
-  Panel.abandon = false; Panel.dv = 0; Panel.dvInv = {}; Panel.dvRun = null;
+  Panel.abandon = false; Panel.dv = 0; Panel.dvInv = {}; Panel.dvRun = null; Panel.dvJoin = {};
   if ((kind === 'smith') && !S.shop) restock();
   $('#panel').hidden = false; mouseDown = false; touchAtk = false;
   renderPanel();
   $('#pClose').focus({ preventScroll: true });
 }
-function closePanel() { if (Panel.kind === 'class' && !S.cls) return; Panel.kind = null; $('#panel').hidden = true; hud(); }
+function closePanel() { if (Panel.kind === 'class' && !S.cls) return; if (Panel.kind === 'delve') delveCancel(); Panel.kind = null; $('#panel').hidden = true; hud(); }
 function restock() {
   const il = Math.max(1, S.best);
   S.shop = { items: [] };
@@ -5798,9 +5800,9 @@ function workHtml(it) {
   return purseRow() + `<div class="two"><section><h3>Your gear<small>worn first</small></h3><div class="cells">${all.map(cell).join('')}</div></section><section class="detail">${act}</section></div>`;
 }
 function delveDepthHtml(d) {
-  const on = !!ONLINE.party, mates = on ? delveMates(d) : [], inv = Panel.dvInv || {};
+  const on = !!ONLINE.party, mates = on ? delveMates(d) : [], inv = Panel.dvInv || {}, inParty = Panel.dvJoin || {};
   const list = !on ? '<p class="hint">Join a server from the Online menu to bring other players along.</p>'
-    : mates.length ? `<ol class="board">${mates.map((p) => { const q = p.presence || {}; return `<li><span class="who">${esc(peerName(p))}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')} · level ${+q.lvl || 1}</small></span><button class="btn ghost sm" type="button" data-act="dvInv" data-u="${esc(p.by)}"${inv[p.by] ? ' disabled' : ''}>${inv[p.by] ? 'Invited' : 'Invite'}</button></li>`; }).join('')}</ol>`
+    : mates.length ? `<ol class="board">${mates.map((p) => { const q = p.presence || {}; return `<li><span class="who">${esc(peerName(p))}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')} · level ${+q.lvl || 1}</small></span><button class="btn ghost sm" type="button" data-act="dvInv" data-u="${esc(p.by)}"${inv[p.by] || inParty[p.by] ? ' disabled' : ''}>${inParty[p.by] ? 'In your party' : inv[p.by] ? 'Invited' : 'Invite'}</button></li>`; }).join('')}</ol>`
     : `<p class="hint">Nobody can join depth ${d} right now. Players need to be in town and have reached depth ${d}.</p>`;
   return `<div class="row" style="margin-bottom:14px"><div><div class="t">Depth ${d}<small>${esc(biomeOf(d).name)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</small></div></div>
     <div class="acts"><button class="btn ghost" type="button" data-act="dvBack">Back</button><button class="btn" type="button" data-act="delve" data-d="${d}">Descend</button></div></div>
@@ -5820,7 +5822,7 @@ function delveHtml() {
 function doAct(d) {
   const it = selected();
   switch (d.act) {
-    case 'tab': Panel.tab = d.tab; Panel.sel = null; Panel.dv = 0; break;
+    case 'tab': Panel.tab = d.tab; Panel.sel = null; if (Panel.dv) delveCancel(); Panel.dv = 0; break;
     case 'sel': Panel.sel = { src: d.src, id: d.id }; break;
     case 'equip': {
       if (!it) break; const prev = S.equip[it.slot];
@@ -5864,10 +5866,10 @@ function doAct(d) {
     case 'qAbandon': Panel.abandon = true; break;
     case 'qAbandonNo': Panel.abandon = false; break;
     case 'qAbandonYes': S.quest = null; Panel.abandon = false; S.questOffers = makeQuestOffers(); break;
-    case 'dvPick': Panel.dv = +d.d; Panel.dvInv = {}; Panel.dvRun = newCoopDelve(); break;
-    case 'dvBack': Panel.dv = 0; break;
+    case 'dvPick': delveCancel(); Panel.dv = +d.d; Panel.dvInv = {}; Panel.dvRun = newCoopDelve(); break;
+    case 'dvBack': delveCancel(); Panel.dv = 0; break;
     case 'dvInv': if (Panel.dv && Panel.dvRun) { Panel.dvInv[d.u] = 1; delveInvite(d.u, Panel.dv, Panel.dvRun); } break;
-    case 'delve': { const el = Object.keys(Panel.elix).filter((k) => Panel.elix[k]); Panel.elix = {}; const cd = Panel.dvRun; startDelve(+d.d, el, cd && ONLINE.party ? { coop: { id: cd.id, seed: cd.seed } } : null); return; }
+    case 'delve': { const el = Object.keys(Panel.elix).filter((k) => Panel.elix[k]); Panel.elix = {}; const cd = Panel.dvRun; delveGo(+d.d, cd); Panel.dvJoin = {}; startDelve(+d.d, el, cd && ONLINE.party ? { coop: { id: cd.id, seed: cd.seed } } : null); return; }
     case 'rift': startRift(Math.min(Panel.riftT || riftMax(), riftMax())); return;
     case 'riftT': Panel.riftT = +d.t; break;
     case 'pit': startArena(); return;
@@ -6426,7 +6428,7 @@ async function partyJoin(code) {
   try {
     const R = await ONLINE.room.join('hd-party-' + code);
     ONLINE.party = R; ONLINE.code = code;
-    R.onPeers((ch) => { ONLINE.peers = ch.peers.filter((p) => !p.isMe); for (const p of ch.joined) if (!p.isMe) partyNote(p, 'joined ' + serverName(code)); for (const p of ch.left) if (!p.isMe) partyNote(p, 'left ' + serverName(code)); if (Panel.kind === 'online' || (Panel.kind === 'delve' && Panel.dv)) renderPanel(); });
+    R.onPeers((ch) => { ONLINE.peers = ch.peers.filter((p) => !p.isMe); for (const p of ch.joined) if (!p.isMe) partyNote(p, 'joined ' + serverName(code)); for (const p of ch.left) if (!p.isMe) partyNote(p, 'left ' + serverName(code)); if (ONLINE.dvWait && !ONLINE.peers.some((p) => p.by === ONLINE.dvWait.by)) dvWaitEnd(`${ONLINE.dvWait.who} left the server.`); if (Panel.kind === 'online' || (Panel.kind === 'delve' && Panel.dv)) renderPanel(); });
     R.on('party', (m) => partyMsg(m));
     toast(`Joined ${serverName(code)}`, '#9fd8ff', true);
     partyPresence(true);
@@ -6434,6 +6436,7 @@ async function partyJoin(code) {
   if (Panel.kind === 'online') renderPanel();
 }
 async function partyLeave(quiet) {
+  dvWaitEnd();
   const R = ONLINE.party; ONLINE.party = null; ONLINE.code = ''; ONLINE.peers = []; ONLINE.invite = null;
   for (const A of ONLINE.avatars.values()) dropAvatar(A); ONLINE.avatars.clear();
   if (R) { try { await R.leave(); } catch (err) { /* already gone */ } if (!quiet) toast('You are playing solo.', 'var(--muted)'); }
@@ -6471,12 +6474,25 @@ function delveInvite(uid, d, cd) {
   const R = ONLINE.party; if (!R || !cd) return;
   R.emit('party', { k: 'dv', to: uid, d, id: cd.id, seed: cd.seed }).then(() => toast('Invite sent.', 'var(--ok)'), () => toast('The invite did not go through.', 'var(--bad)'));
 }
+// Answering an invite puts you in the party; you wait in town until the one who invited you goes down, then all go together.
 function delveAnswer(I) {
   if (!LV || LV.type !== 'town' || RUN) { toast('Head back to town first.', 'var(--bad)'); return; }
   if (!S.waypoints.includes(I.d)) { toast(`You have not reached depth ${I.d} yet.`, 'var(--bad)'); return; }
-  const R = ONLINE.party; if (R) R.emit('party', { k: 'dvYes', to: I.by, d: I.d }).catch(() => {});
-  closePanel(); startDelve(I.d, [], { coop: { id: I.id, seed: I.seed } });
+  const R = ONLINE.party; if (R) R.emit('party', { k: 'dvYes', to: I.by, d: I.d, id: I.id }).catch(() => {});
+  ONLINE.dvWait = I; dvWaitShow();
 }
+function dvWaitShow() { const W = ONLINE.dvWait, el = $('#dvWait'); if (!W || !el) return; $('#dvWaitTxt').textContent = `In ${W.who}'s party for depth ${W.d}. Waiting for ${W.who} to head down…`; el.hidden = false; }
+function dvWaitEnd(why) { if (!ONLINE.dvWait) return; ONLINE.dvWait = null; const el = $('#dvWait'); if (el) el.hidden = true; if (why) toast(why, 'var(--muted)', true); }
+function dvSend(m) { const R = ONLINE.party; if (R) R.emit('party', m).catch(() => {}); }
+// the one who invited: everyone in the party goes down with you when you descend
+function delveGo(d, cd) { if (cd && Object.keys(Panel.dvJoin || {}).length) dvSend({ k: 'dvGo', id: cd.id, d }); }
+function delveCancel() { const cd = Panel.dvRun; if (cd && Object.keys(Panel.dvJoin || {}).length) dvSend({ k: 'dvCancel', id: cd.id }); Panel.dvJoin = {}; }
+// one player takes the stairs: the rest of the party on that floor is brought down too
+function delveNext(d) { if (RUN && RUN.coop && ONLINE.party) dvSend({ k: 'dvNext', id: RUN.coop.id, d }); }
+document.addEventListener('click', (ev) => {
+  if (!(ev.target && ev.target.id === 'dvWaitLeave')) return;
+  const W = ONLINE.dvWait; if (W) dvSend({ k: 'dvNo', to: W.by, id: W.id }); dvWaitEnd('You left the party.');
+});
 // the party leader (anyone) can send everyone into the same seeded rift; each player chooses to follow
 function partyGo(code) {
   const R = ONLINE.party; if (!R) return;
@@ -6488,10 +6504,22 @@ async function partyMsg(m) {
   if (d.k === 'go') { const c = parseRiftCode(d.code); if (!c) return; ONLINE.invite = { code: c.code, who }; showInvite(); }
   else if (d.k === 'dv' && d.to === ONLINE.me) {
     const dd = +d.d; if (!Number.isInteger(dd) || dd < 1 || !DV_ID.test(String(d.id)) || !(+d.seed > 0) || !S.waypoints.includes(dd) || !LV || LV.type !== 'town' || RUN) return;
+    if (ONLINE.dvWait) return; // already waiting to go down with someone
     const I = ONLINE.invite = { kind: 'dv', d: dd, id: String(d.id), seed: (+d.seed) >>> 0, who, by: m.by }; showInvite();
     setTimeout(() => { if (ONLINE.invite === I) { ONLINE.invite = null; hideInvite(); } }, 60000); // an invite lasts a minute
   }
-  else if (d.k === 'dvYes' && d.to === ONLINE.me) toast(`${who} is joining you on depth ${+d.d || '?'}.`, '#9fd8ff', true);
+  else if (d.k === 'dvYes' && d.to === ONLINE.me) {
+    const cd = Panel.dvRun;
+    if (Panel.kind === 'delve' && cd && cd.id === d.id && !RUN) { Panel.dvJoin = Panel.dvJoin || {}; Panel.dvJoin[m.by] = 1; toast(`${who} joined your party.`, '#9fd8ff', true); renderPanel(); }
+    else dvSend({ k: 'dvCancel', id: d.id, to: m.by }); // too late: you have already gone down, or stepped away
+  }
+  else if (d.k === 'dvNo' && d.to === ONLINE.me && Panel.dvJoin && Panel.dvJoin[m.by]) { delete Panel.dvJoin[m.by]; toast(`${who} left your party.`, 'var(--muted)'); if (Panel.kind === 'delve') renderPanel(); }
+  else if (d.k === 'dvGo' && ONLINE.dvWait && ONLINE.dvWait.id === d.id && ONLINE.dvWait.by === m.by) {
+    const W = ONLINE.dvWait; dvWaitEnd();
+    if (LV && LV.type === 'town' && !RUN) { closePanel(); startDelve(W.d, [], { coop: { id: W.id, seed: W.seed } }); }
+  }
+  else if (d.k === 'dvCancel' && ONLINE.dvWait && ONLINE.dvWait.id === d.id && ONLINE.dvWait.by === m.by && (!d.to || d.to === ONLINE.me)) dvWaitEnd(`${who} is not going down after all.`);
+  else if (d.k === 'dvNext' && RUN && RUN.coop && RUN.coop.id === d.id && +d.d === RUN.depth + 1 && LV && LV.type === 'dungeon' && !P.dead) { toast(`${who} found the way down.`, '#9fd8ff', true); nextFloor(true); }
   else if (d.k === 'done' && typeof d.t === 'number') toast(`${who} sealed the rift in ${fmtClock(d.t)}.`, '#9fd8ff', true);
 }
 function partyDone(t) { const R = ONLINE.party; if (R) R.emit('party', { k: 'done', t: Math.round(t * 10) / 10 }).catch(() => {}); }

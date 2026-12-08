@@ -211,8 +211,9 @@ function addPortalHome(x, z) {
   g.position.set(x, 0, z); world.add(g); facers.push(g);
   addInteract({ x, z, r: 1.6, kind: 'portal', label: 'Way home', ly: 3, cls: '', verb: 'Return to Hearthdeep', act: () => returnToTown(false) });
 }
-function nextFloor() {
+function nextFloor(net) { // net: another party member took the stairs
   const d = RUN.depth + 1;
+  if (!net) delveNext(d);
   if (RUN.rift) RUN.rift.floor++;
   RUN.floors++; S.stats.longest = Math.max(S.stats.longest || 0, RUN.floors);
   loadDungeon(d);
@@ -238,6 +239,7 @@ function bossDefeated(e) {
   save();
 }
 function startDelve(depth, elix, mode) {
+  if (ONLINE.dvWait) { dvSend({ k: 'dvNo', to: ONLINE.dvWait.by, id: ONLINE.dvWait.id }); dvWaitEnd(); } // went down alone instead of waiting
   RUN = { depth, start: depth, buffs: {}, rested: S.rested, phoenixUsed: false, gold: 0, items: 0, floors: 1, fresh: true, t0: performance.now(), kills: 0, taken: 0 };
   if (mode) Object.assign(RUN, mode);
   for (const k of elix) if (S.elixirs[k] > 0) { S.elixirs[k]--; RUN.buffs[k] = 1; }
