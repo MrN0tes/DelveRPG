@@ -227,7 +227,7 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest && ev.target.closest('#invGo, #invNo'); if (!b) return;
   const I = ONLINE.invite; hideInvite(); ONLINE.invite = null;
   if (b.id === 'invGo' && I && I.kind === 'dv') delveAnswer(I);
-  else if (b.id === 'invGo' && I) { const c = parseRiftCode(I.code); if (c && LV.type === 'town') startRift(0, c); else if (c) toast('Head back to town first, then answer the call from the Online panel.', 'var(--bad)'); }
+  else if (b.id === 'invGo' && I) { const c = parseRiftCode(I.code); if (c && LV.type === 'town') startRift(0, c); else if (c) toast('Head back to town first, then answer the call.', 'var(--bad)'); }
 });
 // --- the server picker: shown after choosing a save, with live player counts for each server ---
 const SERVERS = [['srv01', 'Server1'], ['srv02', 'Server2'], ['srv03', 'Server3']], SERVER_MAX = 8;

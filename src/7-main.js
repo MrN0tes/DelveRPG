@@ -92,7 +92,7 @@ function slotLine(i) {
 }
 function showTitle() {
   if (started && !titleSlots) {
-    $('#menuBtns').innerHTML = '<button class="btn" type="button" id="mResume">Resume</button><button class="btn ghost" type="button" id="mSettings">Settings</button><button class="btn ghost" type="button" id="mOnline">Online</button><button class="btn ghost" type="button" id="mSlots">Change hero</button><div id="mNameBox" class="name-box"></div>'; ONLINE.typed = ''; ONLINE.msg = ''; nameBox();
+    $('#menuBtns').innerHTML = '<button class="btn" type="button" id="mResume">Resume</button><button class="btn ghost" type="button" id="mSettings">Settings</button><button class="btn ghost" type="button" id="mSlots">Change hero</button><div id="mNameBox" class="name-box"></div>'; ONLINE.typed = ''; ONLINE.msg = ''; nameBox();
   } else {
     $('#menuBtns').innerHTML = `<div class="slots">${[0, 1, 2].map((i) => { const l = slotLine(i); return `<div class="slotrow${i === SET.slot && started ? ' cur' : ''}"><button class="btn${l ? '' : ' ghost'} slotb" type="button" id="mSlot${i}"><b>Slot ${i + 1}</b><span>${l ? esc(l) : 'Empty'}</span></button>${l ? `<button class="btn ghost sm" type="button" id="mDel${i}" aria-label="Erase slot ${i + 1}">Erase</button>` : ''}</div>`; }).join('')}</div>`
       + (started ? '<button class="btn ghost" type="button" id="mBack">Back</button>' : '') + `<button class="btn ghost" type="button" id="mSound">${muted ? 'Sound off' : 'Sound on'}</button>`;
@@ -154,7 +154,6 @@ $('#title').addEventListener('click', (ev) => {
   else if (id === 'mSound') { toggleMute(); showTitle(); }
   else if (id === 'mSettings' || id === 'mAccess' || id === 'mKeys') { resume(); openPanel('settings', { mSettings: 'game', mAccess: 'access', mKeys: 'keys' }[id]); }
   else if (id === 'mCredits') { resume(); openPanel('credits'); }
-  else if (id === 'mOnline') { resume(); openPanel('online'); }
   const o = ev.target.closest('[data-opt]');
   if (o) {
     if (o.dataset.opt === 'cam') setCamMode(o.dataset.v);

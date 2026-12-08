@@ -363,7 +363,7 @@ function workHtml(it) {
 }
 function delveDepthHtml(d) {
   const on = !!ONLINE.party, mates = on ? delveMates(d) : [], inv = Panel.dvInv || {}, inParty = Panel.dvJoin || {};
-  const list = !on ? '<p class="hint">Join a server from the Online menu to bring other players along.</p>'
+  const list = !on ? '<p class="hint">Join a server when you choose your hero (Menu → Change hero) to bring other players along.</p>'
     : mates.length ? `<ol class="board">${mates.map((p) => { const q = p.presence || {}; return `<li><span class="who">${esc(peerName(p))}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')} · level ${+q.lvl || 1}</small></span><button class="btn ghost sm" type="button" data-act="dvInv" data-u="${esc(p.by)}"${inv[p.by] || inParty[p.by] ? ' disabled' : ''}>${inParty[p.by] ? 'In your party' : inv[p.by] ? 'Invited' : 'Invite'}</button></li>`; }).join('')}</ol>`
     : d === 'pit' ? '<p class="hint">Nobody else is in town right now.</p>' : d === 'rift' ? `<p class="hint">Nobody can join a tier ${Panel.dvRun.t} rift right now. Players need to be in town and have unlocked tier ${Panel.dvRun.t}.</p>` : `<p class="hint">Nobody can join depth ${d} right now. Players need to be in town and have reached depth ${d}.</p>`;
   const rc = d === 'rift' ? parseRiftCode(Panel.dvRun.rcode) : null;

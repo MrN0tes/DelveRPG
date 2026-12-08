@@ -5817,7 +5817,7 @@ function workHtml(it) {
 }
 function delveDepthHtml(d) {
   const on = !!ONLINE.party, mates = on ? delveMates(d) : [], inv = Panel.dvInv || {}, inParty = Panel.dvJoin || {};
-  const list = !on ? '<p class="hint">Join a server from the Online menu to bring other players along.</p>'
+  const list = !on ? '<p class="hint">Join a server when you choose your hero (Menu → Change hero) to bring other players along.</p>'
     : mates.length ? `<ol class="board">${mates.map((p) => { const q = p.presence || {}; return `<li><span class="who">${esc(peerName(p))}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')} · level ${+q.lvl || 1}</small></span><button class="btn ghost sm" type="button" data-act="dvInv" data-u="${esc(p.by)}"${inv[p.by] || inParty[p.by] ? ' disabled' : ''}>${inParty[p.by] ? 'In your party' : inv[p.by] ? 'Invited' : 'Invite'}</button></li>`; }).join('')}</ol>`
     : d === 'pit' ? '<p class="hint">Nobody else is in town right now.</p>' : d === 'rift' ? `<p class="hint">Nobody can join a tier ${Panel.dvRun.t} rift right now. Players need to be in town and have unlocked tier ${Panel.dvRun.t}.</p>` : `<p class="hint">Nobody can join depth ${d} right now. Players need to be in town and have reached depth ${d}.</p>`;
   const rc = d === 'rift' ? parseRiftCode(Panel.dvRun.rcode) : null;
@@ -6566,7 +6566,7 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest && ev.target.closest('#invGo, #invNo'); if (!b) return;
   const I = ONLINE.invite; hideInvite(); ONLINE.invite = null;
   if (b.id === 'invGo' && I && I.kind === 'dv') delveAnswer(I);
-  else if (b.id === 'invGo' && I) { const c = parseRiftCode(I.code); if (c && LV.type === 'town') startRift(0, c); else if (c) toast('Head back to town first, then answer the call from the Online panel.', 'var(--bad)'); }
+  else if (b.id === 'invGo' && I) { const c = parseRiftCode(I.code); if (c && LV.type === 'town') startRift(0, c); else if (c) toast('Head back to town first, then answer the call.', 'var(--bad)'); }
 });
 // --- the server picker: shown after choosing a save, with live player counts for each server ---
 const SERVERS = [['srv01', 'Server1'], ['srv02', 'Server2'], ['srv03', 'Server3']], SERVER_MAX = 8;
@@ -7012,7 +7012,7 @@ function slotLine(i) {
 }
 function showTitle() {
   if (started && !titleSlots) {
-    $('#menuBtns').innerHTML = '<button class="btn" type="button" id="mResume">Resume</button><button class="btn ghost" type="button" id="mSettings">Settings</button><button class="btn ghost" type="button" id="mOnline">Online</button><button class="btn ghost" type="button" id="mSlots">Change hero</button><div id="mNameBox" class="name-box"></div>'; ONLINE.typed = ''; ONLINE.msg = ''; nameBox();
+    $('#menuBtns').innerHTML = '<button class="btn" type="button" id="mResume">Resume</button><button class="btn ghost" type="button" id="mSettings">Settings</button><button class="btn ghost" type="button" id="mSlots">Change hero</button><div id="mNameBox" class="name-box"></div>'; ONLINE.typed = ''; ONLINE.msg = ''; nameBox();
   } else {
     $('#menuBtns').innerHTML = `<div class="slots">${[0, 1, 2].map((i) => { const l = slotLine(i); return `<div class="slotrow${i === SET.slot && started ? ' cur' : ''}"><button class="btn${l ? '' : ' ghost'} slotb" type="button" id="mSlot${i}"><b>Slot ${i + 1}</b><span>${l ? esc(l) : 'Empty'}</span></button>${l ? `<button class="btn ghost sm" type="button" id="mDel${i}" aria-label="Erase slot ${i + 1}">Erase</button>` : ''}</div>`; }).join('')}</div>`
       + (started ? '<button class="btn ghost" type="button" id="mBack">Back</button>' : '') + `<button class="btn ghost" type="button" id="mSound">${muted ? 'Sound off' : 'Sound on'}</button>`;
@@ -7074,7 +7074,6 @@ $('#title').addEventListener('click', (ev) => {
   else if (id === 'mSound') { toggleMute(); showTitle(); }
   else if (id === 'mSettings' || id === 'mAccess' || id === 'mKeys') { resume(); openPanel('settings', { mSettings: 'game', mAccess: 'access', mKeys: 'keys' }[id]); }
   else if (id === 'mCredits') { resume(); openPanel('credits'); }
-  else if (id === 'mOnline') { resume(); openPanel('online'); }
   const o = ev.target.closest('[data-opt]');
   if (o) {
     if (o.dataset.opt === 'cam') setCamMode(o.dataset.v);
