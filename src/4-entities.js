@@ -838,6 +838,7 @@ function gainXP(x) {
 // ================= loot =================
 const RCOL = [0xbdb7a7, 0x74c269, 0x5c8ff2, 0xb56ff2, 0xf19a33];
 function spawnDrop(x, z, data) {
+  if (COOP.noDrops) return null; // a friend's game drops this loot for the party
   const a = rand(0, 6.28), r = rand(0.2, 1.3);
   const tx = x + Math.sin(a) * r, tz = z + Math.cos(a) * r;
   const fx = walkable(tx, tz) ? tx : x, fz = walkable(tx, tz) ? tz : z;
@@ -863,6 +864,8 @@ function spawnDrop(x, z, data) {
     D.lbl.el.dataset.r = it.set ? 'S' : 'CURELS'[it.rarity]; D.lbl.near = 13;
   }
   drops.push(D);
+  coopDropOut(D);
+  return D;
 }
 function dropLoot(e) {
   const d = RUN.depth, B = biomeOf(d), mf = ST.mf + diff().mf;
@@ -893,7 +896,7 @@ function updDrops(dt) {
     if (D.lbl) { D.lbl.x = D.x; D.lbl.z = D.z; D.lbl.y = D.g.position.y + 0.7; }
     if (D.t > 0.35 && dist < 0.8) {
       if (D.data.item && S.inv.length >= BAG_CAP && !filtered(D.data.item)) { if (!D.warned) { D.warned = 1; toast('Your bag is full. Salvage or sell something.', 'var(--bad)'); } continue; }
-      pickup(D.data);
+      pickup(D.data); coopPicked(D);
       if (D.lbl) removeLabel(D.lbl);
       world.remove(D.g); drops.splice(i, 1);
     }

@@ -242,10 +242,16 @@ function spawnWave() {
 }
 function updAmbush(dt) {
   const A = RUN && RUN.ambush; if (!A) return;
+  if (coopFollower()) return; // in a party, the host's game runs the waves and says when they are beaten
   if (A.delay > 0) { A.delay -= dt; if (A.delay <= 0) spawnWave(); return; }
   if (enemies.some((e) => e.ambush && !e.dead)) return;
   A.wave++;
   if (A.wave < A.waves) { A.delay = 1.4; return; }
+  coopSend({ k: 'amb' });
+  ambushDone();
+}
+function ambushDone() {
+  const A = RUN.ambush;
   RUN.ambush = null;
   addChest(A.x + 1.6, A.z, true);
   banner('The altar falls silent', 'A hoard lies open');

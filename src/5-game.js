@@ -317,7 +317,7 @@ function useScroll() {
   sfx('portal');
 }
 let nearI = null;
-function interact() { if (nearI && !P.dead && !isPaused()) nearI.act(nearI); }
+function interact() { if (nearI && !P.dead && !isPaused()) { const o = nearI; o.act(o); if (o.dead) coopActed(o); } }
 const _ray = new THREE.Raycaster();
 function aimPoint() {
   _ray.setFromCamera(mouse, camera);

@@ -51,9 +51,9 @@ function fbRoom() {
       const mk = (id, v) => ({ peer: id, by: id, isMe: id === FB.uid, presence: v || {} });
       const R = { known: new Map(), peersCb: null, handlers: {}, off: [], last: '', lastT: 0, gone: false, ready: false, timer: 0,
         onPeers(cb) { R.peersCb = cb; }, on(ev, cb) { R.handlers[ev] = cb; },
-        presence(p) { // sent only when something changed, and at least every few seconds so the room knows you are there
+        presence(p) { // sent only when something changed, and at least every two seconds so the room knows you are there (see coopTick)
           if (R.gone) return Promise.resolve();
-          const s = JSON.stringify(p), t = performance.now(); if (s === R.last && t - R.lastT < 4000) return Promise.resolve();
+          const s = JSON.stringify(p), t = performance.now(); if (s === R.last && t - R.lastT < 2000) return Promise.resolve();
           R.last = s; R.lastT = t; return D.set(meRef, Object.assign(JSON.parse(s), { t: D.serverTimestamp() }));
         },
         emit(ev, data) { return D.set(D.push(msgsRef), { by: FB.uid, data: data == null ? null : JSON.parse(JSON.stringify(data)), t: D.serverTimestamp() }); },
@@ -179,6 +179,7 @@ function pitPartyBase() {
 function delveCancel() { const cd = Panel.dvRun; if (cd && Object.keys(Panel.dvJoin || {}).length) dvSend({ k: 'dvCancel', id: cd.id }); Panel.dvJoin = {}; }
 // one player takes the stairs: the rest of the party on that floor is brought down too
 function delveNext(d) { if (RUN && RUN.coop && ONLINE.party) dvSend({ k: 'dvNext', id: RUN.coop.id, d }); }
+function delveSeal() { if (RUN && RUN.coop && RUN.rift && ONLINE.party) dvSend({ k: 'dvSeal', id: RUN.coop.id }); } // closing the rift takes the party home
 document.addEventListener('click', (ev) => {
   if (!(ev.target && ev.target.id === 'dvWaitLeave')) return;
   const W = ONLINE.dvWait; if (W) dvSend({ k: 'dvNo', to: W.by, id: W.id }); dvWaitEnd('You left the party.');
@@ -212,6 +213,7 @@ async function partyMsg(m) {
   }
   else if (d.k === 'dvCancel' && ONLINE.dvWait && ONLINE.dvWait.id === d.id && ONLINE.dvWait.by === m.by && (!d.to || d.to === ONLINE.me)) dvWaitEnd(`${who} is not going down after all.`);
   else if (d.k === 'dvNext' && RUN && RUN.coop && RUN.coop.id === d.id && +d.d === RUN.depth + 1 && LV && LV.type === 'dungeon' && !P.dead) { toast(`${who} found the way down.`, '#9fd8ff', true); nextFloor(true); }
+  else if (d.k === 'dvSeal' && RUN && RUN.coop && RUN.rift && RUN.rift.done && RUN.coop.id === d.id && LV && LV.type === 'dungeon' && !P.dead) { toast(`${who} closed the rift.`, '#9fd8ff', true); returnToTown(false); }
   else if (d.k === 'done' && typeof d.t === 'number') toast(`${who} sealed the rift in ${fmtClock(d.t)}.`, '#9fd8ff', true);
 }
 function partyDone(t) { const R = ONLINE.party; if (R) R.emit('party', { k: 'done', t: Math.round(t * 10) / 10 }).catch(() => {}); }

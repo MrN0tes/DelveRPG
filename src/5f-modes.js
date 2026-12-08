@@ -40,6 +40,7 @@ function riftStairs(x, z) { // the last floor's exit is a sealed rift until its 
   g.position.set(x, 0, z); world.add(g); facers.push(g);
   addInteract({ x, z, r: 1.8, kind: 'portal', label: 'Rift seal', ly: 3.2, cls: '', verb: 'Close the rift', act: () => {
     if (!RUN.rift.done) { toast('The Rift Guardian still stands.', 'var(--bad)'); return; }
+    delveSeal();
     returnToTown(false);
   } });
 }

@@ -9,13 +9,13 @@
 // Realtime Database: rooms/{code}/co/{floor}/st holds the snapshot, rooms/{code}/co/{floor}/ev the events.
 const COOP = { on: false, host: false, hostId: '', started: false, sk: '', arrive: 0, skew: 0, skewOn: false, mult: 1, off: [], st: null, ev: null,
   byNid: new Map(), hseq: 0, out: [], outT: 0, snapT: 0, dead: [], pendDead: new Map(), here: [], applying: false, netSpawn: false, netTele: false,
-  redirect: null, tgt: new WeakMap(), flows: new Map() };
+  redirect: null, tgt: new WeakMap(), flows: new Map(), used: new Set(), netAct: false, noDrops: false, netDrop: false, dseq: 0 };
 const COOP_SNAP = 0.125, COOP_FLUSH = 0.1, COOP_LAG = 0.1; // seconds: snapshot rate, event batching, and how far a copied shot is moved on to make up for the trip
 const COOP_CAST = { t: 0, tick() {} }; // what a follower's foe "casts": only its pose is shown, the host's game runs the spell
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 
 // --- the floor: numbering, and the tally of who has fallen ---
-function coopFloorReset() { coopStop(); COOP.started = false; COOP.byNid.clear(); COOP.dead = []; COOP.pendDead.clear(); COOP.flows.clear(); COOP.mult = 1; }
+function coopFloorReset() { coopStop(); COOP.started = false; COOP.byNid.clear(); COOP.dead = []; COOP.pendDead.clear(); COOP.flows.clear(); COOP.mult = 1; COOP.used.clear(); }
 function coopFloorStart() { // after the floor is populated: the same foes in the same order on every machine
   enemies.forEach((e, k) => { e.nid = String(k); COOP.byNid.set(e.nid, e); });
   COOP.started = true; COOP.hseq = 0; COOP.arrive = Date.now() + COOP.skew;
@@ -36,9 +36,12 @@ function coopTick(dt) {
   if (!COOP.on || COOP.sk !== sc) coopStart(sc);
   COOP.here = here;
   // the host is whoever got here first, among those still standing (a fallen host would stall the floor, or the Pit's waves)
+  // and still answering: a game that stops (a closed or hidden tab, a lost connection) stops refreshing its presence,
+  // which every game refreshes at least every two seconds; after 4.5 silent seconds it is passed over until it is back
+  const now = Date.now() + COOP.skew, awake = (p) => !(+p.presence.t > 0) || now - p.presence.t < 4500;
   const pickHost = (alive) => {
     let best = alive && P.dead ? null : { id: ONLINE.me, ca: COOP.arrive };
-    for (const p of here) { if (alive && !(+p.presence.hp > 0)) continue; const ca = +p.presence.ca || Infinity; if (!best || ca < best.ca || (ca === best.ca && p.by < best.id)) best = { id: p.by, ca }; }
+    for (const p of here) { if (!awake(p) || (alive && !(+p.presence.hp > 0))) continue; const ca = +p.presence.ca || Infinity; if (!best || ca < best.ca || (ca === best.ca && p.by < best.id)) best = { id: p.by, ca }; }
     return best;
   };
   const best = pickHost(true) || pickHost(false);
@@ -84,11 +87,13 @@ function coopSnapSend() {
     if (e.nid[0] === 'h') r += `,${e.arch},${e.boss ? 'b' : e.leader ? 'l' : e.champ ? 'c' : ''}`; // a foe that appeared mid-fight: what it is
     rows.push(r);
   }
-  FB.D.set(COOP.st, { by: ONLINE.me, e: rows.join(';'), d: COOP.dead.join(',') }).catch(() => {});
+  FB.D.set(COOP.st, { by: ONLINE.me, e: rows.join(';'), d: COOP.dead.join(','), u: [...COOP.used].join(';') }).catch(() => {});
 }
 // --- follower: drawing the host's foes ---
 function coopSnap(v) {
-  if (!v || !COOP.on || COOP.host || v.by !== COOP.hostId) return;
+  if (!v || !COOP.on) return;
+  if (COOP.host || v.by !== COOP.hostId) return;
+  for (const k of String(v.u || '').split(';')) if (k && !COOP.used.has(k)) coopActIn(k); // chests, shrines and the like used before you arrived
   for (const n of String(v.d || '').split(',')) { const e = n && COOP.byNid.get(n); if (e && !e.dead && !COOP.pendDead.has(n)) COOP.pendDead.set(n, performance.now()); }
   for (const row of String(v.e || '').split(';')) {
     if (!row) continue;
@@ -230,13 +235,18 @@ function coopEvent(m) {
       if (!e.dead) { if (+m.bu > 0) { e.burnT = 3; e.burnD = +m.bu; } if (m.ch) chillEnemy(e, 2.5); }
       return;
     }
-    case 'kill': { // the host says a foe fell: your kill too, with your own XP and loot
+    case 'kill': { // the host says a foe fell: your kill too, with your own XP (its loot is the host's to drop, for everyone)
       if (COOP.host || !e || e.dead) return;
       COOP.pendDead.delete(String(m.n));
       if (m.x) e.exploded = true;
-      e.hp = 0; killEnemy(e, !!m.nl);
+      e.hp = 0; COOP.noDrops = true;
+      try { killEnemy(e, !!m.nl); } finally { COOP.noDrops = false; }
       return;
     }
+    case 'ia': if (typeof m.s === 'string') coopActIn(m.s, m.who); return; // a friend used a chest, shrine, spring, altar or vein
+    case 'drop': coopDropIn(m); return;
+    case 'pick': { const i = drops.findIndex((q) => q.nid === m.id); if (i >= 0) { const D = drops[i]; if (D.lbl) removeLabel(D.lbl); world.remove(D.g); drops.splice(i, 1); } return; }
+    case 'amb': if (!COOP.host && RUN && RUN.ambush) ambushDone(); return; // the host's game won the altar's waves
     case 'pw': { // the Pit: the host called the next wave
       if (COOP.host || !RUN || !RUN.arena) return;
       const w = +m.w | 0, d = +m.d | 0; if (w < 1 || d < 1) return;
@@ -259,3 +269,41 @@ function coopEvent(m) {
     }
   }
 }
+
+// --- one world for the party: chests, veins, shrines, springs and cursed altars are used once, by anyone, for everyone ---
+// Floors come from the same seed, so each object is known by its kind and spot. A chest or vein spills its loot for the
+// whole party (the opener's game makes it); a shrine's blessing, a spring's healing and an altar's ambush reach everyone.
+const COOP_SHARED = { chest: 1, node: 1, shrine: 1, altar: 1, spring: 1 };
+const iaKey = (o) => `${o.kind}:${Math.round(o.x * 10)},${Math.round(o.z * 10)}`;
+function coopActed(o) { // you used it: tell the party
+  if (!COOP_SHARED[o.kind] || !LV || LV.type !== 'dungeon') return;
+  COOP.used.add(iaKey(o));
+  if (COOP.on && !COOP.netAct) coopSend({ k: 'ia', s: iaKey(o), who: ONLINE.name || '' });
+}
+function coopActIn(key, who) { // a friend used it: the same thing happens here, without a second helping of loot
+  COOP.used.add(key);
+  const o = interacts.find((q) => !q.dead && COOP_SHARED[q.kind] && iaKey(q) === key); if (!o) return;
+  COOP.netAct = true; COOP.noDrops = o.kind === 'chest' || o.kind === 'node';
+  try { o.act(o); } finally { COOP.netAct = false; COOP.noDrops = false; }
+  if (who && typeof who === 'string' && o.kind === 'chest') toast(`${who.slice(0, 16)} opened a chest.`, 'var(--muted)');
+}
+// loot on the ground: whoever's game drops it tells the party; whoever picks it up takes it for good
+function coopDropOut(D) {
+  if (!COOP.on || COOP.netDrop || !LV || LV.type !== 'dungeon') return;
+  D.nid = String(ONLINE.me || 'x').slice(0, 5) + '-' + COOP.dseq++;
+  coopSend({ k: 'drop', id: D.nid, x: r2(D.x), z: r2(D.z), data: D.data });
+}
+function coopDropIn(m) {
+  const v = m.data; if (!v || typeof v !== 'object' || typeof m.id !== 'string' || !Number.isFinite(+m.x) || !Number.isFinite(+m.z)) return;
+  let data = null;
+  if (+v.gold > 0) data = { gold: Math.min(1e9, Math.round(+v.gold)) };
+  else if (typeof v.mat === 'string' && MATS[v.mat]) data = { mat: v.mat, n: clamp(+v.n | 0, 1, 99) };
+  else if (typeof v.gem === 'string' && GEMS[gemSplit(v.gem)[0]]) data = { gem: v.gem };
+  else if (v.potion) data = { potion: 1 };
+  else if (+v.token > 0) data = { token: clamp(+v.token | 0, 1, 99) };
+  else if (v.item && typeof v.item === 'object' && SLOTS.includes(v.item.slot) && Array.isArray(v.item.aff) && Number.isFinite(v.item.il) && RAR[v.item.rarity]) data = { item: Object.assign({}, v.item, { id: uid++ }) };
+  if (!data || drops.some((q) => q.nid === m.id)) return;
+  COOP.netDrop = true;
+  try { const D = spawnDrop(+m.x, +m.z, data); if (D) { D.nid = m.id; D.x = +m.x; D.z = +m.z; D.g.position.x = D.x; D.g.position.z = D.z; } } finally { COOP.netDrop = false; }
+}
+const coopPicked = (D) => { if (D.nid && COOP.on) coopSend({ k: 'pick', id: D.nid }); };

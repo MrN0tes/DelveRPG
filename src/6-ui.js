@@ -193,20 +193,21 @@ function detailFor(it, ctx) {
   const src = Panel.sel.src;
   const eq = S.equip[it.slot];
   let acts = '';
+  const town = LV && LV.type === 'town';
   if (src === 'inv') {
-    acts += `<button class="btn" type="button" data-act="equip">Equip</button>`;
+    acts += `<button class="btn" type="button" data-act="equip"${town ? '' : ' disabled title="Change your gear in town"'}>Equip</button>`;
     if (ctx === 'sell') acts += `<button class="btn ghost" type="button" data-act="sell">Sell for ${fmt(it.value)}g</button>`;
     if (ctx === 'stash') acts += `<button class="btn ghost" type="button" data-act="stashPut"${S.stash.length >= stashCap() ? ' disabled' : ''}>Move to stash</button>`;
     acts += `<button class="btn ghost" type="button" data-act="salvage">Salvage for ${RAR[it.rarity].salv + it.up} essence</button>`;
   } else if (src === 'equip') {
-    acts += `<button class="btn ghost" type="button" data-act="unequip"${S.inv.length >= BAG_CAP ? ' disabled' : ''}>Unequip</button>`;
+    acts += `<button class="btn ghost" type="button" data-act="unequip"${S.inv.length >= BAG_CAP || !town ? ' disabled' : ''}>Unequip</button>`;
   } else if (src === 'stash') {
     acts += `<button class="btn" type="button" data-act="stashTake"${S.inv.length >= BAG_CAP ? ' disabled' : ''}>Move to bag</button>`;
   } else if (src === 'stock') {
     const p = buyPrice(it);
     acts += `<button class="btn" type="button" data-act="buy"${S.gold < p || S.inv.length >= BAG_CAP ? ' disabled' : ''}>Buy for ${fmt(p)}g</button>`;
   }
-  return `${itemCard(it, src === 'equip' ? null : eq)}${src !== 'equip' ? gearDelta(it) : ''}<div class="acts">${acts}</div>${src !== 'equip' && eq ? `<div class="hint">Currently worn:</div>${itemCard(eq)}` : ''}`;
+  return `${itemCard(it, src === 'equip' ? null : eq)}${src !== 'equip' ? gearDelta(it) : ''}<div class="acts">${acts}</div>${!town && (src === 'inv' || src === 'equip') ? '<p class="hint">You can only change your gear in town.</p>' : ''}${src !== 'equip' && eq ? `<div class="hint">Currently worn:</div>${itemCard(eq)}` : ''}`;
 }
 function renderPanel() {
   const p = Panel; if (!p.kind) return;
@@ -221,7 +222,7 @@ function renderPanel() {
       if (p.tab === 'mats') body = matsHtml();
       else if (p.tab === 'paragon') body = paragonHtml();
       else if (p.tab === 'talents') body = talentsHtml();
-      else body = purseRow() + `<div class="inv"><section><h3>Equipped</h3>${eqHtml()}</section><section><h3>Bag<small>${S.inv.length}/${BAG_CAP}</small></h3>${S.inv.length ? cellsHtml(S.inv, 'inv', BAG_CAP) : '<p class="hint">Empty. Loot drops from foes, chests and bosses; walk over an item to pick it up.</p>'}<div class="acts" style="margin-top:10px"><button class="btn ghost" type="button" data-act="salvageJunk"${S.inv.some((q) => q.rarity <= 1) ? '' : ' disabled'}>Salvage all Common and Uncommon</button><button class="btn" type="button" data-act="equipBest"${S.inv.some((q) => SLOTS.includes(q.slot)) ? '' : ' disabled'} title="Wears the strongest mix of your gear, counting set bonuses, your class's weapons, gems and upgrades">Equip best</button></div></section><section class="detail">${detailFor(it, 'bag')}</section></div>`;
+      else body = purseRow() + `<div class="inv"><section><h3>Equipped</h3>${eqHtml()}</section><section><h3>Bag<small>${S.inv.length}/${BAG_CAP}</small></h3>${S.inv.length ? cellsHtml(S.inv, 'inv', BAG_CAP) : '<p class="hint">Empty. Loot drops from foes, chests and bosses; walk over an item to pick it up.</p>'}<div class="acts" style="margin-top:10px"><button class="btn ghost" type="button" data-act="salvageJunk"${S.inv.some((q) => q.rarity <= 1) ? '' : ' disabled'}>Salvage all Common and Uncommon</button><button class="btn" type="button" data-act="equipBest"${S.inv.some((q) => SLOTS.includes(q.slot)) && LV && LV.type === 'town' ? '' : ' disabled'} title="${LV && LV.type === 'town' ? "Wears the strongest mix of your gear, counting set bonuses, your class's weapons, gems and upgrades" : 'Change your gear in town'}">Equip best</button></div></section><section class="detail">${detailFor(it, 'bag')}</section></div>`;
       break;
     }
     case 'smith': {
@@ -389,14 +390,14 @@ function doAct(d) {
   switch (d.act) {
     case 'tab': Panel.tab = d.tab; Panel.sel = null; if (Panel.dv) delveCancel(); Panel.dv = 0; break;
     case 'sel': Panel.sel = { src: d.src, id: d.id }; break;
-    case 'equip': {
+    case 'equip': if (LV.type !== 'town') { toast('You can only change your gear in town.', 'var(--bad)'); break; } {
       if (!it) break; const prev = S.equip[it.slot];
       S.inv.splice(S.inv.indexOf(it), 1); S.equip[it.slot] = it; if (prev) S.inv.push(prev);
       Panel.sel = { src: 'equip', id: it.slot }; afterGear(); sfx('craft'); break;
     }
-    case 'unequip': if (it && S.inv.length < BAG_CAP) { S.equip[it.slot] = null; S.inv.push(it); Panel.sel = { src: 'inv', id: it.id }; afterGear(); } break;
+    case 'unequip': if (LV.type !== 'town') { toast('You can only change your gear in town.', 'var(--bad)'); break; } if (it && S.inv.length < BAG_CAP) { S.equip[it.slot] = null; S.inv.push(it); Panel.sel = { src: 'inv', id: it.id }; afterGear(); } break;
     case 'salvage': if (it) { S.inv.splice(S.inv.indexOf(it), 1); const n = RAR[it.rarity].salv + it.up; addMat('essence', n); toast(`Salvaged into ${n} essence`, MATS.essence.c); Panel.sel = null; sfx('craft'); } break;
-    case 'equipBest': equipBest(); break;
+    case 'equipBest': if (LV.type !== 'town') { toast('You can only change your gear in town.', 'var(--bad)'); break; } equipBest(); break;
     case 'salvageJunk': { const j = S.inv.filter((q) => q.rarity <= 1); let n = 0; for (const q of j) { n += RAR[q.rarity].salv + q.up; S.inv.splice(S.inv.indexOf(q), 1); } addMat('essence', n); toast(`Salvaged ${j.length} items into ${n} essence`, MATS.essence.c); Panel.sel = null; sfx('craft'); break; }
     case 'sell': if (it) { S.inv.splice(S.inv.indexOf(it), 1); S.gold += it.value; Panel.sel = null; sfx('buy'); } break;
     case 'sellJunk': { const j = S.inv.filter((q) => q.rarity <= 1); let g = 0; for (const q of j) { g += q.value; S.inv.splice(S.inv.indexOf(q), 1); } S.gold += g; toast(`Sold ${j.length} items for ${fmt(g)} gold`, 'var(--brass-2)'); Panel.sel = null; sfx('buy'); break; }
