@@ -6513,7 +6513,7 @@ function onlineTick(dt) { if (!ONLINE.ready) return; updParty(dt); coopTick(dt);
 function nameBox() { // drawn into the in-game menu (#mNameBox)
   const el = $('#mNameBox'); if (!el) return;
   if (!ONLINE.ready) { el.innerHTML = `<div class="nm-h">Your name</div><p class="hint">${ONLINE.failed ? 'The servers could not be reached, so names are off for now.' : 'Connecting…'}</p>`; return; }
-  el.innerHTML = `<label class="nm-h" for="mName">Your name<small>shown to other players</small></label>
+  el.innerHTML = `<label class="nm-h" for="mName">Your name</label>
     <div class="nm-row"><input id="mName" class="txt-in" maxlength="16" value="${esc(ONLINE.typed || ONLINE.name)}" placeholder="2 to 16 letters" autocomplete="off" spellcheck="false"><button class="btn ghost" type="button" id="mNameSave">Save</button></div>
     <p class="hint" id="mNameMsg" role="status">${ONLINE.msg ? esc(ONLINE.msg) : ONLINE.name ? '' : 'Pick a name so other players know who you are.'}</p>`;
 }
