@@ -278,11 +278,12 @@ function calcStats() {
   for (const sl of SLOTS) {
     const it = S.equip[sl]; if (!it) continue;
     const um = 1 + 0.1 * it.up, am = 1 + 0.05 * it.up;
-    if (sl === 'weapon') s.dmg += it.base * um; else if (it.base) s.armor += it.base * um;
+    if (sl === 'weapon') s.dmg += it.base * um / WEAPONS[it.kind].dmg; else // weapon damage counts the same for every weapon type; its own weight is s.wm, below if (it.base) s.armor += it.base * um;
     for (const a of it.aff) s[a.k] += a.v * am;
     if (it.power) s.powers[it.power] = 1;
   }
   if (s.wk === 'fists') s.dmg += 5;
+  s.wm = WEAPONS[s.wk].dmg; // basic attacks hit for damage × this; skills and powers use plain damage, so slow heavy weapons don't inflate them
   if (WEAPONS[s.wk].crit) s.crit += WEAPONS[s.wk].crit;
   if (S.home.trophy > 0) { const b = (S.home.trophy === 1 ? 0.03 : 0.05) * S.bossKills; s.dmg *= 1 + b; s.maxHp *= 1 + b; }
   applyMeta(s);

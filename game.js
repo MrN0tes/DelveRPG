@@ -280,11 +280,12 @@ function calcStats() {
   for (const sl of SLOTS) {
     const it = S.equip[sl]; if (!it) continue;
     const um = 1 + 0.1 * it.up, am = 1 + 0.05 * it.up;
-    if (sl === 'weapon') s.dmg += it.base * um; else if (it.base) s.armor += it.base * um;
+    if (sl === 'weapon') s.dmg += it.base * um / WEAPONS[it.kind].dmg; else // weapon damage counts the same for every weapon type; its own weight is s.wm, below if (it.base) s.armor += it.base * um;
     for (const a of it.aff) s[a.k] += a.v * am;
     if (it.power) s.powers[it.power] = 1;
   }
   if (s.wk === 'fists') s.dmg += 5;
+  s.wm = WEAPONS[s.wk].dmg; // basic attacks hit for damage × this; skills and powers use plain damage, so slow heavy weapons don't inflate them
   if (WEAPONS[s.wk].crit) s.crit += WEAPONS[s.wk].crit;
   if (S.home.trophy > 0) { const b = (S.home.trophy === 1 ? 0.03 : 0.05) * S.bossKills; s.dmg *= 1 + b; s.maxHp *= 1 + b; }
   applyMeta(s);
@@ -2700,7 +2701,7 @@ function playerAttack() {
   const a = P.face;
   if (w.ranged) {
     const n = (ST.powers.split ? 3 : 1) + (Math.random() * 100 < 15 * tal('multishot') ? 2 : 0);
-    for (let k = 0; k < n; k++) spawnProj({ x: P.x + Math.sin(a) * 0.5, z: P.z + Math.cos(a) * 0.5, a: a + (k - (n - 1) / 2) * 0.18, spd: w.pspd, owner: 'p', size: w.size, col: w.col, pierce: w.pierce + ST.pierce, mult: k === 0 ? 1 : 0.6, life: LV.type === 'town' ? 0.8 : undefined });
+    for (let k = 0; k < n; k++) spawnProj({ x: P.x + Math.sin(a) * 0.5, z: P.z + Math.cos(a) * 0.5, a: a + (k - (n - 1) / 2) * 0.18, spd: w.pspd, owner: 'p', size: w.size, col: w.col, pierce: w.pierce + ST.pierce, mult: (k === 0 ? 1 : 0.6) * ST.wm, life: LV.type === 'town' ? 0.8 : undefined });
   } else {
     if (SET.cam === 'top') swingFx(a, w);
     P.pend = { t: P.swingDur * 0.42, fin: P.fin }; // the blow lands mid-swing, not on the button press
@@ -2715,7 +2716,7 @@ function resolveMelee(fin) {
     if (d > w.range * ST.reachM * (fin ? 1.12 : 1) + e.r) continue;
     if (Math.abs(angDiff(Math.atan2(dx, dz), a)) > w.arc * ST.arcM / 2 + 0.15 + (fin ? 0.25 : 0) && d > e.r + 0.4) continue;
     const r = rollDmg(e);
-    damageEnemy(e, r.d * (fin ? 1.35 : 1), r.crit, w.kb * (fin ? 1.6 : 1), dx / (d || 1), dz / (d || 1), true);
+    damageEnemy(e, r.d * ST.wm * (fin ? 1.35 : 1), r.crit, w.kb * (fin ? 1.6 : 1), dx / (d || 1), dz / (d || 1), true);
     hits++; if (r.crit) crits++;
   }
   if (hits) {
@@ -3208,7 +3209,7 @@ function updFxLife(dt) {
 // A crit hits for (150% + crit damage); melee strings are two swings and a slower 135% finisher.
 const critF = (s) => 1 + (Math.min(75, s.crit) / 100) * (0.5 + s.critd / 100);
 const COMBO = (3.35 / 3) / (3.25 / 3); // the finisher's extra damage over its extra swing time
-const dpsOf = (s) => { const W = WEAPONS[s.wk]; return s.dmg * critF(s) * (1 + s.aspd / 100) / W.cd * (W.ranged ? 1 : COMBO); };
+const dpsOf = (s) => { const W = WEAPONS[s.wk]; return s.dmg * W.dmg * critF(s) * (1 + s.aspd / 100) / W.cd * (W.ranged ? 1 : COMBO); };
 function hitsOf(s) { // foes a basic attack is expected to strike, in a crowd
   const W = WEAPONS[s.wk];
   if (W.ranged) return 1 + 0.3 * ((W.pierce || 0) + (s.pierce || 0));
@@ -3217,13 +3218,13 @@ function hitsOf(s) { // foes a basic attack is expected to strike, in a crowd
 }
 function gearEval(s) {
   const W = WEAPONS[s.wk], dep = Math.max(1, (RUN && LV && LV.type === 'dungeon' && RUN.depth) || S.best || 1);
-  // damage: basic attacks (half against a lone target, half against a crowd) plus skills, which hit for your damage however fast you swing
+  // damage: basic attacks (half against a lone target, half against a crowd) plus skills, which use plain damage whatever the weapon type
   const atk = dpsOf(s) / Math.max(1, s.dmg) * (0.5 + 0.5 * hitsOf(s));
   const skills = 1.05 * critF(s) * s.skillM * (1 + s.cdr / 100);
   const off = s.dmg * (atk + skills) * (1 + (s.burn * (s.burnM || 1) + s.chill) / 400);
   // survival: health against armor at your depth, damage reduction, block and evasion; reach and knockback keep foes off you
   const red = s.armor / (s.armor + 40 + 9 * dep);
-  const tough = s.maxHp / ((1 - red) * (1 - Math.min(90, s.dr) / 100) * (1 - s.block / 100) * (1 - s.evade / 100)) * (W.ranged ? 1.12 : 1 + W.kb / 150);
+  const tough = s.maxHp / ((1 - red) * (1 - Math.min(90, s.dr) / 100) * (1 - s.block / 100) * (1 - s.evade / 100)) * (W.ranged ? 1.2 : 1 + W.kb / 150);
   // the rest: legendary powers, speed, healing, cooldowns, and a little for gold and magic find
   const extra = (1 + 0.12 * Object.keys(s.powers).length) * (1 + s.move / 300) * (1 + s.ls / 60 + s.regen / Math.max(1, s.maxHp) * 4) * (1 + (s.gold + s.mf) / 2000);
   return { off, tough, extra, score: Math.log(off) + Math.log(tough) + Math.log(extra) };
@@ -3237,10 +3238,10 @@ function gearDelta(it) {
     : `<div class="overall ${pct > 0 ? 'up' : 'dn'}">Overall: ${pct > 0 ? '▲' : '▼'} ${Math.abs(pct) >= 10 ? Math.round(Math.abs(pct)) : Math.abs(pct).toFixed(1)}% ${pct > 0 ? 'stronger' : 'weaker'}</div>`;
   const pw = (s) => Object.keys(s.powers).sort().join();
   const rows = [
-    ['Damage per second', dpsOf(a), dpsOf(b), 0], ['Damage per hit', a.dmg, b.dmg, 0], ['Foes hit per swing', hitsOf(a), hitsOf(b), 1],
+    ['Damage per second', dpsOf(a), dpsOf(b), 0], ['Damage per hit', a.dmg * a.wm, b.dmg * b.wm, 0], ['Foes hit per swing', hitsOf(a), hitsOf(b), 1],
     ['Max health', a.maxHp, b.maxHp, 0], ['Armor', a.armor, b.armor, 0],
     ['Block', a.block, b.block, 0, '%'], ['Evasion', a.evade, b.evade, 0, '%'], ['Damage reduction', a.dr, b.dr, 0, '%'],
-    ['Skill damage', a.skillM * 100, b.skillM * 100, 0, '%'], ['Cooldown reduction', a.cdr, b.cdr, 0, '%'],
+    ['Skill damage', a.dmg * a.skillM, b.dmg * b.skillM, 0], ['Skill damage bonus', a.skillM * 100, b.skillM * 100, 0, '%'], ['Cooldown reduction', a.cdr, b.cdr, 0, '%'],
     ['Burn chance', a.burn, b.burn, 0, '%'], ['Chill chance', a.chill, b.chill, 0, '%'],
     ['Critical chance', a.crit, b.crit, 1, '%'], ['Critical damage', a.critd, b.critd, 0, '%'], ['Attack speed', a.aspd, b.aspd, 0, '%'],
     ['Move speed', a.move, b.move, 0, '%'], ['Life steal', a.ls, b.ls, 1, '%'], ['Health per second', a.regen, b.regen, 1],
