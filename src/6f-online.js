@@ -128,7 +128,7 @@ async function partyNote(p, what) { const nm = await names([p.by || (p.presence 
 function partyPresence(force) {
   const R = ONLINE.party; if (!R) return;
   const now = performance.now(); if (!force && now - ONLINE.sentT < 150) return; ONLINE.sentT = now;
-  R.presence({ uid: ONLINE.me || null, nm: ONLINE.name || '', ca: COOP.arrive || 0, cls: S.cls || 'warrior', lvl: S.level, para: S.para || 0, sc: partyScene(), x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, f: Math.round(P.face * 100) / 100, hp: Math.round((P.hp / ST.maxHp) * 100), wp: S.waypoints.slice(-60), rift: RUN && RUN.rift ? { fl: RUN.rift.floor, done: !!RUN.rift.done, t: RUN.rift.done ? Math.round(riftTime() * 10) / 10 : null } : null }).catch(() => {});
+  R.presence({ uid: ONLINE.me || null, nm: ONLINE.name || '', ca: COOP.arrive || 0, cls: S.cls || 'warrior', lvl: S.level, para: S.para || 0, sc: partyScene(), x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, f: Math.round(P.face * 100) / 100, hp: Math.round((P.hp / ST.maxHp) * 100), wp: S.waypoints.slice(-60), bst: S.best || 1, rift: RUN && RUN.rift ? { fl: RUN.rift.floor, done: !!RUN.rift.done, t: RUN.rift.done ? Math.round(riftTime() * 10) / 10 : null } : null }).catch(() => {});
 }
 function updParty(dt) {
   if (!ONLINE.party) return;
@@ -167,7 +167,13 @@ function dvWaitShow() { const W = ONLINE.dvWait, el = $('#dvWait'); if (!W || !e
 function dvWaitEnd(why) { if (!ONLINE.dvWait) return; ONLINE.dvWait = null; const el = $('#dvWait'); if (el) el.hidden = true; if (why) toast(why, 'var(--muted)', true); }
 function dvSend(m) { const R = ONLINE.party; if (R) R.emit('party', m).catch(() => {}); }
 // the one who invited: everyone in the party goes down with you when you descend
-function delveGo(d, cd) { if (cd && Object.keys(Panel.dvJoin || {}).length) dvSend({ k: 'dvGo', id: cd.id, d }); }
+function delveGo(d, cd, b) { if (cd && Object.keys(Panel.dvJoin || {}).length) dvSend({ k: 'dvGo', id: cd.id, d, b: b || 0 }); }
+// a party Pit starts where its least-travelled member would start alone (their deepest depth, less two), as a server rift follows the lowest level
+function pitPartyBase() {
+  let b = arenaDepthBase();
+  for (const p of ONLINE.peers) if ((Panel.dvJoin || {})[p.by]) { const q = p.presence || {}; b = Math.min(b, Math.max(1, (+q.bst || 1) - 2)); }
+  return b;
+}
 function delveCancel() { const cd = Panel.dvRun; if (cd && Object.keys(Panel.dvJoin || {}).length) dvSend({ k: 'dvCancel', id: cd.id }); Panel.dvJoin = {}; }
 // one player takes the stairs: the rest of the party on that floor is brought down too
 function delveNext(d) { if (RUN && RUN.coop && ONLINE.party) dvSend({ k: 'dvNext', id: RUN.coop.id, d }); }
@@ -198,7 +204,7 @@ async function partyMsg(m) {
   else if (d.k === 'dvNo' && d.to === ONLINE.me && Panel.dvJoin && Panel.dvJoin[m.by]) { delete Panel.dvJoin[m.by]; toast(`${who} left your party.`, 'var(--muted)'); if (Panel.kind === 'delve') renderPanel(); }
   else if (d.k === 'dvGo' && ONLINE.dvWait && ONLINE.dvWait.id === d.id && ONLINE.dvWait.by === m.by) {
     const W = ONLINE.dvWait; dvWaitEnd();
-    if (LV && LV.type === 'town' && !RUN) { closePanel(); if (W.pit) startArena({ id: W.id, seed: W.seed }); else startDelve(W.d, [], { coop: { id: W.id, seed: W.seed } }); }
+    if (LV && LV.type === 'town' && !RUN) { closePanel(); if (W.pit) startArena({ id: W.id, seed: W.seed }, +d.b || 0); else startDelve(W.d, [], { coop: { id: W.id, seed: W.seed } }); }
   }
   else if (d.k === 'dvCancel' && ONLINE.dvWait && ONLINE.dvWait.id === d.id && ONLINE.dvWait.by === m.by && (!d.to || d.to === ONLINE.me)) dvWaitEnd(`${who} is not going down after all.`);
   else if (d.k === 'dvNext' && RUN && RUN.coop && RUN.coop.id === d.id && +d.d === RUN.depth + 1 && LV && LV.type === 'dungeon' && !P.dead) { toast(`${who} found the way down.`, '#9fd8ff', true); nextFloor(true); }

@@ -69,8 +69,9 @@ function riftComplete(e) {
 
 // ================= the pit (endless arena) =================
 const arenaDepthBase = () => Math.max(1, (S.best || 1) - 2);
-function startArena(coop) { // coop: a party Pit (everyone fights the same waves)
-  startDelve(arenaDepthBase(), [], { mode: 'arena', arena: { wave: 0, rest: 3.5, base: arenaDepthBase(), exit: null, wait: coop ? 12 : 0 }, coop: coop || null });
+function startArena(coop, base) { // coop: a party Pit (everyone fights the same waves); base: the party's starting depth
+  base = base > 0 ? base | 0 : arenaDepthBase();
+  startDelve(base, [], { mode: 'arena', arena: { wave: 0, rest: 3.5, base, exit: null, wait: coop ? 12 : 0 }, coop: coop || null });
   banner('The Pit', 'Survive the waves. Leave between them to keep what you earned.');
 }
 function genArena(depth) {
