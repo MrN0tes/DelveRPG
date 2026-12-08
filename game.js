@@ -5525,7 +5525,7 @@ function hud() {
   if (RUN && RUN.shrine) buffs.push(SHRINES[RUN.shrine].n.replace('Shrine of ', ''));
   if (P.chillT > 0) buffs.push('Chilled'); if (P.burnT > 0) buffs.push('Burning');
   $('#hBuffs').innerHTML = (tp ? `<span class="buff tp">${tp} talent point${tp > 1 ? 's' : ''} · K</span>` : '') + buffs.map((b) => `<span class="buff">${b}</span>`).join('');
-  if (LV.type === 'town') { $('#hLoc').textContent = 'Hearthdeep · ' + todName() + (weatherName() ? ' · ' + weatherName() : ''); $('#hObj').textContent = 'Shops restock each time you return. The Delve waits at the south gate.'; }
+  if (LV.type === 'town') { $('#hLoc').textContent = todName() + (weatherName() ? ' · ' + weatherName() : ''); $('#hObj').textContent = ''; }
   else {
     const B = biomeOf(LV.depth);
     $('#hLoc').textContent = `Depth ${LV.depth} · ${B.name}`;
