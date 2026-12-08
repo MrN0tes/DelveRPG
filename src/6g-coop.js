@@ -26,7 +26,7 @@ const coopPeers = (sc) => ONLINE.peers.filter((p) => p.presence && p.presence.sc
 // --- every frame: who is here, who runs the foes, and what to send ---
 function coopTick(dt) {
   if (!COOP.skewOn && FB.rtdb) { COOP.skewOn = true; FB.D.onValue(FB.D.ref(FB.rtdb, '.info/serverTimeOffset'), (s) => { COOP.skew = +s.val() || 0; }); }
-  const sc = partyScene(), live = !!(ONLINE.party && FB.rtdb && COOP.started && LV && LV.type === 'dungeon' && (sc.startsWith('rift:') || sc.startsWith('dv:')));
+  const sc = partyScene(), live = !!(ONLINE.party && FB.rtdb && COOP.started && LV && LV.type === 'dungeon' && (sc.startsWith('rift:') || sc.startsWith('dv:') || sc.startsWith('pit:')));
   if (live) { // foes grow tougher for each friend in this rift or delve (only ever up, so a friend stepping out does not heal them)
     const pre = sc.slice(0, sc.lastIndexOf(':') + 1), n = 1 + ONLINE.peers.filter((p) => String((p.presence && p.presence.sc) || '').startsWith(pre)).length, mult = 1 + 0.6 * (n - 1);
     if (mult > COOP.mult) { const k = mult / COOP.mult; for (const e of enemies) if (!e.dead) { e.hp *= k; e.maxHp *= k; } COOP.mult = mult; }
@@ -35,8 +35,13 @@ function coopTick(dt) {
   if (!here.length) { if (COOP.on) { const was = COOP.host; coopStop(); if (!was) coopSanitize(); } return; }
   if (!COOP.on || COOP.sk !== sc) coopStart(sc);
   COOP.here = here;
-  let best = { id: ONLINE.me, ca: COOP.arrive };
-  for (const p of here) { const ca = +p.presence.ca || Infinity; if (ca < best.ca || (ca === best.ca && p.by < best.id)) best = { id: p.by, ca }; }
+  // the host is whoever got here first, among those still standing (a fallen host would stall the floor, or the Pit's waves)
+  const pickHost = (alive) => {
+    let best = alive && P.dead ? null : { id: ONLINE.me, ca: COOP.arrive };
+    for (const p of here) { if (alive && !(+p.presence.hp > 0)) continue; const ca = +p.presence.ca || Infinity; if (!best || ca < best.ca || (ca === best.ca && p.by < best.id)) best = { id: p.by, ca }; }
+    return best;
+  };
+  const best = pickHost(true) || pickHost(false);
   COOP.hostId = best.id;
   const host = best.id === ONLINE.me;
   if (host !== COOP.host) { if (host) coopSanitize(); COOP.host = host; }
@@ -232,6 +237,13 @@ function coopEvent(m) {
       e.hp = 0; killEnemy(e, !!m.nl);
       return;
     }
+    case 'pw': { // the Pit: the host called the next wave
+      if (COOP.host || !RUN || !RUN.arena) return;
+      const w = +m.w | 0, d = +m.d | 0; if (w < 1 || d < 1) return;
+      if (+m.b > 0) RUN.arena.base = +m.b | 0;
+      arenaWaveShow(w, d, +m.n | 0); return;
+    }
+    case 'pc': if (!COOP.host && RUN && RUN.arena && (+m.w | 0) === RUN.arena.wave && !RUN.arena.exit) arenaCleared(); return; // the wave is won: your rewards and a way out
     case 'hurt': if (m.to === ONLINE.me) hurtPlayer(Math.max(0, +m.d || 0), e || null); return;
     case 'p': {
       if (COOP.host) return;

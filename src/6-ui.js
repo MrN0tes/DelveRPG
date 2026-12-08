@@ -365,13 +365,15 @@ function delveDepthHtml(d) {
   const on = !!ONLINE.party, mates = on ? delveMates(d) : [], inv = Panel.dvInv || {}, inParty = Panel.dvJoin || {};
   const list = !on ? '<p class="hint">Join a server from the Online menu to bring other players along.</p>'
     : mates.length ? `<ol class="board">${mates.map((p) => { const q = p.presence || {}; return `<li><span class="who">${esc(peerName(p))}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')} · level ${+q.lvl || 1}</small></span><button class="btn ghost sm" type="button" data-act="dvInv" data-u="${esc(p.by)}"${inv[p.by] || inParty[p.by] ? ' disabled' : ''}>${inParty[p.by] ? 'In your party' : inv[p.by] ? 'Invited' : 'Invite'}</button></li>`; }).join('')}</ol>`
-    : `<p class="hint">Nobody can join depth ${d} right now. Players need to be in town and have reached depth ${d}.</p>`;
-  return `<div class="row" style="margin-bottom:14px"><div><div class="t">Depth ${d}<small>${esc(biomeOf(d).name)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</small></div></div>
-    <div class="acts"><button class="btn ghost" type="button" data-act="dvBack">Back</button><button class="btn" type="button" data-act="delve" data-d="${d}">Descend</button></div></div>
+    : d === 'pit' ? '<p class="hint">Nobody else is in town right now.</p>' : `<p class="hint">Nobody can join depth ${d} right now. Players need to be in town and have reached depth ${d}.</p>`;
+  const head = d === 'pit' ? `<div class="t">The Pit<small>endless waves · starts at depth ${arenaDepthBase()}</small></div>` : `<div class="t">Depth ${d}<small>${esc(biomeOf(d).name)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</small></div>`;
+  const go = d === 'pit' ? '<button class="btn" type="button" data-act="pitGo">Enter the Pit</button>' : `<button class="btn" type="button" data-act="delve" data-d="${d}">Descend</button>`;
+  return `<div class="row" style="margin-bottom:14px"><div>${head}</div>
+    <div class="acts"><button class="btn ghost" type="button" data-act="dvBack">Back</button>${go}</div></div>
     <h3>Invite players</h3>${list}`;
 }
 function delveHtml() {
-  if (Panel.dv) return delveDepthHtml(Panel.dv);
+  if (Panel.dv && Panel.dv !== 'pit') return delveDepthHtml(Panel.dv);
   const B = (d) => biomeOf(d).name;
   const wps = S.waypoints.map((d) => `<button class="wpb" type="button" data-act="dvPick" data-d="${d}"><b>Depth ${d}</b><span>${B(d)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</span><span>${d === 1 ? 'From the top' : 'Waypoint from a slain boss'}</span></button>`).join('');
   const el = [['might', 'Elixir of Might', '+25% damage'], ['stone', 'Elixir of Stoneskin', '+40% armor'], ['swift', 'Elixir of the Gale', '+15% speed']].concat(S.elixirs.plenty ? [['plenty', 'Elixir of Plenty', '+50% gold and experience']] : []);
@@ -434,7 +436,8 @@ function doAct(d) {
     case 'delve': { const el = Object.keys(Panel.elix).filter((k) => Panel.elix[k]); Panel.elix = {}; const cd = Panel.dvRun; delveGo(+d.d, cd); Panel.dvJoin = {}; startDelve(+d.d, el, cd && ONLINE.party ? { coop: { id: cd.id, seed: cd.seed } } : null); return; }
     case 'rift': startRift(Math.min(Panel.riftT || riftMax(), riftMax())); return;
     case 'riftT': Panel.riftT = +d.t; break;
-    case 'pit': startArena(); return;
+    case 'pitPick': delveCancel(); Panel.dv = 'pit'; Panel.dvInv = {}; Panel.dvRun = newCoopDelve(); break;
+    case 'pitGo': { const cd = Panel.dvRun, party = Object.keys(Panel.dvJoin || {}).length > 0; delveGo('pit', cd); Panel.dvJoin = {}; startArena(cd && party && ONLINE.party ? { id: cd.id, seed: cd.seed } : null); return; }
     case 'cvBuy': caravanBuy(+d.i); break;
     case 'cvLook': Panel.cvLook = +d.i; break;
     default: if (settingsAct(d) || onlineAct(d)) break; if (metaAct(d, it) === 'stop') return;

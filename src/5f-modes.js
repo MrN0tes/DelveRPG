@@ -69,8 +69,8 @@ function riftComplete(e) {
 
 // ================= the pit (endless arena) =================
 const arenaDepthBase = () => Math.max(1, (S.best || 1) - 2);
-function startArena() {
-  startDelve(arenaDepthBase(), [], { mode: 'arena', arena: { wave: 0, rest: 3.5, base: arenaDepthBase(), exit: null } });
+function startArena(coop) { // coop: a party Pit (everyone fights the same waves)
+  startDelve(arenaDepthBase(), [], { mode: 'arena', arena: { wave: 0, rest: 3.5, base: arenaDepthBase(), exit: null, wait: coop ? 12 : 0 }, coop: coop || null });
   banner('The Pit', 'Survive the waves. Leave between them to keep what you earned.');
 }
 function genArena(depth) {
@@ -96,8 +96,14 @@ function arenaWave() {
   const n = Math.min(22, 4 + Math.round(A.wave * 1.6));
   for (let k = 0; k < n; k++) { const [x, z] = arenaSpot(); const e = spawnEnemy(wpick(pool), x, z, { champ: A.wave >= 4 && chance(0.06 + A.wave * 0.01) }); e.awake = true; }
   if (A.wave % 5 === 0) { const [x, z] = arenaSpot(); const L = spawnEnemy(pick(['brute', 'warden']), x, z, { leader: true }); L.awake = true; if (A.wave % 10 === 0) { L.name = 'Pit Champion'; L.hp = L.maxHp = L.maxHp * 2.5; L.scale *= 1.2; L.mesh.scale.setScalar(L.scale); if (L.label) L.label.el.textContent = L.name; } }
+  const foes = n + (A.wave % 5 === 0 ? 1 : 0);
+  arenaWaveShow(A.wave, d, foes);
+  if (COOP.on && COOP.host) coopSend({ k: 'pw', w: A.wave, d, b: A.base, n: foes }); // the party sees the same wave
+}
+function arenaWaveShow(w, d, foes) { // the banner and the cleared-away exit, for the host and for everyone following it
+  const A = RUN.arena; A.wave = w; RUN.depth = d;
   if (A.exit) { A.exit.i.dead = true; world.remove(A.exit.g); A.exit = null; } // the interact loop drops it and its label
-  banner(`Wave ${A.wave}`, `${n + (A.wave % 5 === 0 ? 1 : 0)} foes · depth ${d}`); sfx('ambush'); ringFx(20, 20, 2, 14, 0.6, 0xff6a3a, 2.6);
+  banner(`Wave ${w}`, `${foes} foes · depth ${d}`); sfx('ambush'); ringFx(20, 20, 2, 14, 0.6, 0xff6a3a, 2.6);
 }
 function arenaCleared() {
   const A = RUN.arena, w = A.wave;
@@ -105,6 +111,7 @@ function arenaCleared() {
   gainXP(20 * w * (1 + 0.15 * RUN.depth));
   if (w % 5 === 0) { addChest(20, 20, w % 10 === 0); S.shards = (S.shards || 0) + Math.floor(w / 5); toast(`+${Math.floor(w / 5)} rift shards`, '#b07aff'); }
   S.arenaBest = Math.max(S.arenaBest || 0, w);
+  if (COOP.on && COOP.host) coopSend({ k: 'pc', w });
   A.rest = 7; toast(`Wave ${w} cleared · +${fmt(gold)} gold`, 'var(--brass-2)', true); sfx('quest');
   // a way out between waves
   const g = new THREE.Group(); g.add(mesh(G.fullTorus, mat(0x6ab0ff, 3.4), 0.92, 1.25, 0.92, 0, 1.32, 0)); const disc = new THREE.Mesh(G_PORTAL, PORTAL_MAT); disc.scale.set(0.88, 1.2, 1); disc.position.y = 1.32; g.add(disc);
@@ -113,7 +120,10 @@ function arenaCleared() {
 }
 function updArena(dt) {
   if (!RUN || !RUN.arena || P.dead) return;
-  const A = RUN.arena, alive = enemies.some((e) => !e.dead);
+  const A = RUN.arena;
+  if (coopFollower()) return; // in a party Pit the host's game runs the waves; they arrive as events
+  if (A.wave === 0 && A.wait > 0 && !COOP.on) { A.wait -= dt; return; } // wait for the party before the first wave (alone after a few seconds)
+  const alive = enemies.some((e) => !e.dead);
   if (A.wave > 0 && !alive && A.rest <= 0) arenaCleared();
   if (!alive) { A.rest -= dt; if (A.rest <= 0 && (A.wave === 0 || A.exit)) arenaWave(); }
 }
@@ -189,6 +199,7 @@ function riftHtml() {
     </div>`;
 }
 function pitHtml() {
+  if (Panel.dv === 'pit') return delveDepthHtml('pit');
   return `<div class="purse-row"><span>Best wave: <b>${S.arenaBest || 0}</b></span><span>Starts at depth ${arenaDepthBase()}</span><span>No gold is lost if you fall in the Pit</span></div>
-    <div class="rows"><div class="row"><div><div class="t">The Pit<small>endless waves</small></div><div class="d">Waves grow larger and deeper; a pack leader every fifth wave and a Pit Champion every tenth. Gold and experience after each wave, a chest and rift shards every fifth. A way out opens between waves.</div></div><button class="btn" type="button" data-act="pit">Enter the Pit</button></div></div>`;
+    <div class="rows"><div class="row"><div><div class="t">The Pit<small>endless waves</small></div><div class="d">Waves grow larger and deeper; a pack leader every fifth wave and a Pit Champion every tenth. Gold and experience after each wave, a chest and rift shards every fifth. A way out opens between waves.</div></div><button class="btn" type="button" data-act="pitPick">Enter the Pit</button></div></div>`;
 }

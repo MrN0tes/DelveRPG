@@ -5816,8 +5816,8 @@ function riftComplete(e) {
 
 // ================= the pit (endless arena) =================
 const arenaDepthBase = () => Math.max(1, (S.best || 1) - 2);
-function startArena() {
-  startDelve(arenaDepthBase(), [], { mode: 'arena', arena: { wave: 0, rest: 3.5, base: arenaDepthBase(), exit: null } });
+function startArena(coop) { // coop: a party Pit (everyone fights the same waves)
+  startDelve(arenaDepthBase(), [], { mode: 'arena', arena: { wave: 0, rest: 3.5, base: arenaDepthBase(), exit: null, wait: coop ? 12 : 0 }, coop: coop || null });
   banner('The Pit', 'Survive the waves. Leave between them to keep what you earned.');
 }
 function genArena(depth) {
@@ -5843,8 +5843,14 @@ function arenaWave() {
   const n = Math.min(22, 4 + Math.round(A.wave * 1.6));
   for (let k = 0; k < n; k++) { const [x, z] = arenaSpot(); const e = spawnEnemy(wpick(pool), x, z, { champ: A.wave >= 4 && chance(0.06 + A.wave * 0.01) }); e.awake = true; }
   if (A.wave % 5 === 0) { const [x, z] = arenaSpot(); const L = spawnEnemy(pick(['brute', 'warden']), x, z, { leader: true }); L.awake = true; if (A.wave % 10 === 0) { L.name = 'Pit Champion'; L.hp = L.maxHp = L.maxHp * 2.5; L.scale *= 1.2; L.mesh.scale.setScalar(L.scale); if (L.label) L.label.el.textContent = L.name; } }
+  const foes = n + (A.wave % 5 === 0 ? 1 : 0);
+  arenaWaveShow(A.wave, d, foes);
+  if (COOP.on && COOP.host) coopSend({ k: 'pw', w: A.wave, d, b: A.base, n: foes }); // the party sees the same wave
+}
+function arenaWaveShow(w, d, foes) { // the banner and the cleared-away exit, for the host and for everyone following it
+  const A = RUN.arena; A.wave = w; RUN.depth = d;
   if (A.exit) { A.exit.i.dead = true; world.remove(A.exit.g); A.exit = null; } // the interact loop drops it and its label
-  banner(`Wave ${A.wave}`, `${n + (A.wave % 5 === 0 ? 1 : 0)} foes · depth ${d}`); sfx('ambush'); ringFx(20, 20, 2, 14, 0.6, 0xff6a3a, 2.6);
+  banner(`Wave ${w}`, `${foes} foes · depth ${d}`); sfx('ambush'); ringFx(20, 20, 2, 14, 0.6, 0xff6a3a, 2.6);
 }
 function arenaCleared() {
   const A = RUN.arena, w = A.wave;
@@ -5852,6 +5858,7 @@ function arenaCleared() {
   gainXP(20 * w * (1 + 0.15 * RUN.depth));
   if (w % 5 === 0) { addChest(20, 20, w % 10 === 0); S.shards = (S.shards || 0) + Math.floor(w / 5); toast(`+${Math.floor(w / 5)} rift shards`, '#b07aff'); }
   S.arenaBest = Math.max(S.arenaBest || 0, w);
+  if (COOP.on && COOP.host) coopSend({ k: 'pc', w });
   A.rest = 7; toast(`Wave ${w} cleared · +${fmt(gold)} gold`, 'var(--brass-2)', true); sfx('quest');
   // a way out between waves
   const g = new THREE.Group(); g.add(mesh(G.fullTorus, mat(0x6ab0ff, 3.4), 0.92, 1.25, 0.92, 0, 1.32, 0)); const disc = new THREE.Mesh(G_PORTAL, PORTAL_MAT); disc.scale.set(0.88, 1.2, 1); disc.position.y = 1.32; g.add(disc);
@@ -5860,7 +5867,10 @@ function arenaCleared() {
 }
 function updArena(dt) {
   if (!RUN || !RUN.arena || P.dead) return;
-  const A = RUN.arena, alive = enemies.some((e) => !e.dead);
+  const A = RUN.arena;
+  if (coopFollower()) return; // in a party Pit the host's game runs the waves; they arrive as events
+  if (A.wave === 0 && A.wait > 0 && !COOP.on) { A.wait -= dt; return; } // wait for the party before the first wave (alone after a few seconds)
+  const alive = enemies.some((e) => !e.dead);
   if (A.wave > 0 && !alive && A.rest <= 0) arenaCleared();
   if (!alive) { A.rest -= dt; if (A.rest <= 0 && (A.wave === 0 || A.exit)) arenaWave(); }
 }
@@ -5936,8 +5946,9 @@ function riftHtml() {
     </div>`;
 }
 function pitHtml() {
+  if (Panel.dv === 'pit') return delveDepthHtml('pit');
   return `<div class="purse-row"><span>Best wave: <b>${S.arenaBest || 0}</b></span><span>Starts at depth ${arenaDepthBase()}</span><span>No gold is lost if you fall in the Pit</span></div>
-    <div class="rows"><div class="row"><div><div class="t">The Pit<small>endless waves</small></div><div class="d">Waves grow larger and deeper; a pack leader every fifth wave and a Pit Champion every tenth. Gold and experience after each wave, a chest and rift shards every fifth. A way out opens between waves.</div></div><button class="btn" type="button" data-act="pit">Enter the Pit</button></div></div>`;
+    <div class="rows"><div class="row"><div><div class="t">The Pit<small>endless waves</small></div><div class="d">Waves grow larger and deeper; a pack leader every fifth wave and a Pit Champion every tenth. Gold and experience after each wave, a chest and rift shards every fifth. A way out opens between waves.</div></div><button class="btn" type="button" data-act="pitPick">Enter the Pit</button></div></div>`;
 }
 // ================= icons =================
 const IC = {
@@ -6306,13 +6317,15 @@ function delveDepthHtml(d) {
   const on = !!ONLINE.party, mates = on ? delveMates(d) : [], inv = Panel.dvInv || {}, inParty = Panel.dvJoin || {};
   const list = !on ? '<p class="hint">Join a server from the Online menu to bring other players along.</p>'
     : mates.length ? `<ol class="board">${mates.map((p) => { const q = p.presence || {}; return `<li><span class="who">${esc(peerName(p))}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')} · level ${+q.lvl || 1}</small></span><button class="btn ghost sm" type="button" data-act="dvInv" data-u="${esc(p.by)}"${inv[p.by] || inParty[p.by] ? ' disabled' : ''}>${inParty[p.by] ? 'In your party' : inv[p.by] ? 'Invited' : 'Invite'}</button></li>`; }).join('')}</ol>`
-    : `<p class="hint">Nobody can join depth ${d} right now. Players need to be in town and have reached depth ${d}.</p>`;
-  return `<div class="row" style="margin-bottom:14px"><div><div class="t">Depth ${d}<small>${esc(biomeOf(d).name)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</small></div></div>
-    <div class="acts"><button class="btn ghost" type="button" data-act="dvBack">Back</button><button class="btn" type="button" data-act="delve" data-d="${d}">Descend</button></div></div>
+    : d === 'pit' ? '<p class="hint">Nobody else is in town right now.</p>' : `<p class="hint">Nobody can join depth ${d} right now. Players need to be in town and have reached depth ${d}.</p>`;
+  const head = d === 'pit' ? `<div class="t">The Pit<small>endless waves · starts at depth ${arenaDepthBase()}</small></div>` : `<div class="t">Depth ${d}<small>${esc(biomeOf(d).name)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</small></div>`;
+  const go = d === 'pit' ? '<button class="btn" type="button" data-act="pitGo">Enter the Pit</button>' : `<button class="btn" type="button" data-act="delve" data-d="${d}">Descend</button>`;
+  return `<div class="row" style="margin-bottom:14px"><div>${head}</div>
+    <div class="acts"><button class="btn ghost" type="button" data-act="dvBack">Back</button>${go}</div></div>
     <h3>Invite players</h3>${list}`;
 }
 function delveHtml() {
-  if (Panel.dv) return delveDepthHtml(Panel.dv);
+  if (Panel.dv && Panel.dv !== 'pit') return delveDepthHtml(Panel.dv);
   const B = (d) => biomeOf(d).name;
   const wps = S.waypoints.map((d) => `<button class="wpb" type="button" data-act="dvPick" data-d="${d}"><b>Depth ${d}</b><span>${B(d)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</span><span>${d === 1 ? 'From the top' : 'Waypoint from a slain boss'}</span></button>`).join('');
   const el = [['might', 'Elixir of Might', '+25% damage'], ['stone', 'Elixir of Stoneskin', '+40% armor'], ['swift', 'Elixir of the Gale', '+15% speed']].concat(S.elixirs.plenty ? [['plenty', 'Elixir of Plenty', '+50% gold and experience']] : []);
@@ -6375,7 +6388,8 @@ function doAct(d) {
     case 'delve': { const el = Object.keys(Panel.elix).filter((k) => Panel.elix[k]); Panel.elix = {}; const cd = Panel.dvRun; delveGo(+d.d, cd); Panel.dvJoin = {}; startDelve(+d.d, el, cd && ONLINE.party ? { coop: { id: cd.id, seed: cd.seed } } : null); return; }
     case 'rift': startRift(Math.min(Panel.riftT || riftMax(), riftMax())); return;
     case 'riftT': Panel.riftT = +d.t; break;
-    case 'pit': startArena(); return;
+    case 'pitPick': delveCancel(); Panel.dv = 'pit'; Panel.dvInv = {}; Panel.dvRun = newCoopDelve(); break;
+    case 'pitGo': { const cd = Panel.dvRun, party = Object.keys(Panel.dvJoin || {}).length > 0; delveGo('pit', cd); Panel.dvJoin = {}; startArena(cd && party && ONLINE.party ? { id: cd.id, seed: cd.seed } : null); return; }
     case 'cvBuy': caravanBuy(+d.i); break;
     case 'cvLook': Panel.cvLook = +d.i; break;
     default: if (settingsAct(d) || onlineAct(d)) break; if (metaAct(d, it) === 'stop') return;
@@ -6922,7 +6936,7 @@ function moveAvatar(A, dt) {
   if (A.label) { A.label.x = A.x; A.label.z = A.z; }
 }
 // --- parties: a named live room; you see each other in town and in the same seeded rift ---
-const partyScene = () => (!LV ? '' : LV.type === 'town' ? 'town' : RUN && RUN.rift && RUN.rift.code ? `rift:${RUN.rift.code}:${RUN.rift.floor}` : RUN && RUN.coop ? `dv:${RUN.coop.id}:${RUN.depth}` : '');
+const partyScene = () => (!LV ? '' : LV.type === 'town' ? 'town' : RUN && RUN.rift && RUN.rift.code ? `rift:${RUN.rift.code}:${RUN.rift.floor}` : RUN && RUN.coop && RUN.arena ? `pit:${RUN.coop.id}:0` : RUN && RUN.coop ? `dv:${RUN.coop.id}:${RUN.depth}` : '');
 async function partyJoin(code) {
   if (!canParty()) return;
   code = String(code || '').trim().toLowerCase();
@@ -6972,19 +6986,19 @@ const newCoopDelve = () => ({ id: Math.random().toString(36).slice(2, 8) + Date.
 const DV_ID = /^[a-z0-9]{4,16}$/;
 const peerWps = (q) => (Array.isArray(q.wp) ? q.wp : q.wp && typeof q.wp === 'object' ? Object.values(q.wp) : []).map(Number);
 const peerName = (p) => { const q = p.presence || {}; return (typeof q.nm === 'string' && NAME_RE.test(q.nm) ? q.nm : '') || ONLINE.names.get(p.by) || 'A delver'; };
-function delveMates(d) { return ONLINE.peers.filter((p) => { const q = p.presence || {}; return q.sc === 'town' && peerWps(q).includes(d); }); }
+function delveMates(d) { return ONLINE.peers.filter((p) => { const q = p.presence || {}; return q.sc === 'town' && (d === 'pit' || peerWps(q).includes(d)); }); } // the Pit: anyone in town
 function delveInvite(uid, d, cd) {
   const R = ONLINE.party; if (!R || !cd) return;
-  R.emit('party', { k: 'dv', to: uid, d, id: cd.id, seed: cd.seed }).then(() => toast('Invite sent.', 'var(--ok)'), () => toast('The invite did not go through.', 'var(--bad)'));
+  R.emit('party', { k: 'dv', to: uid, d: d === 'pit' ? 0 : d, pit: d === 'pit' ? 1 : 0, id: cd.id, seed: cd.seed }).then(() => toast('Invite sent.', 'var(--ok)'), () => toast('The invite did not go through.', 'var(--bad)'));
 }
 // Answering an invite puts you in the party; you wait in town until the one who invited you goes down, then all go together.
 function delveAnswer(I) {
   if (!LV || LV.type !== 'town' || RUN) { toast('Head back to town first.', 'var(--bad)'); return; }
-  if (!S.waypoints.includes(I.d)) { toast(`You have not reached depth ${I.d} yet.`, 'var(--bad)'); return; }
+  if (!I.pit && !S.waypoints.includes(I.d)) { toast(`You have not reached depth ${I.d} yet.`, 'var(--bad)'); return; }
   const R = ONLINE.party; if (R) R.emit('party', { k: 'dvYes', to: I.by, d: I.d, id: I.id }).catch(() => {});
   ONLINE.dvWait = I; dvWaitShow();
 }
-function dvWaitShow() { const W = ONLINE.dvWait, el = $('#dvWait'); if (!W || !el) return; $('#dvWaitTxt').textContent = `In ${W.who}'s party for depth ${W.d}. Waiting for ${W.who} to head down…`; el.hidden = false; }
+function dvWaitShow() { const W = ONLINE.dvWait, el = $('#dvWait'); if (!W || !el) return; $('#dvWaitTxt').textContent = W.pit ? `In ${W.who}'s party for the Pit. Waiting for ${W.who} to go in…` : `In ${W.who}'s party for depth ${W.d}. Waiting for ${W.who} to head down…`; el.hidden = false; }
 function dvWaitEnd(why) { if (!ONLINE.dvWait) return; ONLINE.dvWait = null; const el = $('#dvWait'); if (el) el.hidden = true; if (why) toast(why, 'var(--muted)', true); }
 function dvSend(m) { const R = ONLINE.party; if (R) R.emit('party', m).catch(() => {}); }
 // the one who invited: everyone in the party goes down with you when you descend
@@ -7006,9 +7020,9 @@ async function partyMsg(m) {
   const nm = await names([m.by]), who = nm[m.by] || 'A delver';
   if (d.k === 'go') { const c = parseRiftCode(d.code); if (!c) return; ONLINE.invite = { code: c.code, who }; showInvite(); }
   else if (d.k === 'dv' && d.to === ONLINE.me) {
-    const dd = +d.d; if (!Number.isInteger(dd) || dd < 1 || !DV_ID.test(String(d.id)) || !(+d.seed > 0) || !S.waypoints.includes(dd) || !LV || LV.type !== 'town' || RUN) return;
+    const pit = !!d.pit, dd = pit ? 0 : +d.d; if ((!pit && (!Number.isInteger(dd) || dd < 1 || !S.waypoints.includes(dd))) || !DV_ID.test(String(d.id)) || !(+d.seed > 0) || !LV || LV.type !== 'town' || RUN) return;
     if (ONLINE.dvWait) return; // already waiting to go down with someone
-    const I = ONLINE.invite = { kind: 'dv', d: dd, id: String(d.id), seed: (+d.seed) >>> 0, who, by: m.by }; showInvite();
+    const I = ONLINE.invite = { kind: 'dv', pit, d: dd, id: String(d.id), seed: (+d.seed) >>> 0, who, by: m.by }; showInvite();
     setTimeout(() => { if (ONLINE.invite === I) { ONLINE.invite = null; hideInvite(); } }, 60000); // an invite lasts a minute
   }
   else if (d.k === 'dvYes' && d.to === ONLINE.me) {
@@ -7019,7 +7033,7 @@ async function partyMsg(m) {
   else if (d.k === 'dvNo' && d.to === ONLINE.me && Panel.dvJoin && Panel.dvJoin[m.by]) { delete Panel.dvJoin[m.by]; toast(`${who} left your party.`, 'var(--muted)'); if (Panel.kind === 'delve') renderPanel(); }
   else if (d.k === 'dvGo' && ONLINE.dvWait && ONLINE.dvWait.id === d.id && ONLINE.dvWait.by === m.by) {
     const W = ONLINE.dvWait; dvWaitEnd();
-    if (LV && LV.type === 'town' && !RUN) { closePanel(); startDelve(W.d, [], { coop: { id: W.id, seed: W.seed } }); }
+    if (LV && LV.type === 'town' && !RUN) { closePanel(); if (W.pit) startArena({ id: W.id, seed: W.seed }); else startDelve(W.d, [], { coop: { id: W.id, seed: W.seed } }); }
   }
   else if (d.k === 'dvCancel' && ONLINE.dvWait && ONLINE.dvWait.id === d.id && ONLINE.dvWait.by === m.by && (!d.to || d.to === ONLINE.me)) dvWaitEnd(`${who} is not going down after all.`);
   else if (d.k === 'dvNext' && RUN && RUN.coop && RUN.coop.id === d.id && +d.d === RUN.depth + 1 && LV && LV.type === 'dungeon' && !P.dead) { toast(`${who} found the way down.`, '#9fd8ff', true); nextFloor(true); }
@@ -7029,7 +7043,7 @@ function partyDone(t) { const R = ONLINE.party; if (R) R.emit('party', { k: 'don
 function showInvite() {
   const I = ONLINE.invite, el = $('#invite'); if (!I || !el) return;
   $('#invGo').textContent = I.kind === 'dv' ? 'Join' : 'Join the rift';
-  if (I.kind === 'dv') $('#invTxt').textContent = `${I.who} invites you to depth ${I.d} (${biomeOf(I.d).name}).`;
+  if (I.kind === 'dv') $('#invTxt').textContent = I.pit ? `${I.who} invites you to the Pit.` : `${I.who} invites you to depth ${I.d} (${biomeOf(I.d).name}).`;
   else { const c = parseRiftCode(I.code); $('#invTxt').textContent = `${I.who} calls the server into a tier ${c ? c.tier : '?'} rift${c && c.tier * 6 + 4 > S.level ? `. It is hard below about level ${c.tier * 6 + 4}; you are level ${S.level}` : ''}.`; }
   el.hidden = false;
 }
@@ -7157,7 +7171,7 @@ const coopPeers = (sc) => ONLINE.peers.filter((p) => p.presence && p.presence.sc
 // --- every frame: who is here, who runs the foes, and what to send ---
 function coopTick(dt) {
   if (!COOP.skewOn && FB.rtdb) { COOP.skewOn = true; FB.D.onValue(FB.D.ref(FB.rtdb, '.info/serverTimeOffset'), (s) => { COOP.skew = +s.val() || 0; }); }
-  const sc = partyScene(), live = !!(ONLINE.party && FB.rtdb && COOP.started && LV && LV.type === 'dungeon' && (sc.startsWith('rift:') || sc.startsWith('dv:')));
+  const sc = partyScene(), live = !!(ONLINE.party && FB.rtdb && COOP.started && LV && LV.type === 'dungeon' && (sc.startsWith('rift:') || sc.startsWith('dv:') || sc.startsWith('pit:')));
   if (live) { // foes grow tougher for each friend in this rift or delve (only ever up, so a friend stepping out does not heal them)
     const pre = sc.slice(0, sc.lastIndexOf(':') + 1), n = 1 + ONLINE.peers.filter((p) => String((p.presence && p.presence.sc) || '').startsWith(pre)).length, mult = 1 + 0.6 * (n - 1);
     if (mult > COOP.mult) { const k = mult / COOP.mult; for (const e of enemies) if (!e.dead) { e.hp *= k; e.maxHp *= k; } COOP.mult = mult; }
@@ -7166,8 +7180,13 @@ function coopTick(dt) {
   if (!here.length) { if (COOP.on) { const was = COOP.host; coopStop(); if (!was) coopSanitize(); } return; }
   if (!COOP.on || COOP.sk !== sc) coopStart(sc);
   COOP.here = here;
-  let best = { id: ONLINE.me, ca: COOP.arrive };
-  for (const p of here) { const ca = +p.presence.ca || Infinity; if (ca < best.ca || (ca === best.ca && p.by < best.id)) best = { id: p.by, ca }; }
+  // the host is whoever got here first, among those still standing (a fallen host would stall the floor, or the Pit's waves)
+  const pickHost = (alive) => {
+    let best = alive && P.dead ? null : { id: ONLINE.me, ca: COOP.arrive };
+    for (const p of here) { if (alive && !(+p.presence.hp > 0)) continue; const ca = +p.presence.ca || Infinity; if (!best || ca < best.ca || (ca === best.ca && p.by < best.id)) best = { id: p.by, ca }; }
+    return best;
+  };
+  const best = pickHost(true) || pickHost(false);
   COOP.hostId = best.id;
   const host = best.id === ONLINE.me;
   if (host !== COOP.host) { if (host) coopSanitize(); COOP.host = host; }
@@ -7363,6 +7382,13 @@ function coopEvent(m) {
       e.hp = 0; killEnemy(e, !!m.nl);
       return;
     }
+    case 'pw': { // the Pit: the host called the next wave
+      if (COOP.host || !RUN || !RUN.arena) return;
+      const w = +m.w | 0, d = +m.d | 0; if (w < 1 || d < 1) return;
+      if (+m.b > 0) RUN.arena.base = +m.b | 0;
+      arenaWaveShow(w, d, +m.n | 0); return;
+    }
+    case 'pc': if (!COOP.host && RUN && RUN.arena && (+m.w | 0) === RUN.arena.wave && !RUN.arena.exit) arenaCleared(); return; // the wave is won: your rewards and a way out
     case 'hurt': if (m.to === ONLINE.me) hurtPlayer(Math.max(0, +m.d || 0), e || null); return;
     case 'p': {
       if (COOP.host) return;
