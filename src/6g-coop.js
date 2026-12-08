@@ -1,6 +1,6 @@
 // ================= co-op: one set of foes for the whole party =================
-// In a party rift, everyone on the same floor fights the same monsters. A rift floor and its foes come from the
-// rift's seed, so every player starts with an identical set, numbered here in spawn order (e.nid). One player on the
+// In a server rift or a co-op delve, everyone on the same floor fights the same monsters. The floor and its foes come
+// from the run's seed, so every player starts with an identical set, numbered here in spawn order (e.nid). One player on the
 // floor runs the foes (the "host": whoever reached the floor first): their game moves them, picks their attacks and
 // owns their health, aiming each foe at whichever party member is nearest. About eight times a second it writes a
 // snapshot of every awake foe; the others draw the foes where the snapshot says and send their own hits to the host.
@@ -26,8 +26,8 @@ const coopPeers = (sc) => ONLINE.peers.filter((p) => p.presence && p.presence.sc
 // --- every frame: who is here, who runs the foes, and what to send ---
 function coopTick(dt) {
   if (!COOP.skewOn && FB.rtdb) { COOP.skewOn = true; FB.D.onValue(FB.D.ref(FB.rtdb, '.info/serverTimeOffset'), (s) => { COOP.skew = +s.val() || 0; }); }
-  const sc = partyScene(), live = !!(ONLINE.party && FB.rtdb && COOP.started && LV && LV.type === 'dungeon' && sc.startsWith('rift:'));
-  if (live) { // foes grow tougher for each friend in this rift (only ever up, so a friend stepping out does not heal them)
+  const sc = partyScene(), live = !!(ONLINE.party && FB.rtdb && COOP.started && LV && LV.type === 'dungeon' && (sc.startsWith('rift:') || sc.startsWith('dv:')));
+  if (live) { // foes grow tougher for each friend in this rift or delve (only ever up, so a friend stepping out does not heal them)
     const pre = sc.slice(0, sc.lastIndexOf(':') + 1), n = 1 + ONLINE.peers.filter((p) => String((p.presence && p.presence.sc) || '').startsWith(pre)).length, mult = 1 + 0.6 * (n - 1);
     if (mult > COOP.mult) { const k = mult / COOP.mult; for (const e of enemies) if (!e.dead) { e.hp *= k; e.maxHp *= k; } COOP.mult = mult; }
   }

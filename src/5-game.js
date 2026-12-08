@@ -118,6 +118,7 @@ function loadDungeon(depth) {
   coopFloorReset();
   clearWorld(); spinners = [];
   bossRef = null; $('#bossBar').hidden = true;
+  if (RUN.coop) RUN.coop.d = depth; // a co-op delve: this depth's floor comes from the delve's seed
   LV = RUN.mode === 'arena' ? genArena(depth) : seededLevel(() => genDungeon(depth)); RUN.depth = depth; RUN.phoenixUsed = false; RUN.shrine = null; RUN.ambush = null;
   releaseLock();
   S.best = Math.max(S.best, depth);

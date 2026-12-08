@@ -134,7 +134,7 @@ function openPanel(kind, tab) {
   Panel.tab = tab || { settings: 'game', online: 'party', bag: 'gear', home: 'home', smith: 'buy', trader: 'buy', alch: 'buy', delve: 'delve', elder: 'tasks', class: 'class' }[kind];
   $('#pClose').hidden = kind === 'class';
   if (kind === 'elder' && !S.quest && !S.questOffers) S.questOffers = makeQuestOffers();
-  Panel.abandon = false;
+  Panel.abandon = false; Panel.dv = 0; Panel.dvInv = {}; Panel.dvRun = null;
   if ((kind === 'smith') && !S.shop) restock();
   $('#panel').hidden = false; mouseDown = false; touchAtk = false;
   renderPanel();
@@ -361,9 +361,19 @@ function workHtml(it) {
   const cell = (q) => `<button class="cell r${q.rarity}${q.set ? " set" : ""}${sel(q) || (Panel.sel && Panel.sel.src === 'equip' && S.equip[Panel.sel.id] === q) ? ' on' : ''}" type="button" data-act="sel" data-src="${src(q)}" data-id="${src(q) === 'equip' ? q.slot : q.id}" title="${esc(q.name)}">${itemIcon(q)}${q.up ? `<b>+${q.up}</b>` : ''}</button>`;
   return purseRow() + `<div class="two"><section><h3>Your gear<small>worn first</small></h3><div class="cells">${all.map(cell).join('')}</div></section><section class="detail">${act}</section></div>`;
 }
+function delveDepthHtml(d) {
+  const on = !!ONLINE.party, mates = on ? delveMates(d) : [], inv = Panel.dvInv || {};
+  const list = !on ? '<p class="hint">Join a server from the Online menu to bring other players along.</p>'
+    : mates.length ? `<ol class="board">${mates.map((p) => { const q = p.presence || {}; return `<li><span class="who">${esc(peerName(p))}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')} · level ${+q.lvl || 1}</small></span><button class="btn ghost sm" type="button" data-act="dvInv" data-u="${esc(p.by)}"${inv[p.by] ? ' disabled' : ''}>${inv[p.by] ? 'Invited' : 'Invite'}</button></li>`; }).join('')}</ol>`
+    : `<p class="hint">Nobody can join depth ${d} right now. Players need to be in town and have reached depth ${d}.</p>`;
+  return `<div class="row" style="margin-bottom:14px"><div><div class="t">Depth ${d}<small>${esc(biomeOf(d).name)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</small></div></div>
+    <div class="acts"><button class="btn ghost" type="button" data-act="dvBack">Back</button><button class="btn" type="button" data-act="delve" data-d="${d}">Descend</button></div></div>
+    <h3>Invite players</h3>${list}`;
+}
 function delveHtml() {
+  if (Panel.dv) return delveDepthHtml(Panel.dv);
   const B = (d) => biomeOf(d).name;
-  const wps = S.waypoints.map((d) => `<button class="wpb" type="button" data-act="delve" data-d="${d}"><b>Depth ${d}</b><span>${B(d)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</span><span>${d === 1 ? 'From the top' : 'Waypoint from a slain boss'}</span></button>`).join('');
+  const wps = S.waypoints.map((d) => `<button class="wpb" type="button" data-act="dvPick" data-d="${d}"><b>Depth ${d}</b><span>${B(d)}${cycleOf(d) ? ` · Cycle ${cycleOf(d) + 1}` : ''}</span><span>${d === 1 ? 'From the top' : 'Waypoint from a slain boss'}</span></button>`).join('');
   const el = [['might', 'Elixir of Might', '+25% damage'], ['stone', 'Elixir of Stoneskin', '+40% armor'], ['swift', 'Elixir of the Gale', '+15% speed']].concat(S.elixirs.plenty ? [['plenty', 'Elixir of Plenty', '+50% gold and experience']] : []);
   const tog = el.map(([k, n, d]) => `<button class="tog${Panel.elix[k] ? ' on' : ''}" type="button" data-act="elix" data-k="${k}"${S.elixirs[k] ? '' : ' disabled'}>${Panel.elix[k] ? '✓' : '○'} ${n} <span class="hint">${d} · have ${S.elixirs[k]}</span></button>`).join('');
   return `${S.rested ? '<p class="hint" style="margin:0 0 12px"><b style="color:var(--ok)">You are rested.</b></p>' : ''}<div class="wp">${wps}</div><h3 style="margin-top:18px">Drink before descending</h3><div class="wp">${tog}</div>
@@ -374,7 +384,7 @@ function delveHtml() {
 function doAct(d) {
   const it = selected();
   switch (d.act) {
-    case 'tab': Panel.tab = d.tab; Panel.sel = null; break;
+    case 'tab': Panel.tab = d.tab; Panel.sel = null; Panel.dv = 0; break;
     case 'sel': Panel.sel = { src: d.src, id: d.id }; break;
     case 'equip': {
       if (!it) break; const prev = S.equip[it.slot];
@@ -418,7 +428,10 @@ function doAct(d) {
     case 'qAbandon': Panel.abandon = true; break;
     case 'qAbandonNo': Panel.abandon = false; break;
     case 'qAbandonYes': S.quest = null; Panel.abandon = false; S.questOffers = makeQuestOffers(); break;
-    case 'delve': { const el = Object.keys(Panel.elix).filter((k) => Panel.elix[k]); Panel.elix = {}; startDelve(+d.d, el); return; }
+    case 'dvPick': Panel.dv = +d.d; Panel.dvInv = {}; Panel.dvRun = newCoopDelve(); break;
+    case 'dvBack': Panel.dv = 0; break;
+    case 'dvInv': if (Panel.dv && Panel.dvRun) { Panel.dvInv[d.u] = 1; delveInvite(d.u, Panel.dv, Panel.dvRun); } break;
+    case 'delve': { const el = Object.keys(Panel.elix).filter((k) => Panel.elix[k]); Panel.elix = {}; const cd = Panel.dvRun; startDelve(+d.d, el, cd && ONLINE.party ? { coop: { id: cd.id, seed: cd.seed } } : null); return; }
     case 'rift': startRift(Math.min(Panel.riftT || riftMax(), riftMax())); return;
     case 'riftT': Panel.riftT = +d.t; break;
     case 'pit': startArena(); return;

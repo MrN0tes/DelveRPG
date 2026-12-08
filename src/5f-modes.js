@@ -1,7 +1,7 @@
-// ================= seeded randomness (server rifts: everyone gets the same floors) =================
+// ================= seeded randomness (server rifts and co-op delves: everyone gets the same floors) =================
 function mulberry32(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function withSeed(seed, fn) { const orig = Math.random; Math.random = mulberry32(seed); try { return fn(); } finally { Math.random = orig; } }
-const seededLevel = (fn) => (RUN && RUN.rift && RUN.rift.seed ? withSeed(RUN.rift.seed + RUN.rift.floor * 7919, fn) : fn());
+const seededLevel = (fn) => (RUN && RUN.rift && RUN.rift.seed ? withSeed(RUN.rift.seed + RUN.rift.floor * 7919, fn) : RUN && RUN.coop ? withSeed((RUN.coop.seed + RUN.coop.d * 7919) >>> 0, fn) : fn());
 
 // ================= rift trials =================
 const RIFT_MODS = {
