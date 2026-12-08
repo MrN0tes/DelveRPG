@@ -74,7 +74,8 @@ function populate() {
   };
   if (L.boss) {
     const a = L.arena;
-    spawnEnemy('grunt', a.x + a.w / 2, a.y + 6, { boss: true });
+    if (d === 40) spawnHollowKing(a.x + a.w / 2, a.y + 6); // the crown beneath the world
+    else spawnEnemy('grunt', a.x + a.w / 2, a.y + 6, { boss: true });
     const ante = L.rooms[1];
     for (let k = 0; k < 3 + Math.floor(d / 10); k++) { const [x, z] = spot(ante); spawnEnemy(wpick(pool), x, z, { champ: k === 0 }); }
     addChest(...spot(ante, 1.5));

@@ -81,6 +81,16 @@ function gearDelta(it) {
 
 // ================= boss dressing =================
 // Every biome's boss gets its own silhouette on top of its base body: crowns, horns, halos, gears, tentacles.
+// depth 40's boss: the Hollow King, a crowned and rooted keeper with six attack patterns
+function spawnHollowKing(x, z) {
+  const e = spawnEnemy('grunt', x, z, { boss: true });
+  e.hollowKing = 1; e.name = 'The Hollow King'; $('#bossName').textContent = e.name;
+  e.hp = e.maxHp = e.maxHp * 1.6; e.dmg *= 1.1;
+  e.patterns = ['beam', 'whirlpool', 'roots', 'summon', 'wave', 'meteor'];
+  e.mats[0].emissive.setHex(0x8a5aff).multiplyScalar(0.3);
+  bossDress(e.mesh, 'void', e.h); bossDress(e.mesh, 'crown', e.h); // the Warren's antlers are already on the body
+  return e;
+}
 function bossDress(g, id, h) {
   const add = (geo, m, sx, sy, sz, x, y, z, rot) => { const q = mesh(geo, m, sx, sy, sz, x, y, z); if (rot) q.rotation.set(rot[0], rot[1], rot[2]); g.add(q); return q; };
   const orbit = (n, r, y, make, spin) => { const o = new THREE.Group(); o.position.y = y; o.userData.spin = spin || 0.8; for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2, p = make(k); p.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); o.add(p); } g.add(o); spinners.push(o); return o; };
@@ -172,7 +182,7 @@ const BOSS_EPI = { crypt: 'Keeper of the bone-halls', fungal: 'The rot that thin
 let bossIntroId = 0;
 function bossIntro(e) {
   const B = biomeOf(RUN.depth), el = $('#bossIntro'), id = ++bossIntroId;
-  $('#biEpi').textContent = BOSS_EPI[B.id] || B.name;
+  $('#biEpi').textContent = e.hollowKing ? 'The crown beneath the world' : BOSS_EPI[B.id] || B.name;
   $('#biName').textContent = e.name;
   $('#biWhere').textContent = `${B.name} · depth ${RUN.depth}`;
   el.hidden = false; el.classList.remove('out'); void el.offsetWidth; el.classList.add('in');

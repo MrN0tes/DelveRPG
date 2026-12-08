@@ -938,7 +938,7 @@ BIOMES.push(
   { id: 'blood', name: 'The Bloodroot Warren', floor: 0x362a2a, floor2: 0x2e2424, wall: 0x4e3434, torch: 0xffa27a, fog: 0x100608, amb: 0x8a5a5e, bolt: 0xff3a5a, eye: 0xffd06a, mats: ['sap', 'thorn'], deco: 'roots',
     enemies: { grunt: ['Thornling', 0x8a4a3a], brute: ['Root Colossus', 0x5a3a2a], archer: ['Seed Spitter', 0x9a6a4a], caster: ['Blood Druid', 0xa03a4a], skitter: ['Tick Swarm', 0x6a2a2a], bomber: ['Gore Pod', 0xc04a5a], summoner: ['Heartwood Crone', 0x6a3a4a], warden: ['Bark Warden', 0x5a4a3a] },
     boss: { name: 'The Heart of the Wood', shape: 'summoner', color: 0xd03a5a, patterns: ['roots', 'summon', 'meteor', 'whirlpool'] } },
-  // depths 41 to 50
+  // past the Hollow King: depths 41 to 50
   { id: 'shore', name: 'The Starless Shore', floor: 0x24272e, floor2: 0x1f2228, wall: 0x343a46, torch: 0xa8c8ff, fog: 0x04060c, amb: 0x4f6c9e, bolt: 0x7ab8ff, eye: 0xc8e8ff, mats: ['moonpearl', 'driftwood'], deco: 'pools',
     enemies: { grunt: ['Shoal Wretch', 0x5a6a8a], brute: ['Tidewalker Giant', 0x3a4a6a], archer: ['Pearl Sniper', 0xb8c8e0], caster: ['Moon Oracle', 0x8a9ae8], skitter: ['Glass Shrimp', 0xa8e0ff], bomber: ['Ink Sac', 0x2a2a44], summoner: ['Shell Mother', 0xe0b8c8], warden: ['Barnacle Knight', 0x6a7a8a] },
     boss: { name: 'The Drowned Moon', shape: 'caster', color: 0xbfd8ff, patterns: ['ripple', 'wave', 'spiral', 'summon'] } },
@@ -3724,6 +3724,16 @@ function gearDelta(it) {
 
 // ================= boss dressing =================
 // Every biome's boss gets its own silhouette on top of its base body: crowns, horns, halos, gears, tentacles.
+// depth 40's boss: the Hollow King, a crowned and rooted keeper with six attack patterns
+function spawnHollowKing(x, z) {
+  const e = spawnEnemy('grunt', x, z, { boss: true });
+  e.hollowKing = 1; e.name = 'The Hollow King'; $('#bossName').textContent = e.name;
+  e.hp = e.maxHp = e.maxHp * 1.6; e.dmg *= 1.1;
+  e.patterns = ['beam', 'whirlpool', 'roots', 'summon', 'wave', 'meteor'];
+  e.mats[0].emissive.setHex(0x8a5aff).multiplyScalar(0.3);
+  bossDress(e.mesh, 'void', e.h); bossDress(e.mesh, 'crown', e.h); // the Warren's antlers are already on the body
+  return e;
+}
 function bossDress(g, id, h) {
   const add = (geo, m, sx, sy, sz, x, y, z, rot) => { const q = mesh(geo, m, sx, sy, sz, x, y, z); if (rot) q.rotation.set(rot[0], rot[1], rot[2]); g.add(q); return q; };
   const orbit = (n, r, y, make, spin) => { const o = new THREE.Group(); o.position.y = y; o.userData.spin = spin || 0.8; for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2, p = make(k); p.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); o.add(p); } g.add(o); spinners.push(o); return o; };
@@ -3815,7 +3825,7 @@ const BOSS_EPI = { crypt: 'Keeper of the bone-halls', fungal: 'The rot that thin
 let bossIntroId = 0;
 function bossIntro(e) {
   const B = biomeOf(RUN.depth), el = $('#bossIntro'), id = ++bossIntroId;
-  $('#biEpi').textContent = BOSS_EPI[B.id] || B.name;
+  $('#biEpi').textContent = e.hollowKing ? 'The crown beneath the world' : BOSS_EPI[B.id] || B.name;
   $('#biName').textContent = e.name;
   $('#biWhere').textContent = `${B.name} · depth ${RUN.depth}`;
   el.hidden = false; el.classList.remove('out'); void el.offsetWidth; el.classList.add('in');
@@ -4121,7 +4131,8 @@ function populate() {
   };
   if (L.boss) {
     const a = L.arena;
-    spawnEnemy('grunt', a.x + a.w / 2, a.y + 6, { boss: true });
+    if (d === 40) spawnHollowKing(a.x + a.w / 2, a.y + 6); // the crown beneath the world
+    else spawnEnemy('grunt', a.x + a.w / 2, a.y + 6, { boss: true });
     const ante = L.rooms[1];
     for (let k = 0; k < 3 + Math.floor(d / 10); k++) { const [x, z] = spot(ante); spawnEnemy(wpick(pool), x, z, { champ: k === 0 }); }
     addChest(...spot(ante, 1.5));
