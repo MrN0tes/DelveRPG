@@ -88,7 +88,7 @@ function classSkill(s) {
     }
     case 'bonespear': {
       const t = skillTarget(12); P.face = Math.atan2(t.x - P.x, t.z - P.z);
-      spawnProj({ x: P.x + Math.sin(P.face) * 0.6, z: P.z + Math.cos(P.face) * 0.6, a: P.face, spd: 26, owner: 'p', size: 0.22, col: 0xe8e2c8, pierce: 99, mult: (2.6 + 0.2 * tal('marrow')) * ST.skillM, life: LV.type === 'town' ? 0.5 : 0.9, spear: true });
+      spawnProj({ x: P.x + Math.sin(P.face) * 0.6, z: P.z + Math.cos(P.face) * 0.6, a: P.face, spd: 26, owner: 'p', size: 0.22, col: 0xe8e2c8, pierce: 99, mult: (2.2 + 0.2 * tal('marrow')) * ST.skillM, life: LV.type === 'town' ? 0.5 : 0.9, spear: true });
       P.atkT = Math.max(P.atkT, 0.25); P.swingT = P.swingDur = 0.22; sfx('shoot'); shake(0.15);
       return;
     }
@@ -238,7 +238,7 @@ function dismissMinion(m, burstDmg) {
 function clearMinions() { while (minions.length) dismissMinion(minions[0], false); remains.length = 0; if (remainsMesh) remainsMesh.count = 0; }
 function updMinions(dt) {
   if (!minions.length) return;
-  const fight = LV.type === 'dungeon', pct = 0.45 * (1 + 0.2 * tal('gravepact'));
+  const fight = LV.type === 'dungeon', pct = 0.22 * ST.skillM * (1 + 0.2 * tal('gravepact'));
   for (const m of [...minions]) {
     m.t -= dt; m.biteT -= dt; m.scanT -= dt; m.lunge = Math.max(0, m.lunge - dt); m.rise = Math.min(1, m.rise + dt * 2.2);
     if (m.t <= 0 || !fight || P.dead) { dismissMinion(m, true); continue; }

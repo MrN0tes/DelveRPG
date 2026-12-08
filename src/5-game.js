@@ -621,7 +621,7 @@ function normalizeSave(s) {
   s.stash = (Array.isArray(s.stash) ? s.stash : []).filter(okItem);
   for (const sl of SLOTS) if (s.equip[sl] && !okItem(s.equip[sl])) s.equip[sl] = null;
   for (const it of [...s.inv, ...s.stash, ...Object.values(s.equip)]) if (it && it.sock && !Array.isArray(it.gems)) it.gems = Array(it.sock).fill(null);
-  if (s.rarV !== 2) { // gear from before the rarity rebalance: bring it up to the new rarity strengths
+  if (!(s.rarV >= 2)) { // gear from before the rarity rebalance: bring it up to the new rarity strengths
     const OLD_M = [1, 1.1, 1.22, 1.36, 1.5], seen = new Set();
     const fix = (it) => {
       if (!okItem(it) || seen.has(it) || !RAR[it.rarity]) return; seen.add(it);
@@ -634,6 +634,10 @@ function normalizeSave(s) {
     };
     const walk = (o, d) => { if (!o || typeof o !== 'object' || d > 4) return; if (okItem(o)) { fix(o); return; } for (const v of Object.values(o)) walk(v, d + 1); };
     walk(s, 0); s.rarV = 2;
+  }
+  if (!(s.rarV >= 3)) { // staves hit harder now (1.08 -> 1.2 of a sword): bring old staves up to match
+    const seen = new Set(), walk = (o, d) => { if (!o || typeof o !== 'object' || d > 4 || seen.has(o)) return; seen.add(o); if (okItem(o)) { if (o.kind === 'staff' && o.base) o.base *= 1.2 / 1.08; return; } for (const v of Object.values(o)) walk(v, d + 1); };
+    walk(s, 0); s.rarV = 3;
   }
   if (s.cls && !CLASSES[s.cls]) s.cls = null;
   if (!Array.isArray(s.waypoints) || !s.waypoints.length) s.waypoints = [1];

@@ -5,7 +5,7 @@ const CLASSES = {
   ranger: { n: 'Ranger', col: 0x3f6a3a, trim: 0x8a6a4a, weapon: 'bow', aff: ['bow', 'dagger', 'spear'], skills: ['volley', 'dash', 'rain'],
     d: 'Quick feet and a sharp eye. Kills from range and never stands still.', perk: '+5% critical chance, +8% move speed, +10% damage with bows, daggers and spears.' },
   mage: { n: 'Mage', col: 0x4a3a8a, trim: 0xe0aa50, weapon: 'staff', aff: ['staff'], skills: ['nova', 'blink', 'meteor'],
-    d: 'Fire, frost and folded space. Fragile, and terrifying when the cooldowns line up.', perk: '+25% skill damage, +0.6 health per second, +15% damage with staves.' },
+    d: 'Fire, frost and folded space. Fragile, and terrifying when the cooldowns line up.', perk: '+50% skill damage, +0.6 health per second, +25% damage with staves.' },
   necro: { n: 'Necromancer', col: 0x2c3a30, trim: 0xb9e8b0, weapon: 'dagger', aff: ['dagger', 'staff'], skills: ['raise', 'bonespear', 'corpse'],
     d: 'Bone, rot and borrowed soldiers. Never fights alone, and every fallen foe is another weapon.', perk: 'Heal 2% of max health per kill, +6% damage reduction, +12% damage with daggers and staves.' },
 };
@@ -17,12 +17,12 @@ const SKILL_DEFS = {
   volley: { n: 'Volley', cd: 5, d: 'Loose a fan of nine arrows, each dealing 70% damage. Works with any weapon.' },
   dash: { n: 'Shadow Dash', cd: 7, d: 'Dash six paces through foes, striking each for 200% damage. Nothing can hit you mid-dash.' },
   rain: { n: 'Rain of Arrows', cd: 12, d: 'Storm-tipped arrows fall on a target area for two seconds, hitting every foe inside ten times for 45% lightning damage. Lightning on a burning foe overloads.' },
-  nova: { n: 'Ember Nova', cd: 9, d: 'A ring of fire bursts from you for 250% fire damage, hurling foes back and setting them alight. Fire on a chilled foe is a thermal shock.' },
+  nova: { n: 'Ember Nova', cd: 7, d: 'A ring of fire bursts from you for 250% fire damage, hurling foes back and setting them alight. Fire on a chilled foe is a thermal shock.' },
   blink: { n: 'Blink', cd: 6, d: 'Fold space and step up to seven paces away. Frost bursts where you stood: 120% cold damage and a deep chill. Chilling a chilled foe freezes it.' },
-  raise: { n: 'Raise Skeletons', cd: 8, d: 'Two skeletons claw out of the ground and fight beside you for 20 seconds, each hitting for 45% of your damage. Up to four at once.' },
-  bonespear: { n: 'Bone Spear', cd: 4, d: 'Hurl a lance of bone that passes through every foe in a line for 260% damage.' },
+  raise: { n: 'Raise Skeletons', cd: 8, d: 'Two skeletons claw out of the ground and fight beside you for 20 seconds, each hitting for 22% of your damage. Up to four at once.' },
+  bonespear: { n: 'Bone Spear', cd: 4, d: 'Hurl a lance of bone that passes through every foe in a line for 220% damage.' },
   corpse: { n: 'Corpse Explosion', cd: 7, d: 'Every fallen foe within nine paces bursts, dealing 160% damage around itself. The fresher the dead, the more you have to work with.' },
-  meteor: { n: 'Meteor', cd: 11, d: 'Call a falling star onto the target area: 380% fire damage and a burning crater. A critical hit shatters frozen foes.' },
+  meteor: { n: 'Meteor', cd: 8, d: 'Call a falling star onto the target area: 380% fire damage and a burning crater. A critical hit shatters frozen foes.' },
 };
 const SKILL_LVL = [1, 4, 8];
 
@@ -175,7 +175,7 @@ function applyMeta(s) {
   if (C === 'warrior') { hpM += 0.2; s.armor += 6; if (aff) dmgM += 0.1; }
   else if (C === 'ranger') { s.crit += 5; s.move += 8; if (aff) dmgM += 0.1; }
   else if (C === 'necro') { s.dr += 6; if (aff) dmgM += 0.12; }
-  else { s.skillM += 0.25; s.regen += 0.6; if (aff) dmgM += 0.15; }
+  else { s.skillM += 0.5; s.regen += 0.6; if (aff) dmgM += 0.25; }
   // talents
   dmgM += 0.06 * tal('brawn') + 0.08 * tal('archmage') + 0.08 * tal('lich');
   armM += 0.08 * tal('hide') + 0.08 * tal('bonearmor'); hpM += 0.04 * tal('hide') + 0.1 * tal('juggernaut') + 0.03 * tal('bonearmor');

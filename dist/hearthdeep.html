@@ -603,8 +603,8 @@ const WEAPONS = {
   dagger: { n: 'Dagger', dmg: 0.6, range: 1.55, arc: 1.4, cd: 0.28, kb: 1.5, crit: 10 },
   spear: { n: 'Spear', dmg: 1.12, range: 3.0, arc: 0.75, cd: 0.56, kb: 3.5 },
   hammer: { n: 'Warhammer', dmg: 1.95, range: 2.25, arc: 2.7, cd: 0.98, kb: 7.5 },
-  bow: { n: 'Longbow', dmg: 0.92, cd: 0.5, ranged: 1, pspd: 20, pierce: 0, size: 0.11, col: 0xf0dcb0 },
-  staff: { n: 'Staff', dmg: 1.08, cd: 0.66, ranged: 1, pspd: 13, pierce: 2, size: 0.24, col: 0xa98cff },
+  bow: { n: 'Longbow', dmg: 0.92, cd: 0.5, ranged: 1, pspd: 20, pierce: 1, size: 0.11, col: 0xf0dcb0 },
+  staff: { n: 'Staff', dmg: 1.2, cd: 0.66, ranged: 1, pspd: 13, pierce: 2, size: 0.24, col: 0xa98cff },
 };
 const ARMOR_BASE = { helm: 4, chest: 8, boots: 3 };
 const SLOTS = ['weapon', 'helm', 'chest', 'boots', 'ring', 'amulet'];
@@ -822,7 +822,7 @@ const CLASSES = {
   ranger: { n: 'Ranger', col: 0x3f6a3a, trim: 0x8a6a4a, weapon: 'bow', aff: ['bow', 'dagger', 'spear'], skills: ['volley', 'dash', 'rain'],
     d: 'Quick feet and a sharp eye. Kills from range and never stands still.', perk: '+5% critical chance, +8% move speed, +10% damage with bows, daggers and spears.' },
   mage: { n: 'Mage', col: 0x4a3a8a, trim: 0xe0aa50, weapon: 'staff', aff: ['staff'], skills: ['nova', 'blink', 'meteor'],
-    d: 'Fire, frost and folded space. Fragile, and terrifying when the cooldowns line up.', perk: '+25% skill damage, +0.6 health per second, +15% damage with staves.' },
+    d: 'Fire, frost and folded space. Fragile, and terrifying when the cooldowns line up.', perk: '+50% skill damage, +0.6 health per second, +25% damage with staves.' },
   necro: { n: 'Necromancer', col: 0x2c3a30, trim: 0xb9e8b0, weapon: 'dagger', aff: ['dagger', 'staff'], skills: ['raise', 'bonespear', 'corpse'],
     d: 'Bone, rot and borrowed soldiers. Never fights alone, and every fallen foe is another weapon.', perk: 'Heal 2% of max health per kill, +6% damage reduction, +12% damage with daggers and staves.' },
 };
@@ -834,12 +834,12 @@ const SKILL_DEFS = {
   volley: { n: 'Volley', cd: 5, d: 'Loose a fan of nine arrows, each dealing 70% damage. Works with any weapon.' },
   dash: { n: 'Shadow Dash', cd: 7, d: 'Dash six paces through foes, striking each for 200% damage. Nothing can hit you mid-dash.' },
   rain: { n: 'Rain of Arrows', cd: 12, d: 'Storm-tipped arrows fall on a target area for two seconds, hitting every foe inside ten times for 45% lightning damage. Lightning on a burning foe overloads.' },
-  nova: { n: 'Ember Nova', cd: 9, d: 'A ring of fire bursts from you for 250% fire damage, hurling foes back and setting them alight. Fire on a chilled foe is a thermal shock.' },
+  nova: { n: 'Ember Nova', cd: 7, d: 'A ring of fire bursts from you for 250% fire damage, hurling foes back and setting them alight. Fire on a chilled foe is a thermal shock.' },
   blink: { n: 'Blink', cd: 6, d: 'Fold space and step up to seven paces away. Frost bursts where you stood: 120% cold damage and a deep chill. Chilling a chilled foe freezes it.' },
-  raise: { n: 'Raise Skeletons', cd: 8, d: 'Two skeletons claw out of the ground and fight beside you for 20 seconds, each hitting for 45% of your damage. Up to four at once.' },
-  bonespear: { n: 'Bone Spear', cd: 4, d: 'Hurl a lance of bone that passes through every foe in a line for 260% damage.' },
+  raise: { n: 'Raise Skeletons', cd: 8, d: 'Two skeletons claw out of the ground and fight beside you for 20 seconds, each hitting for 22% of your damage. Up to four at once.' },
+  bonespear: { n: 'Bone Spear', cd: 4, d: 'Hurl a lance of bone that passes through every foe in a line for 220% damage.' },
   corpse: { n: 'Corpse Explosion', cd: 7, d: 'Every fallen foe within nine paces bursts, dealing 160% damage around itself. The fresher the dead, the more you have to work with.' },
-  meteor: { n: 'Meteor', cd: 11, d: 'Call a falling star onto the target area: 380% fire damage and a burning crater. A critical hit shatters frozen foes.' },
+  meteor: { n: 'Meteor', cd: 8, d: 'Call a falling star onto the target area: 380% fire damage and a burning crater. A critical hit shatters frozen foes.' },
 };
 const SKILL_LVL = [1, 4, 8];
 
@@ -992,7 +992,7 @@ function applyMeta(s) {
   if (C === 'warrior') { hpM += 0.2; s.armor += 6; if (aff) dmgM += 0.1; }
   else if (C === 'ranger') { s.crit += 5; s.move += 8; if (aff) dmgM += 0.1; }
   else if (C === 'necro') { s.dr += 6; if (aff) dmgM += 0.12; }
-  else { s.skillM += 0.25; s.regen += 0.6; if (aff) dmgM += 0.15; }
+  else { s.skillM += 0.5; s.regen += 0.6; if (aff) dmgM += 0.25; }
   // talents
   dmgM += 0.06 * tal('brawn') + 0.08 * tal('archmage') + 0.08 * tal('lich');
   armM += 0.08 * tal('hide') + 0.08 * tal('bonearmor'); hpM += 0.04 * tal('hide') + 0.1 * tal('juggernaut') + 0.03 * tal('bonearmor');
@@ -2672,7 +2672,8 @@ function spawnEnemy(arch, x, z, o = {}) {
   // tuned against a simulated climb: foes take a little longer to kill each depth and hit a
   // little harder, and past depth 25 an extra ramp builds steadily instead of jumping at the start of a cycle
   const ramp = Math.max(0, d - 25) / 25;
-  const hpm = Math.pow(1.135, d - 1) * (1 + ramp * 1.5), dm = Math.pow(1.088, d - 1) * (1 + ramp * 0.8);
+  // gear rarity got stronger (Epic and Legendary especially): foes gain up to 15% health by depth 31 to keep the same pace
+  const hpm = Math.pow(1.135, d - 1) * (1 + ramp * 1.5) * (1 + 0.15 * Math.min(1, (d - 1) / 30)), dm = Math.pow(1.088, d - 1) * (1 + ramp * 0.8);
   const e = {
     id: uid++, arch, ai: A.ai, A, name, x, z, r: A.r, spd: A.spd * rand(0.92, 1.08), hp: A.hp * hpm, dmg: A.dmg * dm, xp: A.xp * (1 + 0.18 * (d - 1)),
     cd: rand(0.4, 1.4), wind: 0, mesh: cr.g, mats: cr.mats, u: cr.u, h: cr.h, strikeT: 0, scale: 1, arm: A.armor || 0, kx: 0, kz: 0, burnT: 0, burnD: 0, chillT: 0, flashT: 0,
@@ -4715,7 +4716,7 @@ function normalizeSave(s) {
   s.stash = (Array.isArray(s.stash) ? s.stash : []).filter(okItem);
   for (const sl of SLOTS) if (s.equip[sl] && !okItem(s.equip[sl])) s.equip[sl] = null;
   for (const it of [...s.inv, ...s.stash, ...Object.values(s.equip)]) if (it && it.sock && !Array.isArray(it.gems)) it.gems = Array(it.sock).fill(null);
-  if (s.rarV !== 2) { // gear from before the rarity rebalance: bring it up to the new rarity strengths
+  if (!(s.rarV >= 2)) { // gear from before the rarity rebalance: bring it up to the new rarity strengths
     const OLD_M = [1, 1.1, 1.22, 1.36, 1.5], seen = new Set();
     const fix = (it) => {
       if (!okItem(it) || seen.has(it) || !RAR[it.rarity]) return; seen.add(it);
@@ -4728,6 +4729,10 @@ function normalizeSave(s) {
     };
     const walk = (o, d) => { if (!o || typeof o !== 'object' || d > 4) return; if (okItem(o)) { fix(o); return; } for (const v of Object.values(o)) walk(v, d + 1); };
     walk(s, 0); s.rarV = 2;
+  }
+  if (!(s.rarV >= 3)) { // staves hit harder now (1.08 -> 1.2 of a sword): bring old staves up to match
+    const seen = new Set(), walk = (o, d) => { if (!o || typeof o !== 'object' || d > 4 || seen.has(o)) return; seen.add(o); if (okItem(o)) { if (o.kind === 'staff' && o.base) o.base *= 1.2 / 1.08; return; } for (const v of Object.values(o)) walk(v, d + 1); };
+    walk(s, 0); s.rarV = 3;
   }
   if (s.cls && !CLASSES[s.cls]) s.cls = null;
   if (!Array.isArray(s.waypoints) || !s.waypoints.length) s.waypoints = [1];
@@ -5347,7 +5352,7 @@ function classSkill(s) {
     }
     case 'bonespear': {
       const t = skillTarget(12); P.face = Math.atan2(t.x - P.x, t.z - P.z);
-      spawnProj({ x: P.x + Math.sin(P.face) * 0.6, z: P.z + Math.cos(P.face) * 0.6, a: P.face, spd: 26, owner: 'p', size: 0.22, col: 0xe8e2c8, pierce: 99, mult: (2.6 + 0.2 * tal('marrow')) * ST.skillM, life: LV.type === 'town' ? 0.5 : 0.9, spear: true });
+      spawnProj({ x: P.x + Math.sin(P.face) * 0.6, z: P.z + Math.cos(P.face) * 0.6, a: P.face, spd: 26, owner: 'p', size: 0.22, col: 0xe8e2c8, pierce: 99, mult: (2.2 + 0.2 * tal('marrow')) * ST.skillM, life: LV.type === 'town' ? 0.5 : 0.9, spear: true });
       P.atkT = Math.max(P.atkT, 0.25); P.swingT = P.swingDur = 0.22; sfx('shoot'); shake(0.15);
       return;
     }
@@ -5497,7 +5502,7 @@ function dismissMinion(m, burstDmg) {
 function clearMinions() { while (minions.length) dismissMinion(minions[0], false); remains.length = 0; if (remainsMesh) remainsMesh.count = 0; }
 function updMinions(dt) {
   if (!minions.length) return;
-  const fight = LV.type === 'dungeon', pct = 0.45 * (1 + 0.2 * tal('gravepact'));
+  const fight = LV.type === 'dungeon', pct = 0.22 * ST.skillM * (1 + 0.2 * tal('gravepact'));
   for (const m of [...minions]) {
     m.t -= dt; m.biteT -= dt; m.scanT -= dt; m.lunge = Math.max(0, m.lunge - dt); m.rise = Math.min(1, m.rise + dt * 2.2);
     if (m.t <= 0 || !fight || P.dead) { dismissMinion(m, true); continue; }

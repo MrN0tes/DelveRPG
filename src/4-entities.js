@@ -126,7 +126,8 @@ function spawnEnemy(arch, x, z, o = {}) {
   // tuned against a simulated climb: foes take a little longer to kill each depth and hit a
   // little harder, and past depth 25 an extra ramp builds steadily instead of jumping at the start of a cycle
   const ramp = Math.max(0, d - 25) / 25;
-  const hpm = Math.pow(1.135, d - 1) * (1 + ramp * 1.5), dm = Math.pow(1.088, d - 1) * (1 + ramp * 0.8);
+  // gear rarity got stronger (Epic and Legendary especially): foes gain up to 15% health by depth 31 to keep the same pace
+  const hpm = Math.pow(1.135, d - 1) * (1 + ramp * 1.5) * (1 + 0.15 * Math.min(1, (d - 1) / 30)), dm = Math.pow(1.088, d - 1) * (1 + ramp * 0.8);
   const e = {
     id: uid++, arch, ai: A.ai, A, name, x, z, r: A.r, spd: A.spd * rand(0.92, 1.08), hp: A.hp * hpm, dmg: A.dmg * dm, xp: A.xp * (1 + 0.18 * (d - 1)),
     cd: rand(0.4, 1.4), wind: 0, mesh: cr.g, mats: cr.mats, u: cr.u, h: cr.h, strikeT: 0, scale: 1, arm: A.armor || 0, kx: 0, kz: 0, burnT: 0, burnD: 0, chillT: 0, flashT: 0,
