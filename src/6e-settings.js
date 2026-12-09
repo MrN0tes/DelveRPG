@@ -43,7 +43,7 @@ function settingsHtml(tab) {
   const row = (t, d, c) => `<div class="row"><div><div class="t">${t}</div>${d ? `<div class="d">${d}</div>` : ''}</div>${c}</div>`;
   if (tab === 'access') {
     return `<div class="rows">${row('Colour palette', 'Rarity colours and the warning colour of enemy attacks. The non-default palettes also letter each item by rarity.', seg('cb', Object.entries(PALETTES).map(([k, p]) => [k, p.n])))}
-      ${row('Interface size', 'Scales the HUD, menus and dialogue.', seg('ui', [[0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Larger']]))}
+      ${row('Interface size', 'Scales the HUD, menus and dialogue.', seg('ui', [[0.8, 'Smallest'], [0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Larger']]))}
       ${row('Reduce motion', 'Turns off screen shake, hit-stop, slow motion, lens kicks and lightning flashes.', seg('motion', [[false, 'Off'], [true, 'On']]))}
       ${row('Screen shake', '', seg('shake', [[true, 'On'], [false, 'Off']]))}
       ${row('Hints', 'First-time tips for new players.', seg('hints', [[true, 'On'], [false, 'Off']]))}

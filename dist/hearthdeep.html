@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Delve RPG</title>
 <meta name="description" content="Delve RPG is a free 3D dungeon crawler that runs in your browser. Four classes, 100 enemy types, bosses every fifth floor, loot, crafting and a home you build from a shack into a keep. No download, no account; works on phones and offline.">
 <!-- Online parties through Firebase (names in Firestore, party rooms in the Realtime Database). This web config is public by design;
@@ -39,7 +39,7 @@
   color-scheme:dark;
 }
 [hidden]{display:none!important}
-html,body{height:100%;margin:0;background:var(--ink);color:var(--fg);overflow:hidden;font-family:var(--f-body);font-size:15px;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--ink);color:var(--fg);overflow:hidden;font-family:var(--f-body);font-size:15px;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
 button{font:inherit;color:inherit}
 button:focus-visible{outline:2px solid var(--brass-2);outline-offset:2px}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;background:var(--ink)}
@@ -382,6 +382,55 @@ body.calm *,body.calm *::before,body.calm *::after{animation-duration:.001s!impo
   .hud-tc{top:calc(8px + env(safe-area-inset-top,0px))}
   #toasts{top:calc(60px + env(safe-area-inset-top,0px))}
   body.touch #actionBar{display:none}
+}
+/* phones: smaller HUD and touch controls (sideways = short screen, upright = narrow screen) */
+@media (orientation:landscape) and (max-height:500px){
+  .hud-tl{top:calc(6px + env(safe-area-inset-top,0px));width:min(210px,32vw);gap:4px}
+  .hud-tr{top:calc(6px + env(safe-area-inset-top,0px))}
+  .who{font-size:15px}
+  .bar{height:13px}.bar span{font-size:9px}.bar.xp{height:4px}
+  .purse{font-size:11px;gap:8px}
+  .buff,.chip{font-size:9px;padding:3px 6px}
+  #hLoc{font-size:16px}#hObj{font-size:11px}#bossName{font-size:14px}
+  #board{width:170px;padding:5px 8px 6px}#boardHead{font-size:10px}#boardList li{font-size:12px}#boardList li b{font-size:11px}
+  #stick{width:96px;height:96px;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  #knob{width:40px;height:40px;margin:-20px 0 0 -20px}
+  .tb{font-size:9px}.tb svg{width:19px;height:19px}.tb b{font-size:9px}.tb.sk i{font-size:8px;bottom:-12px}
+  #tAtk{width:62px;height:62px;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  #tDodge{width:44px;height:44px;right:calc(88px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+  .tb.sk{width:44px;height:44px}
+  #tS1{right:calc(92px + env(safe-area-inset-right,0px));bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+  #tS2{right:calc(52px + env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+  #tS3{right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  #tUse{width:44px;height:44px;right:calc(142px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+  .util{left:calc(122px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));gap:6px}
+  .util .tb{width:40px;height:40px;font-size:9px}
+  .card>header{padding:6px 12px;gap:6px 10px}.card h2{font-size:18px}.card h2 small{font-size:11px}
+  .tab,.x{padding:4px 9px;font-size:13px}#pBody{padding:10px}
+  .over{place-items:start center}#title .over-in{gap:10px}.logo{font-size:40px}
+  .slots{gap:5px}.slotb{padding:6px 14px}.menu .btn{font-size:15px;padding:7px 16px}
+}
+/* keyboard and mouse help means nothing on a phone or tablet */
+@media (hover:none) and (pointer:coarse){#keyList{display:none}}
+@media (orientation:portrait) and (max-width:500px){
+  .hud-tl{width:min(230px,58vw);gap:4px}
+  .who{font-size:16px}
+  .bar{height:14px}.bar span{font-size:10px}.bar.xp{height:5px}
+  .purse{font-size:12px;gap:8px}
+  .buff,.chip{font-size:10px;padding:4px 6px}
+  #board{width:190px}#boardList li{font-size:13px}#boardList li b{font-size:12px}
+  #stick{width:108px;height:108px;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+  #knob{width:46px;height:46px;margin:-23px 0 0 -23px}
+  .tb svg{width:21px;height:21px}
+  #tAtk{width:72px;height:72px;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+  #tDodge{width:48px;height:48px;right:calc(104px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  .tb.sk{width:48px;height:48px}
+  #tS1{right:calc(108px + env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+  #tS2{right:calc(74px + env(safe-area-inset-right,0px));bottom:calc(126px + env(safe-area-inset-bottom,0px))}
+  #tS3{right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px))}
+  #tUse{width:50px;height:50px;right:calc(18px + env(safe-area-inset-right,0px))}
+  .util{left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(140px + env(safe-area-inset-bottom,0px));gap:6px}
+  .util .tb{width:44px;height:44px}
 }
 </style>
 <style>
@@ -6889,7 +6938,7 @@ function settingsHtml(tab) {
   const row = (t, d, c) => `<div class="row"><div><div class="t">${t}</div>${d ? `<div class="d">${d}</div>` : ''}</div>${c}</div>`;
   if (tab === 'access') {
     return `<div class="rows">${row('Colour palette', 'Rarity colours and the warning colour of enemy attacks. The non-default palettes also letter each item by rarity.', seg('cb', Object.entries(PALETTES).map(([k, p]) => [k, p.n])))}
-      ${row('Interface size', 'Scales the HUD, menus and dialogue.', seg('ui', [[0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Larger']]))}
+      ${row('Interface size', 'Scales the HUD, menus and dialogue.', seg('ui', [[0.8, 'Smallest'], [0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Larger']]))}
       ${row('Reduce motion', 'Turns off screen shake, hit-stop, slow motion, lens kicks and lightning flashes.', seg('motion', [[false, 'Off'], [true, 'On']]))}
       ${row('Screen shake', '', seg('shake', [[true, 'On'], [false, 'Off']]))}
       ${row('Hints', 'First-time tips for new players.', seg('hints', [[true, 'On'], [false, 'Off']]))}
@@ -7754,6 +7803,8 @@ window.addEventListener('pointermove', (ev) => {
   if (SET.cam !== 'top' && !isPaused() && started) lookBy(ev.movementX || 0, ev.movementY || 0);
 });
 canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+// iPhone Safari ignores user-scalable=no: stop pinch zoom, which would leave the whole game zoomed in.
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (ev) => ev.preventDefault());
 function setTouchMode(on) {
   if (touchMode === on) return;
   touchMode = on; document.body.classList.toggle("touch", on);
@@ -7763,14 +7814,14 @@ function setTouchMode(on) {
 }
 (function stickSetup() {
   const el = $('#stick'), knob = $('#knob');
-  let id = null, cx = 0, cy = 0;
+  let id = null, cx = 0, cy = 0, rad = 46; // rad: how far the knob travels, kept in step with the stick's size on screen
   const set = (x, y) => {
-    let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy), m = 46;
+    let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy), m = rad;
     if (l > m) { dx *= m / l; dy *= m / l; }
     knob.style.transform = `translate(${dx}px,${dy}px)`;
     stick.x = dx / m; stick.y = dy / m;
   };
-  el.addEventListener('pointerdown', (ev) => { id = ev.pointerId; el.setPointerCapture(id); const r = el.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; set(ev.clientX, ev.clientY); });
+  el.addEventListener('pointerdown', (ev) => { id = ev.pointerId; el.setPointerCapture(id); const r = el.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; rad = r.width * 0.36; set(ev.clientX, ev.clientY); });
   el.addEventListener('pointermove', (ev) => { if (ev.pointerId === id) set(ev.clientX, ev.clientY); });
   const end = (ev) => { if (ev.pointerId !== id) return; id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);

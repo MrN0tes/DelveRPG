@@ -56,6 +56,8 @@ window.addEventListener('pointermove', (ev) => {
   if (SET.cam !== 'top' && !isPaused() && started) lookBy(ev.movementX || 0, ev.movementY || 0);
 });
 canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+// iPhone Safari ignores user-scalable=no: stop pinch zoom, which would leave the whole game zoomed in.
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (ev) => ev.preventDefault());
 function setTouchMode(on) {
   if (touchMode === on) return;
   touchMode = on; document.body.classList.toggle("touch", on);
@@ -65,14 +67,14 @@ function setTouchMode(on) {
 }
 (function stickSetup() {
   const el = $('#stick'), knob = $('#knob');
-  let id = null, cx = 0, cy = 0;
+  let id = null, cx = 0, cy = 0, rad = 46; // rad: how far the knob travels, kept in step with the stick's size on screen
   const set = (x, y) => {
-    let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy), m = 46;
+    let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy), m = rad;
     if (l > m) { dx *= m / l; dy *= m / l; }
     knob.style.transform = `translate(${dx}px,${dy}px)`;
     stick.x = dx / m; stick.y = dy / m;
   };
-  el.addEventListener('pointerdown', (ev) => { id = ev.pointerId; el.setPointerCapture(id); const r = el.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; set(ev.clientX, ev.clientY); });
+  el.addEventListener('pointerdown', (ev) => { id = ev.pointerId; el.setPointerCapture(id); const r = el.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; rad = r.width * 0.36; set(ev.clientX, ev.clientY); });
   el.addEventListener('pointermove', (ev) => { if (ev.pointerId === id) set(ev.clientX, ev.clientY); });
   const end = (ev) => { if (ev.pointerId !== id) return; id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);

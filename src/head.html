@@ -38,7 +38,7 @@
   color-scheme:dark;
 }
 [hidden]{display:none!important}
-html,body{height:100%;margin:0;background:var(--ink);color:var(--fg);overflow:hidden;font-family:var(--f-body);font-size:15px;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--ink);color:var(--fg);overflow:hidden;font-family:var(--f-body);font-size:15px;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
 button{font:inherit;color:inherit}
 button:focus-visible{outline:2px solid var(--brass-2);outline-offset:2px}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;background:var(--ink)}
@@ -381,6 +381,55 @@ body.calm *,body.calm *::before,body.calm *::after{animation-duration:.001s!impo
   .hud-tc{top:calc(8px + env(safe-area-inset-top,0px))}
   #toasts{top:calc(60px + env(safe-area-inset-top,0px))}
   body.touch #actionBar{display:none}
+}
+/* phones: smaller HUD and touch controls (sideways = short screen, upright = narrow screen) */
+@media (orientation:landscape) and (max-height:500px){
+  .hud-tl{top:calc(6px + env(safe-area-inset-top,0px));width:min(210px,32vw);gap:4px}
+  .hud-tr{top:calc(6px + env(safe-area-inset-top,0px))}
+  .who{font-size:15px}
+  .bar{height:13px}.bar span{font-size:9px}.bar.xp{height:4px}
+  .purse{font-size:11px;gap:8px}
+  .buff,.chip{font-size:9px;padding:3px 6px}
+  #hLoc{font-size:16px}#hObj{font-size:11px}#bossName{font-size:14px}
+  #board{width:170px;padding:5px 8px 6px}#boardHead{font-size:10px}#boardList li{font-size:12px}#boardList li b{font-size:11px}
+  #stick{width:96px;height:96px;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  #knob{width:40px;height:40px;margin:-20px 0 0 -20px}
+  .tb{font-size:9px}.tb svg{width:19px;height:19px}.tb b{font-size:9px}.tb.sk i{font-size:8px;bottom:-12px}
+  #tAtk{width:62px;height:62px;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  #tDodge{width:44px;height:44px;right:calc(88px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+  .tb.sk{width:44px;height:44px}
+  #tS1{right:calc(92px + env(safe-area-inset-right,0px));bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+  #tS2{right:calc(52px + env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+  #tS3{right:calc(8px + env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  #tUse{width:44px;height:44px;right:calc(142px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+  .util{left:calc(122px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));gap:6px}
+  .util .tb{width:40px;height:40px;font-size:9px}
+  .card>header{padding:6px 12px;gap:6px 10px}.card h2{font-size:18px}.card h2 small{font-size:11px}
+  .tab,.x{padding:4px 9px;font-size:13px}#pBody{padding:10px}
+  .over{place-items:start center}#title .over-in{gap:10px}.logo{font-size:40px}
+  .slots{gap:5px}.slotb{padding:6px 14px}.menu .btn{font-size:15px;padding:7px 16px}
+}
+/* keyboard and mouse help means nothing on a phone or tablet */
+@media (hover:none) and (pointer:coarse){#keyList{display:none}}
+@media (orientation:portrait) and (max-width:500px){
+  .hud-tl{width:min(230px,58vw);gap:4px}
+  .who{font-size:16px}
+  .bar{height:14px}.bar span{font-size:10px}.bar.xp{height:5px}
+  .purse{font-size:12px;gap:8px}
+  .buff,.chip{font-size:10px;padding:4px 6px}
+  #board{width:190px}#boardList li{font-size:13px}#boardList li b{font-size:12px}
+  #stick{width:108px;height:108px;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+  #knob{width:46px;height:46px;margin:-23px 0 0 -23px}
+  .tb svg{width:21px;height:21px}
+  #tAtk{width:72px;height:72px;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+  #tDodge{width:48px;height:48px;right:calc(104px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  .tb.sk{width:48px;height:48px}
+  #tS1{right:calc(108px + env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+  #tS2{right:calc(74px + env(safe-area-inset-right,0px));bottom:calc(126px + env(safe-area-inset-bottom,0px))}
+  #tS3{right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(108px + env(safe-area-inset-bottom,0px))}
+  #tUse{width:50px;height:50px;right:calc(18px + env(safe-area-inset-right,0px))}
+  .util{left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(140px + env(safe-area-inset-bottom,0px));gap:6px}
+  .util .tb{width:44px;height:44px}
 }
 </style>
 <style>
