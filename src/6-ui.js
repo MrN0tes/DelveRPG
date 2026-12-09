@@ -269,6 +269,7 @@ function renderPanel() {
     case 'settings': {
       title = 'Settings'; sub = 'Saved in this browser · difficulty and loot filter are per hero';
       tabs = [['game', 'Game'], ['access', 'Accessibility'], ['keys', 'Controls']];
+      if (TOUCH_ONLY) { tabs.pop(); if (p.tab === 'keys') p.tab = 'game'; } // no keys to rebind on a phone or tablet
       body = settingsHtml(p.tab);
       break;
     }
