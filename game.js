@@ -6660,8 +6660,8 @@ function serverDraw() {
   if (!ONLINE.ready) { el.innerHTML = `<p class="hint">${ONLINE.failed ? 'The servers could not be reached. Check your connection and try again.' : 'Connecting to the servers…'}</p>`; return; }
   el.innerHTML = SERVERS.map((sv) => {
     const [code, n] = sv, c = PICK.counts[code], mine = ONLINE.code === code && !!ONLINE.party, full = c !== undefined && c >= SERVER_MAX && !mine, fits = serverFits(code);
-    const note = !fits ? `${serverLevels(sv)} · you are level ${S.level}` : mine ? 'You are here' : PICK.busy === code ? 'Joining…' : full ? 'Full' : ''; // the count is already in the title
-    return `<button class="btn${mine ? '' : ' ghost'} slotb" type="button" data-srv="${code}"${full || !fits || PICK.busy ? ' disabled' : ''}><b>${esc(n)} (${c === undefined ? '…' : Math.min(c, SERVER_MAX)}/${SERVER_MAX})</b><span>${fits ? serverLevels(sv) + (note ? ' · ' + note : '') : note}</span></button>`;
+    const note = !fits ? '' : mine ? 'You are here' : PICK.busy === code ? 'Joining…' : full ? 'Full' : ''; // the count is already in the title
+    return `<button class="btn${mine ? '' : ' ghost'} slotb" type="button" data-srv="${code}"${full || !fits || PICK.busy ? ' disabled' : ''}><b>${esc(n)} (${c === undefined ? '…' : Math.min(c, SERVER_MAX)}/${SERVER_MAX})</b><span>${serverLevels(sv) + (note ? ' · ' + note : '')}</span></button>`;
   }).join('');
 }
 async function serverChoose(code) {
