@@ -25,7 +25,16 @@ npm run ios:open     # opens Xcode (Mac only)
 - The service worker is not used in the app. Files are served from inside the app bundle.
 - `.github/workflows/ios.yml` compiles the project for the simulator on a GitHub Mac whenever `src/` or `ios/` changes.
 
-## Shipping it (needs a Mac or a cloud Mac)
+## Sending a build to TestFlight (no Mac needed)
+
+1. On GitHub, open **Actions → Send to TestFlight → Run workflow**.
+2. Type the version players will see (1.0 for the first release; raise it, e.g. 1.1, once a version is live) and press **Run workflow**.
+3. About 15-25 minutes later the build appears in App Store Connect under TestFlight, and in the TestFlight app on testers' phones.
+
+It uses four repository secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the whole .p8 file) and `APPLE_TEAM_ID`.
+The key needs Admin access so Xcode can create the signing certificates itself. The build number is the run number, so it always goes up.
+
+## Shipping it by hand (needs a Mac)
 
 1. Join the Apple Developer Program ($99/year).
 2. In Xcode, open App → Signing & Capabilities and pick your team.
