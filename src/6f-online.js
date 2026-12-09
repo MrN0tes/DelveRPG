@@ -321,7 +321,8 @@ function onlineAct(d) {
   }
 }
 
-// ---- server leaderboard: everyone on your server, highest level first (Tab, or tap its header, to show or hide) ----
+// ---- server leaderboard: everyone on your server, highest level first. Only its key (Tab by default) shows or hides it;
+// touch screens have no key for it, so there it always stays open ----
 let boardHtml = '', boardT = 0;
 function toggleBoard() {
   if (!ONLINE.party) { toast('Join a server to see its leaderboard.', '#9fd8ff'); return; }
@@ -340,7 +341,7 @@ function updBoard(dt, force) {
   const html = `${open}|${serverName(ONLINE.code)}|${rows.length}|${list}`;
   if (html === boardHtml && !el.hidden) return; boardHtml = html;
   el.hidden = false; el.classList.toggle('shut', !open);
-  const head = $('#boardHead'); head.textContent = serverName(ONLINE.code); head.title = `Show or hide (${keyLabel(KB.board)})`; head.setAttribute('aria-expanded', String(open));
+  const head = $('#boardHead'); head.textContent = serverName(ONLINE.code);
   $('#boardList').innerHTML = list;
   const tr = el.parentElement.getBoundingClientRect(); $('#toasts').style.top = Math.round(tr.bottom + 10) + 'px'; // keep toasts clear of the board
 }

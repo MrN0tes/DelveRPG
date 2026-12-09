@@ -166,7 +166,6 @@ $('#title').addEventListener('click', (ev) => {
 });
 function toggleMute() { muted = !muted; $('#btnMute').textContent = muted ? 'Sound off' : 'Sound on'; if (!muted) { audio(); sfx('coin'); } }
 $('#btnMute').addEventListener('click', toggleMute);
-$('#boardHead').addEventListener('click', (ev) => { ev.currentTarget.blur(); toggleBoard(); });
 $('#btnMenu').addEventListener('click', showTitle);
 $('#btnRevive').addEventListener('click', () => { $('#death').hidden = true; P.dead = false; returnToTown(true); });
 function refreshKeyList() {
