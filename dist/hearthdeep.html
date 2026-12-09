@@ -7155,7 +7155,7 @@ document.addEventListener('click', (ev) => {
 // each server is for a band of levels, so nobody gets carried by far stronger players: [code, name, lowest level, highest level]
 const SERVERS = [['srv01', 'Server1', 0, 15], ['srv02', 'Server2', 16, 30], ['srv03', 'Server3', 31, Infinity]], SERVER_MAX = 8;
 const serverFits = (code, lvl = S.level) => { const s = SERVERS.find((q) => q[0] === code); return !s || (lvl >= s[2] && lvl <= s[3]); };
-const serverLevels = (s) => (s[3] === Infinity ? `Level ${s[2]}+` : `Levels ${s[2]}–${s[3]}`);
+const serverLevels = (s) => (s[3] === Infinity ? `Lv ${s[2]}+` : `Lv ${s[2]}-${s[3]}`);
 const serverName = (code) => (SERVERS.find((s) => s[0] === code) || [])[1] || String(code).toUpperCase();
 const PICK = { on: false, counts: {}, off: [], busy: '', then: null };
 function serverPick(then) { // then: what to do once on a server (or at once, where this copy has no online play)
@@ -7181,7 +7181,7 @@ function serverDraw() {
 }
 async function serverChoose(code) {
   if (ONLINE.code === code && ONLINE.party) { serverJoined(); return; }
-  if (!serverFits(code)) { toast(`${serverName(code)} is for ${serverLevels(SERVERS.find((s) => s[0] === code)).toLowerCase()}.`, 'var(--bad)'); return; }
+  if (!serverFits(code)) { toast(`${serverName(code)} is for ${serverLevels(SERVERS.find((s) => s[0] === code))}.`, 'var(--bad)'); return; }
   PICK.busy = code; serverDraw();
   await partyJoin(code);
   PICK.busy = '';
