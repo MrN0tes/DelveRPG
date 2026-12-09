@@ -163,6 +163,10 @@ function spawnEnemy(arch, x, z, o = {}) {
     const lap = Math.floor((d - 1) / (5 * BIOMES.length)); // how many times this biome has come round
     e.boss = 1; e.name = B.boss.name + (lap ? ' ' + roman(lap + 1) : '');
     e.hp = 950 * hpm; e.dmg = 15 * dm; e.xp = 400 * (1 + 0.2 * d); e.scale = 2.4; e.r = 1.25; e.spd = 2.6; e.arm = 0.1;
+    // tuned against simulated boss fights: early bosses were over in seconds, late ones could kill in one hit.
+    // Bosses up to depth 25 get more health and hit harder; past depth 26 their damage eases off so one slam cannot fell a geared hero.
+    const early = Math.max(0, Math.min(1, (32 - d) / 7)), late = Math.max(0, Math.min(1, (d - 26) / 14));
+    e.hp *= 1 + 0.4 * early; e.dmg *= (1 + 0.2 * early) * (1 - 0.5 * late);
     e.patterns = B.boss.patterns; e.patT = 2; e.color = B.boss.color;
     e.mats[0].emissive.setHex(B.boss.color).multiplyScalar(0.25);
     bossDress(bc.g, B.id, bc.h);
