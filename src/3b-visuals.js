@@ -222,7 +222,7 @@ function updTorchLights(dt) {
   torchT -= dt;
   if (torchT <= 0) {
     torchT = 0.3;
-    const near = LV.torchSpots.map((s) => [s, (s.x - P.x) ** 2 + (s.z - P.z) ** 2]).filter((q) => q[1] < 220).sort((a, b) => a[1] - b[1]);
+    const vx = viewX(), vz = viewZ(), near = LV.torchSpots.map((s) => [s, (s.x - vx) ** 2 + (s.z - vz) ** 2]).filter((q) => q[1] < 220).sort((a, b) => a[1] - b[1]);
     torchPool.forEach((l, i) => { const s = near[i] && near[i][0]; l.userData.spot = i < Q.pool ? s : null; if (s) l.position.set(s.x - s.ox * 0.3, s.y, s.z - s.oz * 0.3); });
   }
   const col = biomeOf(LV.depth).torch;

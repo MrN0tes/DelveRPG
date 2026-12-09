@@ -354,17 +354,17 @@ function camBlocked(x, y, z) {
 }
 const camProbe = { x: 0, z: 0, r: 0.3 };
 function placeCamera(dt, snap) {
-  const mode = SET.cam;
+  const mode = SET.cam, vx = viewX(), vz = viewZ(); // you, or the player you are spectating
   camera.position.sub(shakeOff); shakeOff.set(0, 0, 0);
   if (mode === 'top') {
     const k = snap ? 1 : 1 - Math.exp(-dt * 7);
-    camera.position.x = lerp(camera.position.x, P.x + CAM_OFF.x * camZoom, k);
+    camera.position.x = lerp(camera.position.x, vx + CAM_OFF.x * camZoom, k);
     camera.position.y = lerp(camera.position.y, CAM_OFF.y * camZoom, k);
-    camera.position.z = lerp(camera.position.z, P.z + CAM_OFF.z * camZoom, k);
+    camera.position.z = lerp(camera.position.z, vz + CAM_OFF.z * camZoom, k);
     camera.lookAt(camera.position.x - CAM_OFF.x * camZoom, 0.6, camera.position.z - CAM_OFF.z * camZoom);
     return;
   }
-  if (lockT && lockT.mesh) { // lock-on swings the view onto the target and keeps it framed
+  if (lockT && lockT.mesh && !SPEC.peer) { // lock-on swings the view onto the target and keeps it framed
     const k = snap ? 1 : 1 - Math.exp(-dt * 8), dist = Math.hypot(lockT.x - P.x, lockT.z - P.z);
     CAM.yaw += angDiff(Math.atan2(lockT.x - P.x, lockT.z - P.z), CAM.yaw) * k;
     const tp = mode === 'first' ? Math.atan2(1.58 - lockT.h * lockT.scale * 0.6, Math.max(0.5, dist)) : clamp(0.42 - dist * 0.02, 0.18, 0.42);
@@ -373,12 +373,12 @@ function placeCamera(dt, snap) {
   _ce.set(-CAM.pitch, CAM.yaw + Math.PI, 0); camera.quaternion.setFromEuler(_ce);
   if (mode === 'first') {
     CAM.bob += dt * (Math.hypot(P.mx || 0, P.mz || 0) > 0.1 ? 11 : 0);
-    camera.position.set(P.x, 1.58 + Math.sin(CAM.bob) * 0.035, P.z);
+    camera.position.set(vx, 1.58 + Math.sin(CAM.bob) * 0.035, vz);
     return;
   }
   // third person: follow a little behind the delver, pull in when a wall sits between shoulder and camera
   const fk = snap ? 1 : 1 - Math.exp(-dt * 14);
-  CAM.fx = snap || CAM.fx === undefined ? P.x : lerp(CAM.fx, P.x, fk); CAM.fz = snap || CAM.fz === undefined ? P.z : lerp(CAM.fz, P.z, fk);
+  CAM.fx = snap || CAM.fx === undefined ? vx : lerp(CAM.fx, vx, fk); CAM.fz = snap || CAM.fz === undefined ? vz : lerp(CAM.fz, vz, fk);
   const hx = CAM.fx, hy = 1.65, hz = CAM.fz;
   _cv.set(0.55, 0.15, 1).applyQuaternion(camera.quaternion);
   let d = CAM.dist;
@@ -489,9 +489,9 @@ function updPlayer(dt) {
   else P.hp = ST.maxHp;
   animateHero(dt, moving);
   // the lantern sits above and behind the delver so it lights the way ahead without glaring off their own armour
-  const bk = SET.cam === 'first' ? 0.9 : 0.5, ta = SET.cam === 'top' ? Math.PI : P.face;
-  torch.position.set(P.x - Math.sin(ta) * bk, SET.cam === 'top' ? 5.2 : SET.cam === 'third' ? 3.0 : 2.6, P.z - Math.cos(ta) * bk);
-  if (LV.type === 'dungeon') { sun.position.set(P.x - 6, 20, P.z + 8); sun.target.position.set(P.x, 0, P.z); }
+  const bk = SET.cam === 'first' ? 0.9 : 0.5, ta = SET.cam === 'top' ? Math.PI : P.face, lx = viewX(), lz = viewZ(); // the light goes where the camera looks
+  torch.position.set(lx - Math.sin(ta) * bk, SET.cam === 'top' ? 5.2 : SET.cam === 'third' ? 3.0 : 2.6, lz - Math.cos(ta) * bk);
+  if (LV.type === 'dungeon') { sun.position.set(lx - 6, 20, lz + 8); sun.target.position.set(lx, 0, lz); }
 }
 function animateHero(dt, moving) {
   const w = curWeapon(), u = P.u;

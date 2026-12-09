@@ -1769,7 +1769,7 @@ function updTorchLights(dt) {
   torchT -= dt;
   if (torchT <= 0) {
     torchT = 0.3;
-    const near = LV.torchSpots.map((s) => [s, (s.x - P.x) ** 2 + (s.z - P.z) ** 2]).filter((q) => q[1] < 220).sort((a, b) => a[1] - b[1]);
+    const vx = viewX(), vz = viewZ(), near = LV.torchSpots.map((s) => [s, (s.x - vx) ** 2 + (s.z - vz) ** 2]).filter((q) => q[1] < 220).sort((a, b) => a[1] - b[1]);
     torchPool.forEach((l, i) => { const s = near[i] && near[i][0]; l.userData.spot = i < Q.pool ? s : null; if (s) l.position.set(s.x - s.ox * 0.3, s.y, s.z - s.oz * 0.3); });
   }
   const col = biomeOf(LV.depth).torch;
@@ -3953,17 +3953,17 @@ function camBlocked(x, y, z) {
 }
 const camProbe = { x: 0, z: 0, r: 0.3 };
 function placeCamera(dt, snap) {
-  const mode = SET.cam;
+  const mode = SET.cam, vx = viewX(), vz = viewZ(); // you, or the player you are spectating
   camera.position.sub(shakeOff); shakeOff.set(0, 0, 0);
   if (mode === 'top') {
     const k = snap ? 1 : 1 - Math.exp(-dt * 7);
-    camera.position.x = lerp(camera.position.x, P.x + CAM_OFF.x * camZoom, k);
+    camera.position.x = lerp(camera.position.x, vx + CAM_OFF.x * camZoom, k);
     camera.position.y = lerp(camera.position.y, CAM_OFF.y * camZoom, k);
-    camera.position.z = lerp(camera.position.z, P.z + CAM_OFF.z * camZoom, k);
+    camera.position.z = lerp(camera.position.z, vz + CAM_OFF.z * camZoom, k);
     camera.lookAt(camera.position.x - CAM_OFF.x * camZoom, 0.6, camera.position.z - CAM_OFF.z * camZoom);
     return;
   }
-  if (lockT && lockT.mesh) { // lock-on swings the view onto the target and keeps it framed
+  if (lockT && lockT.mesh && !SPEC.peer) { // lock-on swings the view onto the target and keeps it framed
     const k = snap ? 1 : 1 - Math.exp(-dt * 8), dist = Math.hypot(lockT.x - P.x, lockT.z - P.z);
     CAM.yaw += angDiff(Math.atan2(lockT.x - P.x, lockT.z - P.z), CAM.yaw) * k;
     const tp = mode === 'first' ? Math.atan2(1.58 - lockT.h * lockT.scale * 0.6, Math.max(0.5, dist)) : clamp(0.42 - dist * 0.02, 0.18, 0.42);
@@ -3972,12 +3972,12 @@ function placeCamera(dt, snap) {
   _ce.set(-CAM.pitch, CAM.yaw + Math.PI, 0); camera.quaternion.setFromEuler(_ce);
   if (mode === 'first') {
     CAM.bob += dt * (Math.hypot(P.mx || 0, P.mz || 0) > 0.1 ? 11 : 0);
-    camera.position.set(P.x, 1.58 + Math.sin(CAM.bob) * 0.035, P.z);
+    camera.position.set(vx, 1.58 + Math.sin(CAM.bob) * 0.035, vz);
     return;
   }
   // third person: follow a little behind the delver, pull in when a wall sits between shoulder and camera
   const fk = snap ? 1 : 1 - Math.exp(-dt * 14);
-  CAM.fx = snap || CAM.fx === undefined ? P.x : lerp(CAM.fx, P.x, fk); CAM.fz = snap || CAM.fz === undefined ? P.z : lerp(CAM.fz, P.z, fk);
+  CAM.fx = snap || CAM.fx === undefined ? vx : lerp(CAM.fx, vx, fk); CAM.fz = snap || CAM.fz === undefined ? vz : lerp(CAM.fz, vz, fk);
   const hx = CAM.fx, hy = 1.65, hz = CAM.fz;
   _cv.set(0.55, 0.15, 1).applyQuaternion(camera.quaternion);
   let d = CAM.dist;
@@ -4088,9 +4088,9 @@ function updPlayer(dt) {
   else P.hp = ST.maxHp;
   animateHero(dt, moving);
   // the lantern sits above and behind the delver so it lights the way ahead without glaring off their own armour
-  const bk = SET.cam === 'first' ? 0.9 : 0.5, ta = SET.cam === 'top' ? Math.PI : P.face;
-  torch.position.set(P.x - Math.sin(ta) * bk, SET.cam === 'top' ? 5.2 : SET.cam === 'third' ? 3.0 : 2.6, P.z - Math.cos(ta) * bk);
-  if (LV.type === 'dungeon') { sun.position.set(P.x - 6, 20, P.z + 8); sun.target.position.set(P.x, 0, P.z); }
+  const bk = SET.cam === 'first' ? 0.9 : 0.5, ta = SET.cam === 'top' ? Math.PI : P.face, lx = viewX(), lz = viewZ(); // the light goes where the camera looks
+  torch.position.set(lx - Math.sin(ta) * bk, SET.cam === 'top' ? 5.2 : SET.cam === 'third' ? 3.0 : 2.6, lz - Math.cos(ta) * bk);
+  if (LV.type === 'dungeon') { sun.position.set(lx - 6, 20, lz + 8); sun.target.position.set(lx, 0, lz); }
 }
 function animateHero(dt, moving) {
   const w = curWeapon(), u = P.u;
@@ -6679,7 +6679,7 @@ document.addEventListener('click', (ev) => {
   serverChoose(b.dataset.srv);
 });
 
-function onlineTick(dt) { updBoard(dt); serverOutgrown(); if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
+function onlineTick(dt) { updBoard(dt); updSpectate(dt); serverOutgrown(); if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
 // levelled past your server's band: once back in town you leave it and return to the main menu to pick the next one
 function serverOutgrown() {
   if (!ONLINE.party || serverFits(ONLINE.code) || !LV || LV.type !== 'town' || P.dead || !started || isPaused()) return;
@@ -6750,11 +6750,11 @@ function updBoard(dt, force) {
   if (!force && (boardT -= dt) > 0) return; boardT = 0.4;
   const R = ONLINE.party, show = !!R && started && $('#title').hidden;
   if (!show) { if (!el.hidden) { el.hidden = true; boardHtml = ''; $('#toasts').style.top = ''; } return; }
-  const rows = [{ nm: ONLINE.name || 'You', lvl: S.level || 1, me: 1 }];
-  for (const p of ONLINE.peers) rows.push({ nm: peerName(p), lvl: Math.max(1, Math.floor(+(p.presence || {}).lvl) || 1) });
+  const rows = [{ nm: ONLINE.name || 'You', lvl: S.level || 1, me: 1, peer: '' }];
+  for (const p of ONLINE.peers) rows.push({ nm: peerName(p), lvl: Math.max(1, Math.floor(+(p.presence || {}).lvl) || 1), peer: p.peer });
   rows.sort((a, b) => b.lvl - a.lvl || a.nm.localeCompare(b.nm));
   const open = boardOpen, MAX = 10;
-  const list = rows.slice(0, MAX).map((r) => `<li${r.me ? ' class="me"' : ''}><span>${esc(r.nm)}</span><b>Lv ${r.lvl}</b></li>`).join('') + (rows.length > MAX ? `<li class="more">and ${rows.length - MAX} more</li>` : '');
+  const list = rows.slice(0, MAX).map((r) => `<li class="${r.me ? 'me' : ''}${r.peer && r.peer === SPEC.peer ? ' watch' : ''}" data-peer="${esc(r.peer)}"><span>${esc(r.nm)}</span><b>Lv ${r.lvl}</b></li>`).join('') + (rows.length > MAX ? `<li class="more">and ${rows.length - MAX} more</li>` : '');
   const html = `${open}|${serverName(ONLINE.code)}|${rows.length}|${list}`;
   if (html === boardHtml && !el.hidden) return; boardHtml = html;
   el.hidden = false; el.classList.toggle('shut', !open);
@@ -6762,6 +6762,38 @@ function updBoard(dt, force) {
   $('#boardList').innerHTML = list;
   const tr = el.parentElement.getBoundingClientRect(); $('#toasts').style.top = Math.round(tr.bottom + 10) + 'px'; // keep toasts clear of the board
 }
+
+// ---- spectating: click a name on the server leaderboard to watch that player. Only players in the same place as you
+// (town, or the same delve floor) can be watched, as only their world is loaded here. Move, attack or roll to stop. ----
+const SPEC = { peer: null, nm: '' };
+const specAvatar = () => (SPEC.peer && ONLINE.avatars.get(SPEC.peer)) || null;
+function viewX() { const A = specAvatar(); return A ? A.x : P.x; }
+function viewZ() { const A = specAvatar(); return A ? A.z : P.z; }
+function specStop(why) {
+  if (!SPEC.peer) return;
+  SPEC.peer = null; SPEC.nm = ''; $('#specNote').hidden = true; boardHtml = ''; updBoard(0, true);
+  if (why) toast(why, '#9fd8ff');
+}
+function specStart(peer) {
+  if (!peer || peer === SPEC.peer) { specStop(); return; } // your own name, or the one you already watch, stops watching
+  const p = ONLINE.peers.find((q) => q.peer === peer); if (!p) return;
+  const q = p.presence || {}, nm = peerName(p);
+  if (P.dead) return;
+  if (!q.sc || q.sc !== partyScene() || !ONLINE.avatars.get(peer)) {
+    const where = q.sc === 'town' ? 'in town' : String(q.sc || '').startsWith('pit') ? 'in the Pit' : String(q.sc || '').startsWith('rift') ? 'in a Rift' : 'in a delve';
+    toast(`${nm} is ${where}. You can only watch players who are in the same place as you.`, '#9fd8ff'); return;
+  }
+  SPEC.peer = peer; SPEC.nm = nm; SPEC.t = 0.3; boardHtml = ''; updBoard(0, true);
+  const n = $('#specNote'); n.textContent = `Watching ${nm} · move to stop`; n.hidden = false;
+}
+function updSpectate(dt) {
+  if (!SPEC.peer) return;
+  if ((SPEC.t -= dt) > 0) return; // ignore the click that started it
+  const A = specAvatar();
+  if (!ONLINE.party || !A || P.dead || !started) { specStop(A || !ONLINE.party ? '' : `${SPEC.nm} left the area.`); return; }
+  if (Math.hypot(P.mx || 0, P.mz || 0) > 0.1 || P.swingT > 0 || P.dodgeT > 0) specStop();
+}
+$('#boardList').addEventListener('click', (ev) => { const li = ev.target.closest('li[data-peer]'); if (li) specStart(li.dataset.peer); });
 // ================= co-op: one set of foes for the whole party =================
 // In a server rift or a co-op delve, everyone on the same floor fights the same monsters. The floor and its foes come
 // from the run's seed, so every player starts with an identical set, numbered here in spawn order (e.nid). One player on the
@@ -7331,11 +7363,11 @@ function frame(ts) {
   // shader time, point-size scale and the things that follow the camera
   const ps = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   burstSys.pts.material.uniforms.uScale.value = ps; ambientSys.m.uniforms.uScale.value = ps;
-  ambientSys.m.uniforms.uTime.value = elapsed; ambientSys.m.uniforms.uCenter.value.set(P.x, 0, P.z);
+  ambientSys.m.uniforms.uTime.value = elapsed; ambientSys.m.uniforms.uCenter.value.set(viewX(), 0, viewZ());
   for (const fm of FLAME_MATS) { fm.uniforms.uTime.value = elapsed; fm.uniforms.uScale.value = ps; }
   sky.position.copy(camera.position);
   if (LV.type === 'town' && sun.castShadow) { // keep the sun's shadow box centred on the player, snapped to texels to avoid shimmer
-    const step = 44 / sun.shadow.mapSize.x, sx = Math.round(P.x / step) * step, sz = Math.round(P.z / step) * step;
+    const step = 44 / sun.shadow.mapSize.x, sx = Math.round(viewX() / step) * step, sz = Math.round(viewZ() / step) * step;
     sun.position.set(sx + sunOff.x, sunOff.y, sz + sunOff.z); sun.target.position.set(sx, 0, sz);
   }
   Post.render();

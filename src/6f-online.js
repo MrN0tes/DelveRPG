@@ -274,7 +274,7 @@ document.addEventListener('click', (ev) => {
   serverChoose(b.dataset.srv);
 });
 
-function onlineTick(dt) { updBoard(dt); serverOutgrown(); if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
+function onlineTick(dt) { updBoard(dt); updSpectate(dt); serverOutgrown(); if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
 // levelled past your server's band: once back in town you leave it and return to the main menu to pick the next one
 function serverOutgrown() {
   if (!ONLINE.party || serverFits(ONLINE.code) || !LV || LV.type !== 'town' || P.dead || !started || isPaused()) return;
@@ -345,11 +345,11 @@ function updBoard(dt, force) {
   if (!force && (boardT -= dt) > 0) return; boardT = 0.4;
   const R = ONLINE.party, show = !!R && started && $('#title').hidden;
   if (!show) { if (!el.hidden) { el.hidden = true; boardHtml = ''; $('#toasts').style.top = ''; } return; }
-  const rows = [{ nm: ONLINE.name || 'You', lvl: S.level || 1, me: 1 }];
-  for (const p of ONLINE.peers) rows.push({ nm: peerName(p), lvl: Math.max(1, Math.floor(+(p.presence || {}).lvl) || 1) });
+  const rows = [{ nm: ONLINE.name || 'You', lvl: S.level || 1, me: 1, peer: '' }];
+  for (const p of ONLINE.peers) rows.push({ nm: peerName(p), lvl: Math.max(1, Math.floor(+(p.presence || {}).lvl) || 1), peer: p.peer });
   rows.sort((a, b) => b.lvl - a.lvl || a.nm.localeCompare(b.nm));
   const open = boardOpen, MAX = 10;
-  const list = rows.slice(0, MAX).map((r) => `<li${r.me ? ' class="me"' : ''}><span>${esc(r.nm)}</span><b>Lv ${r.lvl}</b></li>`).join('') + (rows.length > MAX ? `<li class="more">and ${rows.length - MAX} more</li>` : '');
+  const list = rows.slice(0, MAX).map((r) => `<li class="${r.me ? 'me' : ''}${r.peer && r.peer === SPEC.peer ? ' watch' : ''}" data-peer="${esc(r.peer)}"><span>${esc(r.nm)}</span><b>Lv ${r.lvl}</b></li>`).join('') + (rows.length > MAX ? `<li class="more">and ${rows.length - MAX} more</li>` : '');
   const html = `${open}|${serverName(ONLINE.code)}|${rows.length}|${list}`;
   if (html === boardHtml && !el.hidden) return; boardHtml = html;
   el.hidden = false; el.classList.toggle('shut', !open);
@@ -357,3 +357,35 @@ function updBoard(dt, force) {
   $('#boardList').innerHTML = list;
   const tr = el.parentElement.getBoundingClientRect(); $('#toasts').style.top = Math.round(tr.bottom + 10) + 'px'; // keep toasts clear of the board
 }
+
+// ---- spectating: click a name on the server leaderboard to watch that player. Only players in the same place as you
+// (town, or the same delve floor) can be watched, as only their world is loaded here. Move, attack or roll to stop. ----
+const SPEC = { peer: null, nm: '' };
+const specAvatar = () => (SPEC.peer && ONLINE.avatars.get(SPEC.peer)) || null;
+function viewX() { const A = specAvatar(); return A ? A.x : P.x; }
+function viewZ() { const A = specAvatar(); return A ? A.z : P.z; }
+function specStop(why) {
+  if (!SPEC.peer) return;
+  SPEC.peer = null; SPEC.nm = ''; $('#specNote').hidden = true; boardHtml = ''; updBoard(0, true);
+  if (why) toast(why, '#9fd8ff');
+}
+function specStart(peer) {
+  if (!peer || peer === SPEC.peer) { specStop(); return; } // your own name, or the one you already watch, stops watching
+  const p = ONLINE.peers.find((q) => q.peer === peer); if (!p) return;
+  const q = p.presence || {}, nm = peerName(p);
+  if (P.dead) return;
+  if (!q.sc || q.sc !== partyScene() || !ONLINE.avatars.get(peer)) {
+    const where = q.sc === 'town' ? 'in town' : String(q.sc || '').startsWith('pit') ? 'in the Pit' : String(q.sc || '').startsWith('rift') ? 'in a Rift' : 'in a delve';
+    toast(`${nm} is ${where}. You can only watch players who are in the same place as you.`, '#9fd8ff'); return;
+  }
+  SPEC.peer = peer; SPEC.nm = nm; SPEC.t = 0.3; boardHtml = ''; updBoard(0, true);
+  const n = $('#specNote'); n.textContent = `Watching ${nm} · move to stop`; n.hidden = false;
+}
+function updSpectate(dt) {
+  if (!SPEC.peer) return;
+  if ((SPEC.t -= dt) > 0) return; // ignore the click that started it
+  const A = specAvatar();
+  if (!ONLINE.party || !A || P.dead || !started) { specStop(A || !ONLINE.party ? '' : `${SPEC.nm} left the area.`); return; }
+  if (Math.hypot(P.mx || 0, P.mz || 0) > 0.1 || P.swingT > 0 || P.dodgeT > 0) specStop();
+}
+$('#boardList').addEventListener('click', (ev) => { const li = ev.target.closest('li[data-peer]'); if (li) specStart(li.dataset.peer); });
