@@ -20,5 +20,6 @@ PWA='<link rel="modulepreload" href="vendor/three.module.js"><link rel="modulepr
 { echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'"$PWA"; cat src/head.html; echo '</head><body>'; cat src/body.html; echo '<script src="game.js"></script>'; loader "'./vendor/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js'"; echo '</body></html>'; } > index.html
 mkdir -p dist
 { echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'; cat src/head.html; echo '</head><body>'; cat src/body.html; echo "<script>"; tail -n +2 game.js; echo "</script>"; loader "'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js'"; echo '</body></html>'; } > dist/hearthdeep.html
-sed "s/__VERSION__/$(cat game.js src/head.html src/body.html | md5sum | cut -c1-10)/" src/sw.js > sw.js
+MD5=$(command -v md5sum >/dev/null && echo md5sum || echo "md5 -q") # macOS has md5, not md5sum
+sed "s/__VERSION__/$(cat game.js src/head.html src/body.html | $MD5 | cut -c1-10)/" src/sw.js > sw.js
 node --check game.js 2>/dev/null && echo "built: game.js, index.html, dist/hearthdeep.html" || echo "built (node not found, syntax unchecked)"

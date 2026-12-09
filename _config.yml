@@ -1,0 +1,11 @@
+# GitHub Pages: keep the iOS app and npm files out of the website build.
+# ios/ holds a link into node_modules/, which is not in the repository and breaks the Pages build.
+exclude:
+  - ios
+  - www
+  - node_modules
+  - package.json
+  - package-lock.json
+  - capacitor.config.json
+  - Gemfile
+  - Gemfile.lock
