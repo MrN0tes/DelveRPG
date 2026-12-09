@@ -91,11 +91,12 @@ function slotLine(i) {
   const s = peekSlot(i); if (!s) return null;
   return `${s.cls ? CLASSES[s.cls].n : 'Delver'}, level ${s.level}`;
 }
+let titleNote = ''; // a line shown above the hero slots, e.g. why you were sent back from a server
 function showTitle() {
   if (started && !titleSlots) {
     $('#menuBtns').innerHTML = '<button class="btn" type="button" id="mResume">Resume</button><button class="btn ghost" type="button" id="mSettings">Settings</button><button class="btn ghost" type="button" id="mSlots">Change hero</button><div id="mNameBox" class="name-box"></div>'; ONLINE.typed = ''; ONLINE.msg = ''; nameBox();
   } else {
-    $('#menuBtns').innerHTML = `<div class="slots">${[0, 1, 2].map((i) => { const l = slotLine(i); return `<div class="slotrow${i === SET.slot && started ? ' cur' : ''}"><button class="btn${l ? '' : ' ghost'} slotb" type="button" id="mSlot${i}"><b>Slot ${i + 1}</b><span>${l ? esc(l) : 'Empty'}</span></button>${l ? `<button class="btn ghost sm" type="button" id="mDel${i}" aria-label="Erase slot ${i + 1}">Erase</button>` : ''}</div>`; }).join('')}</div>`
+    $('#menuBtns').innerHTML = (titleNote ? `<p class="hint t-note" role="status">${esc(titleNote)}</p>` : '') + `<div class="slots">${[0, 1, 2].map((i) => { const l = slotLine(i); return `<div class="slotrow${i === SET.slot && started ? ' cur' : ''}"><button class="btn${l ? '' : ' ghost'} slotb" type="button" id="mSlot${i}"><b>Slot ${i + 1}</b><span>${l ? esc(l) : 'Empty'}</span></button>${l ? `<button class="btn ghost sm" type="button" id="mDel${i}" aria-label="Erase slot ${i + 1}">Erase</button>` : ''}</div>`; }).join('')}</div>`
       + (started ? '<button class="btn ghost" type="button" id="mBack">Back</button>' : '') + `<button class="btn ghost" type="button" id="mSound">${muted ? 'Sound off' : 'Sound on'}</button>`;
   }
   if (document.pointerLockElement) document.exitPointerLock();

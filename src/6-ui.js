@@ -71,6 +71,7 @@ let lastWk = '';
 function hud() {
   if (!S || !ST || !LV) return;
   $('#hLvl').textContent = 'Lv ' + S.level + (S.para ? ` · P${S.para}` : '');
+  const nm = ONLINE.name || 'Delver', hn = $('#hName'); if (hn.textContent !== nm) hn.textContent = nm; // your saved player name
   const f = clamp(P.hp / ST.maxHp, 0, 1);
   $('#hpFill').style.width = f * 100 + '%';
   $('#hpText').textContent = `${Math.ceil(Math.max(0, P.hp))} / ${ST.maxHp}`;

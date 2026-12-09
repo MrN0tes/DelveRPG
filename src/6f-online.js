@@ -106,10 +106,11 @@ async function partyJoin(code) {
   if (!canParty()) return;
   code = String(code || '').trim().toLowerCase();
   if (!PARTY_RE.test(code)) { toast('A party code is five letters or digits.', 'var(--bad)'); return; }
+  if (!serverFits(code)) { toast(`Your level does not fit ${serverName(code)}.`, 'var(--bad)'); return; }
   await partyLeave(true);
   try {
     const R = await ONLINE.room.join('hd-party-' + code);
-    ONLINE.party = R; ONLINE.code = code;
+    ONLINE.party = R; ONLINE.code = code; boardOpen = true; boardHtml = '';
     R.onPeers((ch) => { ONLINE.peers = ch.peers.filter((p) => !p.isMe); for (const p of ch.joined) if (!p.isMe) partyNote(p, 'joined ' + serverName(code)); for (const p of ch.left) if (!p.isMe) partyNote(p, 'left ' + serverName(code)); if (ONLINE.dvWait && !ONLINE.peers.some((p) => p.by === ONLINE.dvWait.by)) dvWaitEnd(`${ONLINE.dvWait.who} left the server.`); if (Panel.kind === 'online' || (Panel.kind === 'delve' && Panel.dv)) renderPanel(); });
     R.on('party', (m) => partyMsg(m));
     toast(`Joined ${serverName(code)}`, '#9fd8ff', true);
@@ -232,7 +233,10 @@ document.addEventListener('click', (ev) => {
   else if (b.id === 'invGo' && I) { const c = parseRiftCode(I.code); if (c && LV.type === 'town') startRift(0, c); else if (c) toast('Head back to town first, then answer the call.', 'var(--bad)'); }
 });
 // --- the server picker: shown after choosing a save, with live player counts for each server ---
-const SERVERS = [['srv01', 'Server1'], ['srv02', 'Server2'], ['srv03', 'Server3']], SERVER_MAX = 8;
+// each server is for a band of levels, so nobody gets carried by far stronger players: [code, name, lowest level, highest level]
+const SERVERS = [['srv01', 'Server1', 0, 15], ['srv02', 'Server2', 16, 30], ['srv03', 'Server3', 31, Infinity]], SERVER_MAX = 8;
+const serverFits = (code, lvl = S.level) => { const s = SERVERS.find((q) => q[0] === code); return !s || (lvl >= s[2] && lvl <= s[3]); };
+const serverLevels = (s) => (s[3] === Infinity ? `Level ${s[2]}+` : `Levels ${s[2]}–${s[3]}`);
 const serverName = (code) => (SERVERS.find((s) => s[0] === code) || [])[1] || String(code).toUpperCase();
 const PICK = { on: false, counts: {}, off: [], busy: '', then: null };
 function serverPick(then) { // then: what to do once on a server (or at once, where this copy has no online play)
@@ -244,20 +248,21 @@ function serverWatch() { // each server's player list, live, while the picker is
   if (PICK.on && !PICK.off.length && FB.rtdb) for (const [code] of SERVERS) PICK.off.push(FB.D.onValue(FB.D.ref(FB.rtdb, `rooms/${code}/peers`), (s) => { PICK.counts[code] = s.exists() ? Object.keys(s.val()).length : 0; serverDraw(); }));
   serverDraw();
 }
-function serverJoined() { const f = PICK.then; PICK.then = null; serverClose(); if (f) f(); }
+function serverJoined() { titleNote = ''; const f = PICK.then; PICK.then = null; serverClose(); if (f) f(); }
 function serverClose() { PICK.on = false; for (const f of PICK.off) f(); PICK.off = []; $('#servers').hidden = true; }
 function serverDraw() {
   if (!PICK.on) return;
   const el = $('#srvList'); if (!el) return;
   if (!ONLINE.ready) { el.innerHTML = `<p class="hint">${ONLINE.failed ? 'The servers could not be reached. Check your connection and try again.' : 'Connecting to the servers…'}</p>`; return; }
-  el.innerHTML = SERVERS.map(([code, n]) => {
-    const c = PICK.counts[code], mine = ONLINE.code === code && !!ONLINE.party, full = c !== undefined && c >= SERVER_MAX && !mine;
-    const note = mine ? 'You are here' : PICK.busy === code ? 'Joining…' : full ? 'Full' : c === undefined ? 'Checking…' : c ? `${c} playing` : 'Empty';
-    return `<button class="btn${mine ? '' : ' ghost'} slotb" type="button" data-srv="${code}"${full || PICK.busy ? ' disabled' : ''}><b>${esc(n)} (${c === undefined ? '…' : Math.min(c, SERVER_MAX)}/${SERVER_MAX})</b><span>${note}</span></button>`;
+  el.innerHTML = SERVERS.map((sv) => {
+    const [code, n] = sv, c = PICK.counts[code], mine = ONLINE.code === code && !!ONLINE.party, full = c !== undefined && c >= SERVER_MAX && !mine, fits = serverFits(code);
+    const note = !fits ? `${serverLevels(sv)} · you are level ${S.level}` : mine ? 'You are here' : PICK.busy === code ? 'Joining…' : full ? 'Full' : c === undefined ? 'Checking…' : c ? `${c} playing` : 'Empty';
+    return `<button class="btn${mine ? '' : ' ghost'} slotb" type="button" data-srv="${code}"${full || !fits || PICK.busy ? ' disabled' : ''}><b>${esc(n)} (${c === undefined ? '…' : Math.min(c, SERVER_MAX)}/${SERVER_MAX})</b><span>${fits ? `${serverLevels(sv)} · ` : ''}${note}</span></button>`;
   }).join('');
 }
 async function serverChoose(code) {
   if (ONLINE.code === code && ONLINE.party) { serverJoined(); return; }
+  if (!serverFits(code)) { toast(`${serverName(code)} is for ${serverLevels(SERVERS.find((s) => s[0] === code)).toLowerCase()}.`, 'var(--bad)'); return; }
   PICK.busy = code; serverDraw();
   await partyJoin(code);
   PICK.busy = '';
@@ -269,7 +274,14 @@ document.addEventListener('click', (ev) => {
   serverChoose(b.dataset.srv);
 });
 
-function onlineTick(dt) { updBoard(dt); if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
+function onlineTick(dt) { updBoard(dt); serverOutgrown(); if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
+// levelled past your server's band: once back in town you leave it and return to the main menu to pick the next one
+function serverOutgrown() {
+  if (!ONLINE.party || serverFits(ONLINE.code) || !LV || LV.type !== 'town' || P.dead || !started || isPaused()) return;
+  const from = serverName(ONLINE.code);
+  titleNote = `You reached level ${S.level}, so you have outgrown ${from}. Choose your hero to pick your new server.`;
+  partyLeave(true); backToTitle();
+}
 
 // --- your name: set from the in-game menu at any time; other players see the change straight away ---
 function nameBox() { // drawn into the in-game menu (#mNameBox)
@@ -323,10 +335,10 @@ function onlineAct(d) {
 
 // ---- server leaderboard: everyone on your server, highest level first. Only its key (Tab by default) shows or hides it;
 // touch screens have no key for it, so there it always stays open ----
-let boardHtml = '', boardT = 0;
+let boardHtml = '', boardT = 0, boardOpen = true; // the board starts open every time you play
 function toggleBoard() {
   if (!ONLINE.party) { toast('Join a server to see its leaderboard.', '#9fd8ff'); return; }
-  SET.board = SET.board === false; saveSettings(); boardHtml = ''; updBoard(0, true);
+  boardOpen = !boardOpen; boardHtml = ''; updBoard(0, true);
 }
 function updBoard(dt, force) {
   const el = $('#board'); if (!el) return;
@@ -336,7 +348,7 @@ function updBoard(dt, force) {
   const rows = [{ nm: ONLINE.name || 'You', lvl: S.level || 1, me: 1 }];
   for (const p of ONLINE.peers) rows.push({ nm: peerName(p), lvl: Math.max(1, Math.floor(+(p.presence || {}).lvl) || 1) });
   rows.sort((a, b) => b.lvl - a.lvl || a.nm.localeCompare(b.nm));
-  const open = SET.board !== false, MAX = 10;
+  const open = boardOpen, MAX = 10;
   const list = rows.slice(0, MAX).map((r) => `<li${r.me ? ' class="me"' : ''}><span>${esc(r.nm)}</span><b>Lv ${r.lvl}</b></li>`).join('') + (rows.length > MAX ? `<li class="more">and ${rows.length - MAX} more</li>` : '');
   const html = `${open}|${serverName(ONLINE.code)}|${rows.length}|${list}`;
   if (html === boardHtml && !el.hidden) return; boardHtml = html;
