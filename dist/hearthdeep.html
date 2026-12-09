@@ -552,6 +552,7 @@ const MATS = {
   voiddust: { n: 'Void Dust', c: '#8d7cf0', where: 'The Hollow Rift, depths 21 to 25' },
   starglass: { n: 'Star Glass', c: '#f0e08a', where: 'The Hollow Rift, depths 21 to 25' },
   sigil: { n: 'Boss Sigil', c: '#f19a33', where: 'Every fifth depth, from its boss' },
+  trade: { n: 'Trade Token', c: '#f19a33', where: 'Legendary. Not found anywhere yet', leg: 1 }, // no use or source yet
 };
 
 // ================= biomes & enemies =================
@@ -6366,7 +6367,7 @@ function sellHtml(it) {
 }
 function matsHtml() {
   const keys = Object.keys(MATS);
-  return `${purseRow()}<div class="mats">${keys.map((k) => `<div class="mat"><i style="background:${MATS[k].c}"></i><span>${MATS[k].n}<small>${MATS[k].where}</small></span><b>${S.mats[k] || 0}</b></div>`).join('')}</div>
+  return `${purseRow()}<div class="mats">${keys.map((k) => `<div class="mat"><i style="background:${MATS[k].c}"></i><span${MATS[k].leg ? ' style="color:var(--r4)"' : ''}>${MATS[k].n}<small>${MATS[k].where}</small></span><b>${S.mats[k] || 0}</b></div>`).join('')}</div>
     <h3 style="margin-top:18px">Elixirs<small>drink them at the Delve gate</small></h3><div class="mats">${[['might', 'Elixir of Might'], ['stone', 'Elixir of Stoneskin'], ['swift', 'Elixir of the Gale']].map(([k, n]) => `<div class="mat"><i style="background:var(--brass)"></i><span>${n}</span><b>${S.elixirs[k]}</b></div>`).join('')}</div>`;
 }
 function homeHtml() {

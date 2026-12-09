@@ -35,6 +35,7 @@ const MATS = {
   voiddust: { n: 'Void Dust', c: '#8d7cf0', where: 'The Hollow Rift, depths 21 to 25' },
   starglass: { n: 'Star Glass', c: '#f0e08a', where: 'The Hollow Rift, depths 21 to 25' },
   sigil: { n: 'Boss Sigil', c: '#f19a33', where: 'Every fifth depth, from its boss' },
+  trade: { n: 'Trade Token', c: '#f19a33', where: 'Legendary. Not found anywhere yet', leg: 1 }, // no use or source yet
 };
 
 // ================= biomes & enemies =================
