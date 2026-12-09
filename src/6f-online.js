@@ -269,7 +269,7 @@ document.addEventListener('click', (ev) => {
   serverChoose(b.dataset.srv);
 });
 
-function onlineTick(dt) { if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
+function onlineTick(dt) { updBoard(dt); if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
 
 // --- your name: set from the in-game menu at any time; other players see the change straight away ---
 function nameBox() { // drawn into the in-game menu (#mNameBox)
@@ -319,4 +319,28 @@ function onlineAct(d) {
     case 'ptAnswer': { const I = ONLINE.invite; ONLINE.invite = null; hideInvite(); const c = I && parseRiftCode(I.code); if (c && LV.type === 'town') { closePanel(); startRift(0, c); } return true; }
     default: return false;
   }
+}
+
+// ---- server leaderboard: everyone on your server, highest level first (Tab, or tap its header, to show or hide) ----
+let boardHtml = '', boardT = 0;
+function toggleBoard() {
+  if (!ONLINE.party) { toast('Join a server to see its leaderboard.', '#9fd8ff'); return; }
+  SET.board = SET.board === false; saveSettings(); boardHtml = ''; updBoard(0, true);
+}
+function updBoard(dt, force) {
+  const el = $('#board'); if (!el) return;
+  if (!force && (boardT -= dt) > 0) return; boardT = 0.4;
+  const R = ONLINE.party, show = !!R && started && $('#title').hidden;
+  if (!show) { if (!el.hidden) { el.hidden = true; boardHtml = ''; $('#toasts').style.top = ''; } return; }
+  const rows = [{ nm: ONLINE.name || 'You', lvl: S.level || 1, me: 1 }];
+  for (const p of ONLINE.peers) rows.push({ nm: peerName(p), lvl: Math.max(1, Math.floor(+(p.presence || {}).lvl) || 1) });
+  rows.sort((a, b) => b.lvl - a.lvl || a.nm.localeCompare(b.nm));
+  const open = SET.board !== false, MAX = 10;
+  const list = rows.slice(0, MAX).map((r) => `<li${r.me ? ' class="me"' : ''}><span>${esc(r.nm)}</span><b>Lv ${r.lvl}</b></li>`).join('') + (rows.length > MAX ? `<li class="more">and ${rows.length - MAX} more</li>` : '');
+  const html = `${open}|${serverName(ONLINE.code)}|${rows.length}|${list}`;
+  if (html === boardHtml && !el.hidden) return; boardHtml = html;
+  el.hidden = false; el.classList.toggle('shut', !open);
+  const head = $('#boardHead'); head.innerHTML = `${esc(serverName(ONLINE.code))}<small>${rows.length} online · ${esc(keyLabel(KB.board))}</small>`; head.setAttribute('aria-expanded', String(open));
+  $('#boardList').innerHTML = list;
+  const tr = el.parentElement.getBoundingClientRect(); $('#toasts').style.top = Math.round(tr.bottom + 10) + 'px'; // keep toasts clear of the board
 }

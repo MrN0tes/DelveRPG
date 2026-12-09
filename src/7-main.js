@@ -11,7 +11,7 @@ window.addEventListener('keydown', (ev) => {
     if (ev.code === 'Escape' || ((a === 'bag' || a === 'talents') && Panel.kind === 'bag')) { ev.preventDefault(); closePanel(); }
     return;
   }
-  if (GAME_KEYS.has(ev.code) || ev.code === KB.roll || ev.code === KB.lock) ev.preventDefault();
+  if (GAME_KEYS.has(ev.code) || ev.code === KB.roll || ev.code === KB.lock || ev.code === KB.board) ev.preventDefault();
   if (ev.code === 'Backquote' || ev.code === 'F3') { ev.preventDefault(); perf.on = !perf.on; $('#perf').hidden = !perf.on; return; }
   if (ev.code === 'AltLeft' || ev.code === 'AltRight') { ev.preventDefault(); document.body.classList.add('alt'); }
   if (ev.repeat) return;
@@ -27,6 +27,7 @@ window.addEventListener('keydown', (ev) => {
     case 'talents': openPanel('bag', 'talents'); break;
     case 'lock': cycleLock(); break;
     case 'unlock': releaseLock(); break;
+    case 'board': toggleBoard(); break;
     case 'skill1': useSkill(0); break;
     case 'skill2': useSkill(1); break;
     case 'skill3': useSkill(2); break;
@@ -165,12 +166,13 @@ $('#title').addEventListener('click', (ev) => {
 });
 function toggleMute() { muted = !muted; $('#btnMute').textContent = muted ? 'Sound off' : 'Sound on'; if (!muted) { audio(); sfx('coin'); } }
 $('#btnMute').addEventListener('click', toggleMute);
+$('#boardHead').addEventListener('click', (ev) => { ev.currentTarget.blur(); toggleBoard(); });
 $('#btnMenu').addEventListener('click', showTitle);
 $('#btnRevive').addEventListener('click', () => { $('#death').hidden = true; P.dead = false; returnToTown(true); });
 function refreshKeyList() {
   const k = (a) => esc(keyLabel(KB[a]));
   $('#keyList').innerHTML = [
-    [`${k('up')}${k('left')}${k('down')}${k('right')}`, 'Move'], ['Mouse', 'Aim or look'], ['Left click', 'Attack (hold)'], [k('roll'), 'Roll'], [`${k('skill1')} ${k('skill2')} ${k('skill3')}`, 'Skills'], [k('lock'), 'Lock on / next'], [k('unlock'), 'Release lock'], [k('use'), 'Use, open, talk'], [`${k('potion')} / ${k('gpotion')}`, 'Draught / Greater'], [k('scroll'), 'Portal scroll'], [k('bag'), 'Bag and character'], [k('talents'), 'Talents'], ['Alt', 'Show all item names'], ['Esc', 'Menu'], ['`', 'Performance readout'],
+    [`${k('up')}${k('left')}${k('down')}${k('right')}`, 'Move'], ['Mouse', 'Aim or look'], ['Left click', 'Attack (hold)'], [k('roll'), 'Roll'], [`${k('skill1')} ${k('skill2')} ${k('skill3')}`, 'Skills'], [k('lock'), 'Lock on / next'], [k('unlock'), 'Release lock'], [k('use'), 'Use, open, talk'], [`${k('potion')} / ${k('gpotion')}`, 'Draught / Greater'], [k('scroll'), 'Portal scroll'], [k('bag'), 'Bag and character'], [k('talents'), 'Talents'], [k('board'), 'Server leaderboard'], ['Alt', 'Show all item names'], ['Esc', 'Menu'], ['`', 'Performance readout'],
   ].map(([a, v]) => `<div><kbd>${a}</kbd><span>${v}</span></div>`).join('') + '<div><kbd>Touch</kbd><span>Stick moves</span></div>';
 }
 

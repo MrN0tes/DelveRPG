@@ -1,5 +1,5 @@
 // Offline cache for the hosted build (index.html). Version is stamped by build.sh.
-const V = 'hearthdeep-cccfc5b445';
+const V = 'hearthdeep-94d2aed20d';
 const CORE = ['./', 'index.html', 'game.js', 'vendor/three.module.js', 'vendor/three.core.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon.svg'];
 // cache: 'reload' skips the browser's HTTP cache (GitHub Pages keeps files 10 minutes), so a new version never stores an old file
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
