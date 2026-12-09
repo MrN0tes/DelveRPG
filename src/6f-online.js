@@ -340,7 +340,7 @@ function updBoard(dt, force) {
   const html = `${open}|${serverName(ONLINE.code)}|${rows.length}|${list}`;
   if (html === boardHtml && !el.hidden) return; boardHtml = html;
   el.hidden = false; el.classList.toggle('shut', !open);
-  const head = $('#boardHead'); head.innerHTML = `${esc(serverName(ONLINE.code))}<small>${rows.length} online · ${esc(keyLabel(KB.board))}</small>`; head.setAttribute('aria-expanded', String(open));
+  const head = $('#boardHead'); head.textContent = serverName(ONLINE.code); head.title = `Show or hide (${keyLabel(KB.board)})`; head.setAttribute('aria-expanded', String(open));
   $('#boardList').innerHTML = list;
   const tr = el.parentElement.getBoundingClientRect(); $('#toasts').style.top = Math.round(tr.bottom + 10) + 'px'; // keep toasts clear of the board
 }
