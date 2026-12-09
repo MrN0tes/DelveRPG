@@ -1,0 +1,12 @@
+{
+  "appId": "com.mrn0tes.delverpg",
+  "appName": "Delve RPG",
+  "webDir": "www",
+  "backgroundColor": "#15131b",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#15131b",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false
+  }
+}
