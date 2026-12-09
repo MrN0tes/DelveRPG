@@ -2696,6 +2696,7 @@ function rollDmg(e) {
 }
 function curWeapon() { return WEAPONS[ST.wk]; }
 function playerAttack() {
+  if (RUN && RUN.spec) { specStop(); return; } // watching someone: acting stops it
   if (P.atkT > 0 || P.dodgeT > 0 || P.dashT > 0 || P.spinT > 0 || P.leapT > 0 || P.dead) return;
   const w = curWeapon();
   const fr = 1 + (ST.aspd + P.frenzy * 4) / 100;
@@ -2796,6 +2797,12 @@ function chainLightning(src, d) {
 function killEnemy(e, noLoot) {
   if (e.dead) return;
   e.dead = true;
+  if (RUN && RUN.spec) { // a watcher sees it fall, and gains nothing
+    burst(e.x, 0.8, e.z, e.color, e.boss ? 40 : 12, e.boss ? 9 : 5, e.boss ? 0.28 : 0.15); sfx(e.boss || e.leader ? 'bigkill' : 'kill');
+    if (e.exploded) disposeEnemy(e); else addCorpse(e);
+    if (e === bossRef) { bossRef = null; $('#bossBar').hidden = true; }
+    return;
+  }
   coopKilled(e, noLoot);
   burst(e.x, 0.8, e.z, e.color, e.boss ? 40 : 12, e.boss ? 9 : 5, e.boss ? 0.28 : 0.15);
   if (e.owner) e.owner.minions = Math.max(0, (e.owner.minions || 1) - 1);
@@ -2841,6 +2848,7 @@ function tryParry(src) {
   return true;
 }
 function hurtPlayer(d, src) {
+  if (RUN && RUN.spec) return; // a watcher is not really there
   if (coopHurtFriend(d, src)) return; // a party host's foe striking a friend
   if (src && P.dodgeT > 0 && !P.perfect && LV.type === 'dungeon' && !P.dead) perfectRoll();
   if (P.iframes > 0 || P.dead || LV.type !== 'dungeon') return;
@@ -2936,7 +2944,7 @@ function updDrops(dt) {
     D.t += dt;
     if (D.vy > -10) { D.vy -= 18 * dt; D.g.position.y = Math.max(0.3, D.g.position.y + D.vy * dt); }
     D.g.rotation.y += dt * 1.8;
-    const dist = Math.hypot(P.x - D.x, P.z - D.z);
+    const dist = RUN && RUN.spec ? 99 : Math.hypot(P.x - D.x, P.z - D.z); // a watcher picks nothing up
     const auto = !D.data.item;
     if (auto && dist < 3.2 && D.t > 0.4) { const s = Math.min(1, dt * 9); D.x = lerp(D.x, P.x, s); D.z = lerp(D.z, P.z, s); }
     D.g.position.x = D.x; D.g.position.z = D.z;
@@ -3718,9 +3726,10 @@ function loadDungeon(depth) {
   clearWorld(); spinners = [];
   bossRef = null; $('#bossBar').hidden = true;
   if (RUN.coop) RUN.coop.d = depth; // a co-op delve: this depth's floor comes from the delve's seed
+  RUN.sd = depth; // a solo run's floors come from its own seed (see seededLevel)
   LV = RUN.mode === 'arena' ? genArena(depth) : seededLevel(() => genDungeon(depth)); RUN.depth = depth; RUN.phoenixUsed = false; RUN.shrine = null; RUN.ambush = null;
   releaseLock();
-  S.best = Math.max(S.best, depth);
+  if (!RUN.spec) S.best = Math.max(S.best, depth); // a watcher only looks
   const B = biomeOf(depth);
   scene.background = new THREE.Color(B.fog); scene.fog = new THREE.Fog(B.fog, 17, 36);
   hemi.intensity = 2.1; hemi.color.setHex(B.amb); hemi.groundColor.setHex(0x14141c);
@@ -3730,20 +3739,20 @@ function loadDungeon(depth) {
   hemi.intensity = 2.4; sun.intensity = 0.7; sun.color.setHex(B.amb);
   setAmbient(B.id);
   Post.grade([0.88, 0.94, 1.12], [1.08, 1.0, 0.9], 1.06, 0.5, 1.0, 0.9);
-  buildDungeonVisuals();
+  seededLevel(() => buildDungeonVisuals()); // the same barrels and crates for everyone on the floor (they block tiles)
   P.x = LV.start.x; P.z = LV.start.z; P.kx = P.kz = 0;
   seededLevel(() => populate());
   coopFloorStart();
-  lightForView(); setMusic('dng:' + B.id); questEvent('depth', depth);
+  lightForView(); setMusic('dng:' + B.id); if (!RUN.spec) questEvent('depth', depth);
   P.u.uRim.value.set(B.torch).multiplyScalar(0.12);
   const before = ST ? ST.maxHp : 0;
   ST = calcStats();
   if (RUN.fresh) { P.hp = ST.maxHp; RUN.fresh = false; } else P.hp = Math.min(ST.maxHp, P.hp + (ST.maxHp - before > 0 ? ST.maxHp - before : 0));
-  placePlayerMesh(); snapCamera(); spawnPet();
+  placePlayerMesh(); if (RUN.spec) { pet = null; specHide(); } else spawnPet();
   flow = null; flowTile = -1; computeFlow();
   warmLevel();
   banner(`Depth ${depth}`, B.name + (cycleOf(depth) ? ` · Cycle ${cycleOf(depth) + 1}` : ''));
-  save();
+  if (!RUN.spec) save();
 }
 function addChest(x, z, rich) {
   const g = new THREE.Group();
@@ -3811,6 +3820,7 @@ function addPortalHome(x, z) {
   addInteract({ x, z, r: 1.6, kind: 'portal', label: 'Way home', ly: 3, cls: '', verb: 'Return to Hearthdeep', act: () => returnToTown(false) });
 }
 function nextFloor(net) { // net: another party member took the stairs
+  if (RUN && RUN.spec) return;
   const d = RUN.depth + 1;
   if (!net) delveNext(d);
   if (RUN.rift) RUN.rift.floor++;
@@ -3839,7 +3849,8 @@ function bossDefeated(e) {
 }
 function startDelve(depth, elix, mode) {
   if (ONLINE.dvWait) { dvSend({ k: 'dvNo', to: ONLINE.dvWait.by, id: ONLINE.dvWait.id }); dvWaitEnd(); } // went down alone instead of waiting
-  RUN = { depth, start: depth, buffs: {}, rested: S.rested, phoenixUsed: false, gold: 0, items: 0, floors: 1, fresh: true, t0: performance.now(), kills: 0, taken: 0 };
+  RUN = { depth, start: depth, buffs: {}, rested: S.rested, phoenixUsed: false, gold: 0, items: 0, floors: 1, fresh: true, t0: performance.now(), kills: 0, taken: 0,
+    wk: Math.random().toString(36).slice(2, 9), seed: (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0 }; // seed: so players watching you see the same floors
   if (mode) Object.assign(RUN, mode);
   for (const k of elix) if (S.elixirs[k] > 0) { S.elixirs[k]--; RUN.buffs[k] = 1; }
   S.rested = false; S.runs++;
@@ -3848,6 +3859,7 @@ function startDelve(depth, elix, mode) {
   if (RUN.rested) toast('Well rested: bonus health this descent.', 'var(--ok)');
 }
 function returnToTown(died) {
+  if (RUN && RUN.spec) { specStop(); return; } // a watcher just goes home
   if (RUN) setTimeout(() => hint('home'), 1200);
   const summary = !RUN ? '' : RUN.arena ? `Back from the Pit: ${RUN.arena.wave - (RUN.arena.exit ? 0 : 1)} waves won, ${fmt(RUN.gold)} gold.` : RUN.rift ? `Back from the rift${RUN.rift.done ? ` (sealed in ${fmtClock(riftTime())})` : ''} with ${RUN.gold} gold.` : `Back home from depth ${RUN.depth} with ${RUN.gold} gold and ${RUN.items} item${RUN.items === 1 ? '' : 's'}.`;
   const gl = S.home.garden;
@@ -3895,6 +3907,7 @@ function tryDodge() {
   sfx('dodge'); burst(P.x, 0.2, P.z, 0xc8c0a8, 6, 2, 0.1);
 }
 function usePotion(greater) {
+  if (RUN && RUN.spec) { specStop(); return; } // watching someone: acting stops it
   if (P.dead || potCd > 0) return;
   if (P.hp >= ST.maxHp - 0.5) { toast('Already at full health.', 'var(--muted)'); return; }
   if (greater === undefined) greater = S.potions <= 0 && S.gpotions > 0;
@@ -3905,6 +3918,7 @@ function usePotion(greater) {
   sfx('drink'); burst(P.x, 1, P.z, 0xe0473b, 10, 2, 0.1);
 }
 function useScroll() {
+  if (RUN && RUN.spec) { specStop(); return; } // watching someone: acting stops it
   if (P.dead) return;
   if (!LV || LV.type !== 'dungeon') { toast('Portal scrolls only work below ground.', 'var(--muted)'); return; }
   if (S.scrolls <= 0) { toast('No Portal Scrolls. Craft them at home or buy them from Bramble & Vial.', 'var(--bad)'); return; }
@@ -4114,10 +4128,10 @@ function animateHero(dt, moving) {
   if (P.spinT > 0) P.spinRot = (P.spinRot || 0) + dt * 17; else P.spinRot = 0;
   P.mesh.rotation.y = P.face + twist + P.spinRot; P.mesh.rotation.z = 0;
   const blink = P.iframes > 0 && P.dodgeT <= 0 && Math.floor(P.iframes * 20) % 2 === 0;
-  P.mesh.visible = SET.cam !== 'first' && !blink && !(SET.cam === 'third' && CAM.tight > 0.85);
+  P.mesh.visible = SET.cam !== 'first' && !blink && !(SET.cam === 'third' && CAM.tight > 0.85) && !(RUN && RUN.spec); // a watcher is unseen
   // first-person weapon
   const vm = viewmodel;
-  vm.g.visible = SET.cam === 'first' && !P.dead;
+  vm.g.visible = SET.cam === 'first' && !P.dead && !SPEC.peer;
   if (vm.g.visible) {
     if (vm.kind !== ST.wk) { while (vm.holder.children.length) vm.holder.remove(vm.holder.children[0]); const wm = weaponMesh(ST.wk); wm.traverse((o) => { o.castShadow = false; }); vm.holder.add(wm); vm.kind = ST.wk; }
     const sway = Math.sin(u.uWalk.value) * u.uAmp.value;
@@ -4135,6 +4149,7 @@ function animateHero(dt, moving) {
   }
 }
 function updInteract() {
+  if (RUN && RUN.spec) { nearI = null; return; }
   let best = null, bd = 1e9;
   for (const o of interacts) {
     if (o.dead) { if (o.lbl) { removeLabel(o.lbl); o.lbl = null; } continue; }
@@ -4155,7 +4170,7 @@ function updInteract() {
 // marks the tiles around the delver as seen (the autoplay bot and smoke test steer by it)
 let revealT = 0;
 function reveal() {
-  const r = 7, ci = Math.floor(P.x), cj = Math.floor(P.z);
+  const r = 7, ci = Math.floor(viewX()), cj = Math.floor(viewZ()); // the map fills in around whoever the camera follows
   for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
     if (i < 0 || j < 0 || i >= LV.w || j >= LV.h) continue;
     if ((i - ci) ** 2 + (j - cj) ** 2 > r * r) continue;
@@ -4255,6 +4270,7 @@ const skillCdOf = (s) => Math.max(0.5, s.cd - (s.id === 'bonespear' ? 0.3 * tal(
 const skillCd = [0, 0, 0];
 Object.assign(P, { spinT: 0, dashT: 0, dashDir: 0, dashHit: new Set(), spinTicks: 0 });
 function useSkill(i) {
+  if (RUN && RUN.spec) { specStop(); return; } // watching someone: acting stops it
   const s = SKILLS[i];
   if (!s || P.dead || isPaused() || !LV) return;
   if (S.level < s.lvl) { toast(`${s.n} unlocks at level ${s.lvl}.`, 'var(--muted)'); return; }
@@ -5313,7 +5329,7 @@ function applyWeather() {
 // ================= seeded randomness (server rifts and co-op delves: everyone gets the same floors) =================
 function mulberry32(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function withSeed(seed, fn) { const orig = Math.random; Math.random = mulberry32(seed); try { return fn(); } finally { Math.random = orig; } }
-const seededLevel = (fn) => (RUN && RUN.rift && RUN.rift.seed ? withSeed(RUN.rift.seed + RUN.rift.floor * 7919, fn) : RUN && RUN.coop ? withSeed((RUN.coop.seed + RUN.coop.d * 7919) >>> 0, fn) : fn());
+const seededLevel = (fn) => (RUN && RUN.rift && RUN.rift.seed ? withSeed(RUN.rift.seed + RUN.rift.floor * 7919, fn) : RUN && RUN.coop ? withSeed((RUN.coop.seed + RUN.coop.d * 7919) >>> 0, fn) : RUN && RUN.seed ? withSeed((RUN.seed + (RUN.sd || RUN.depth) * 7919) >>> 0, fn) : fn());
 
 // ================= rift trials =================
 const RIFT_MODS = {
@@ -5436,7 +5452,7 @@ function arenaCleared() {
   A.exit = { g, i: addInteract({ x: 20.5, z: 31, r: 1.6, kind: 'portal', label: 'Leave the Pit', ly: 3, cls: '', verb: `Leave with wave ${w} won`, act: () => returnToTown(false) }) };
 }
 function updArena(dt) {
-  if (!RUN || !RUN.arena || P.dead) return;
+  if (!RUN || !RUN.arena || P.dead || RUN.spec) return; // a watcher sees the waves come from the player they watch
   const A = RUN.arena;
   if (coopFollower()) return; // in a party Pit the host's game runs the waves; they arrive as events
   if (A.wave === 0 && A.wait > 0 && !COOP.on) { A.wait -= dt; return; } // wait for the party before the first wave (alone after a few seconds)
@@ -6506,7 +6522,8 @@ function moveAvatar(A, dt) {
   if (A.label) { A.label.x = A.x; A.label.z = A.z; }
 }
 // --- parties: a named live room; you see each other in town and in the same seeded rift ---
-const partyScene = () => (!LV ? '' : LV.type === 'town' ? 'town' : RUN && RUN.rift && RUN.rift.code ? `rift:${RUN.rift.code}:${RUN.rift.floor}` : RUN && RUN.coop && RUN.arena ? `pit:${RUN.coop.id}:0` : RUN && RUN.coop ? `dv:${RUN.coop.id}:${RUN.depth}` : '');
+const partyScene = () => (!LV ? '' : LV.type === 'town' ? 'town' : RUN && RUN.rift && RUN.rift.code ? `rift:${RUN.rift.code}:${RUN.rift.floor}` : RUN && RUN.coop && RUN.arena ? `pit:${RUN.coop.id}:0` : RUN && RUN.coop ? `dv:${RUN.coop.id}:${RUN.depth}`
+  : RUN && RUN.wk ? `solo:${RUN.wk}:${RUN.rift ? RUN.rift.floor : RUN.arena ? 0 : RUN.depth}` : ''); // solo: only shared with players watching you
 async function partyJoin(code) {
   if (!canParty()) return;
   code = String(code || '').trim().toLowerCase();
@@ -6524,6 +6541,7 @@ async function partyJoin(code) {
   if (Panel.kind === 'online') renderPanel();
 }
 async function partyLeave(quiet) {
+  specStop();
   dvWaitEnd();
   const R = ONLINE.party; ONLINE.party = null; ONLINE.code = ''; ONLINE.peers = []; ONLINE.invite = null;
   for (const A of ONLINE.avatars.values()) dropAvatar(A); ONLINE.avatars.clear();
@@ -6534,14 +6552,14 @@ async function partyNote(p, what) { const nm = await names([p.by || (p.presence 
 function partyPresence(force) {
   const R = ONLINE.party; if (!R) return;
   const now = performance.now(); if (!force && now - ONLINE.sentT < 150) return; ONLINE.sentT = now;
-  R.presence({ uid: ONLINE.me || null, nm: ONLINE.name || '', ca: COOP.arrive || 0, cls: S.cls || 'warrior', lvl: S.level, para: S.para || 0, sc: partyScene(), x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, f: Math.round(P.face * 100) / 100, hp: Math.round((P.hp / ST.maxHp) * 100), wp: S.waypoints.slice(-60), bst: S.best || 1, rt: riftMax(), rift: RUN && RUN.rift ? { fl: RUN.rift.floor, done: !!RUN.rift.done, t: RUN.rift.done ? Math.round(riftTime() * 10) / 10 : null } : null }).catch(() => {});
+  R.presence({ uid: ONLINE.me || null, nm: ONLINE.name || '', ca: COOP.arrive || 0, cls: S.cls || 'warrior', lvl: S.level, para: S.para || 0, sc: partyScene(), x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, f: Math.round(P.face * 100) / 100, hp: Math.round((P.hp / ST.maxHp) * 100), wp: S.waypoints.slice(-60), bst: S.best || 1, rt: riftMax(), rift: RUN && RUN.rift ? { fl: RUN.rift.floor, done: !!RUN.rift.done, t: RUN.rift.done ? Math.round(riftTime() * 10) / 10 : null } : null, wv: specInfo(), spec: RUN && RUN.spec ? 1 : 0 }).catch(() => {});
 }
 function updParty(dt) {
   if (!ONLINE.party) return;
   partyPresence(false);
   const sc = partyScene(), seen = new Set();
   for (const p of ONLINE.peers) {
-    const q = p.presence || {}; if (!q.sc || q.sc !== sc || typeof q.x !== 'number' || typeof q.z !== 'number') continue;
+    const q = p.presence || {}; if (!q.sc || q.sc !== sc || q.spec || typeof q.x !== 'number' || typeof q.z !== 'number') continue; // watchers are not drawn
     seen.add(p.peer);
     let A = ONLINE.avatars.get(p.peer);
     if (!A || A.lv !== LV) { if (A) dropAvatar(A); A = makeAvatar(CLASSES[q.cls] ? q.cls : 'warrior', 'Party member'); A.lv = LV; A.x = q.x; A.z = q.z; A.peer = p.peer; ONLINE.avatars.set(p.peer, A); nameAvatar(A, p); }
@@ -6618,8 +6636,8 @@ async function partyMsg(m) {
     if (LV && LV.type === 'town' && !RUN) { closePanel(); if (W.rift) { const c = parseRiftCode(W.rcode); if (c) startRift(0, Object.assign(c, { trial: true, partyId: W.id })); } else if (W.pit) startArena({ id: W.id, seed: W.seed }, +d.b || 0); else startDelve(W.d, [], { coop: { id: W.id, seed: W.seed } }); }
   }
   else if (d.k === 'dvCancel' && ONLINE.dvWait && ONLINE.dvWait.id === d.id && ONLINE.dvWait.by === m.by && (!d.to || d.to === ONLINE.me)) dvWaitEnd(`${who} is not going down after all.`);
-  else if (d.k === 'dvNext' && RUN && RUN.coop && RUN.coop.id === d.id && +d.d === RUN.depth + 1 && LV && LV.type === 'dungeon' && !P.dead) { toast(`${who} found the way down.`, '#9fd8ff', true); nextFloor(true); }
-  else if (d.k === 'dvSeal' && RUN && RUN.coop && RUN.rift && RUN.rift.done && RUN.coop.id === d.id && LV && LV.type === 'dungeon' && !P.dead) { toast(`${who} closed the rift.`, '#9fd8ff', true); returnToTown(false); }
+  else if (d.k === 'dvNext' && RUN && !RUN.spec && RUN.coop && RUN.coop.id === d.id && +d.d === RUN.depth + 1 && LV && LV.type === 'dungeon' && !P.dead) { toast(`${who} found the way down.`, '#9fd8ff', true); nextFloor(true); }
+  else if (d.k === 'dvSeal' && RUN && !RUN.spec && RUN.coop && RUN.rift && RUN.rift.done && RUN.coop.id === d.id && LV && LV.type === 'dungeon' && !P.dead) { toast(`${who} closed the rift.`, '#9fd8ff', true); returnToTown(false); }
   else if (d.k === 'done' && typeof d.t === 'number') toast(`${who} sealed the rift in ${fmtClock(d.t)}.`, '#9fd8ff', true);
 }
 function partyDone(t) { const R = ONLINE.party; if (R) R.emit('party', { k: 'done', t: Math.round(t * 10) / 10 }).catch(() => {}); }
@@ -6763,37 +6781,84 @@ function updBoard(dt, force) {
   const tr = el.parentElement.getBoundingClientRect(); $('#toasts').style.top = Math.round(tr.bottom + 10) + 'px'; // keep toasts clear of the board
 }
 
-// ---- spectating: click a name on the server leaderboard to watch that player. Only players in the same place as you
-// (town, or the same delve floor) can be watched, as only their world is loaded here. Move, attack or roll to stop. ----
-const SPEC = { peer: null, nm: '' };
+// ---- spectating: click a name on the server leaderboard to watch that player, wherever they are on the server.
+// In the same place as you, the camera simply follows them. Anywhere else (a delve, a rift, the Pit), and while you
+// are in town, your game builds their floor from its seed and joins it as an unseen watcher: their game sends the
+// foes as it does for a party (6g-coop), but a watcher is never a target, gains nothing and changes nothing in the
+// save. Move, attack, roll or use anything to stop. ----
+const SPEC = { peer: null, nm: '', remote: false, sc: '', home: null, t: 0 };
 const specAvatar = () => (SPEC.peer && ONLINE.avatars.get(SPEC.peer)) || null;
 function viewX() { const A = specAvatar(); return A ? A.x : P.x; }
 function viewZ() { const A = specAvatar(); return A ? A.z : P.z; }
+function specInfo() { // in your presence: what a watcher needs to build your floor
+  if (!RUN || RUN.spec || !LV || LV.type !== 'dungeon') return null;
+  const R = RUN.rift, A = RUN.arena;
+  return { m: RUN.mode || '', d: RUN.depth, st: RUN.start, s: RUN.seed || 0, wk: RUN.wk || '',
+    rift: R ? { tier: R.tier, mods: R.mods, floor: R.floor, seed: R.seed, code: R.code || null } : null,
+    ar: A ? { base: A.base, wave: A.wave } : null, co: RUN.coop ? { id: RUN.coop.id, seed: RUN.coop.seed } : null };
+}
+function specHide() { P.mesh.visible = false; if (typeof viewmodel !== 'undefined') viewmodel.g.visible = false; }
+function specNote() { const n = $('#specNote'); n.textContent = 'Move to stop'; n.hidden = false; }
 function specStop(why) {
   if (!SPEC.peer) return;
-  SPEC.peer = null; SPEC.nm = ''; $('#specNote').hidden = true; boardHtml = ''; updBoard(0, true);
+  const remote = SPEC.remote, home = SPEC.home;
+  Object.assign(SPEC, { peer: null, nm: '', remote: false, sc: '', home: null });
+  $('#specNote').hidden = true; boardHtml = ''; updBoard(0, true);
+  if (remote) { // back to where you stood in town
+    RUN = null; loadTown(); P.mesh.visible = true;
+    if (home) { P.x = home.x; P.z = home.z; placePlayerMesh(); snapCamera(); }
+    partyPresence(true);
+  }
   if (why) toast(why, '#9fd8ff');
 }
+function specRemote(p) { // build the floor they are on and join it as a watcher
+  const q = p.presence || {}, w = q.wv;
+  if (!w || !(+w.d >= 1)) return false;
+  if (!SPEC.remote) SPEC.home = { x: P.x, z: P.z };
+  releaseLock(); closePanel();
+  RUN = { spec: true, depth: +w.d, start: +w.st || +w.d, buffs: {}, phoenixUsed: false, gold: 0, items: 0, floors: 1, fresh: true, t0: performance.now(), kills: 0, taken: 0,
+    wk: String(w.wk || ''), seed: (+w.s || 0) >>> 0, mode: w.m || undefined, coop: w.co ? { id: String(w.co.id), seed: +w.co.seed >>> 0 } : null };
+  if (w.rift) RUN.rift = { tier: +w.rift.tier || 1, mods: Array.isArray(w.rift.mods) ? w.rift.mods.filter((m) => RIFT_MODS[m]) : [], floor: +w.rift.floor || 1, seed: +w.rift.seed || 0, code: w.rift.code || null, t0: performance.now(), par: riftPar(+w.rift.tier || 1) };
+  if (w.ar) RUN.arena = { wave: +w.ar.wave || 0, rest: 99, base: +w.ar.base || 1, exit: null, wait: 1e9 };
+  SPEC.remote = true; SPEC.sc = q.sc;
+  loadDungeon(RUN.depth); specHide();
+  partyPresence(true);
+  return true;
+}
 function specStart(peer) {
-  if (!peer || peer === SPEC.peer) { specStop(); return; } // your own name, or the one you already watch, stops watching
+  if (!peer || peer === SPEC.peer || P.dead) return; // your own name, and the one you are watching, do nothing
   const p = ONLINE.peers.find((q) => q.peer === peer); if (!p) return;
-  const q = p.presence || {}, nm = peerName(p);
-  if (P.dead) return;
-  if (!q.sc || q.sc !== partyScene() || !ONLINE.avatars.get(peer)) {
-    const where = q.sc === 'town' ? 'in town' : String(q.sc || '').startsWith('pit') ? 'in the Pit' : String(q.sc || '').startsWith('rift') ? 'in a Rift' : 'in a delve';
-    toast(`${nm} is ${where}. You can only watch players who are in the same place as you.`, '#9fd8ff'); return;
+  const q = p.presence || {}, nm = peerName(p), here = q.sc && q.sc === partyScene() && !SPEC.remote;
+  if (!here) {
+    if (!q.wv && q.sc !== 'town') { toast(`${nm} cannot be watched right now.`, '#9fd8ff'); return; }
+    if (!SPEC.remote && LV.type !== 'town') { toast('Head back to town to watch players who are somewhere else.', '#9fd8ff'); return; }
   }
-  SPEC.peer = peer; SPEC.nm = nm; SPEC.t = 0.3; boardHtml = ''; updBoard(0, true);
-  const n = $('#specNote'); n.textContent = `Watching ${nm} · move to stop`; n.hidden = false;
+  if (SPEC.remote && q.sc === 'town') { specStop(); } // they are in town: go home and watch them there
+  Object.assign(SPEC, { peer, nm, t: 0.3 });
+  if (q.sc !== partyScene() && q.sc !== 'town' && !specRemote(p)) { SPEC.peer = null; return; }
+  SPEC.peer = peer; SPEC.nm = nm; SPEC.t = SPEC.remote ? 1 : 0.3;
+  specNote(); boardHtml = ''; updBoard(0, true);
 }
 function updSpectate(dt) {
   if (!SPEC.peer) return;
-  if ((SPEC.t -= dt) > 0) return; // ignore the click that started it
-  const A = specAvatar();
-  if (!ONLINE.party || !A || P.dead || !started) { specStop(A || !ONLINE.party ? '' : `${SPEC.nm} left the area.`); return; }
-  if (Math.hypot(P.mx || 0, P.mz || 0) > 0.1 || P.swingT > 0 || P.dodgeT > 0) specStop();
+  SPEC.t -= dt;
+  const p = ONLINE.peers.find((q) => q.peer === SPEC.peer), q = (p && p.presence) || {};
+  if (!ONLINE.party || !p || !started) { specStop(p || !ONLINE.party ? '' : `${SPEC.nm} left the server.`); return; }
+  if (SPEC.t <= 0 && (Math.hypot(P.mx || 0, P.mz || 0) > 0.1 || P.swingT > 0 || P.dodgeT > 0)) { specStop(); return; }
+  if (SPEC.remote) {
+    if (q.sc === SPEC.sc) return;
+    if (q.sc === 'town' || !q.wv) { specStop(`${SPEC.nm} went back to town.`); return; }
+    specRemote(p); SPEC.t = Math.max(SPEC.t, 1); // they went on to another floor: follow them
+    return;
+  }
+  if (P.dead) { specStop(); return; }
+  if (q.sc !== partyScene()) { // they left: follow them down if you are in town
+    if (LV.type === 'town' && q.wv && specRemote(p)) { SPEC.t = 1; return; }
+    specStop(`${SPEC.nm} left the area.`); return;
+  }
+  if (!specAvatar() && SPEC.t < -3) specStop();
 }
-$('#boardList').addEventListener('click', (ev) => { const li = ev.target.closest('li[data-peer]'); if (li) specStart(li.dataset.peer); });
+$('#boardList').addEventListener('click', (ev) => { const li = ev.target.closest('li[data-peer]'); if (li && li.dataset.peer) specStart(li.dataset.peer); });
 // ================= co-op: one set of foes for the whole party =================
 // In a server rift or a co-op delve, everyone on the same floor fights the same monsters. The floor and its foes come
 // from the run's seed, so every player starts with an identical set, numbered here in spawn order (e.nid). One player on the
@@ -6818,29 +6883,33 @@ function coopFloorStart() { // after the floor is populated: the same foes in th
 }
 const coopFollower = () => COOP.on && !COOP.host;
 const coopPeers = (sc) => ONLINE.peers.filter((p) => p.presence && p.presence.sc === sc && typeof p.presence.x === 'number');
+// someone watching this floor (see spectating in 6f-online): they get the snapshots but are never a target, a host or a reason for tougher foes
+const isWatcher = (p) => !!(p.presence && p.presence.spec);
 
 // --- every frame: who is here, who runs the foes, and what to send ---
 function coopTick(dt) {
   if (!COOP.skewOn && FB.rtdb) { COOP.skewOn = true; FB.D.onValue(FB.D.ref(FB.rtdb, '.info/serverTimeOffset'), (s) => { COOP.skew = +s.val() || 0; }); }
-  const sc = partyScene(), live = !!(ONLINE.party && FB.rtdb && COOP.started && LV && LV.type === 'dungeon' && (sc.startsWith('rift:') || sc.startsWith('dv:') || sc.startsWith('pit:')));
-  if (live) { // foes grow tougher for each friend in this rift or delve (only ever up, so a friend stepping out does not heal them)
-    const pre = sc.slice(0, sc.lastIndexOf(':') + 1), n = 1 + ONLINE.peers.filter((p) => String((p.presence && p.presence.sc) || '').startsWith(pre)).length, mult = 1 + 0.6 * (n - 1);
+  const sc = partyScene(), live = !!(ONLINE.party && FB.rtdb && COOP.started && LV && LV.type === 'dungeon' && (sc.startsWith('rift:') || sc.startsWith('dv:') || sc.startsWith('pit:') || sc.startsWith('solo:')));
+  if (live && !RUN.spec) { // foes grow tougher for each friend in this rift or delve (only ever up, so a friend stepping out does not heal them)
+    const pre = sc.slice(0, sc.lastIndexOf(':') + 1), n = 1 + ONLINE.peers.filter((p) => !isWatcher(p) && String((p.presence && p.presence.sc) || '').startsWith(pre)).length, mult = 1 + 0.6 * (n - 1);
     if (mult > COOP.mult) { const k = mult / COOP.mult; for (const e of enemies) if (!e.dead) { e.hp *= k; e.maxHp *= k; } COOP.mult = mult; }
   }
   const here = live ? coopPeers(sc) : [];
   if (!here.length) { if (COOP.on) { const was = COOP.host; coopStop(); if (!was) coopSanitize(); } return; }
   if (!COOP.on || COOP.sk !== sc) coopStart(sc);
-  COOP.here = here;
+  const players = here.filter((p) => !isWatcher(p));
+  COOP.here = players;
   // the host is whoever got here first, among those still standing (a fallen host would stall the floor, or the Pit's waves)
   // and still answering: a game that stops (a closed or hidden tab, a lost connection) stops refreshing its presence,
   // which every game refreshes at least every two seconds; after 4.5 silent seconds it is passed over until it is back
   const now = Date.now() + COOP.skew, awake = (p) => !(+p.presence.t > 0) || now - p.presence.t < 4500;
   const pickHost = (alive) => {
-    let best = alive && P.dead ? null : { id: ONLINE.me, ca: COOP.arrive };
-    for (const p of here) { if (!awake(p) || (alive && !(+p.presence.hp > 0))) continue; const ca = +p.presence.ca || Infinity; if (!best || ca < best.ca || (ca === best.ca && p.by < best.id)) best = { id: p.by, ca }; }
+    let best = (alive && P.dead) || RUN.spec ? null : { id: ONLINE.me, ca: COOP.arrive };
+    for (const p of players) { if (!awake(p) || (alive && !(+p.presence.hp > 0))) continue; const ca = +p.presence.ca || Infinity; if (!best || ca < best.ca || (ca === best.ca && p.by < best.id)) best = { id: p.by, ca }; }
     return best;
   };
   const best = pickHost(true) || pickHost(false);
+  if (!best) { COOP.hostId = ''; COOP.host = false; return; } // only watchers left here
   COOP.hostId = best.id;
   const host = best.id === ONLINE.me;
   if (host !== COOP.host) { if (host) coopSanitize(); COOP.host = host; }
@@ -7079,6 +7148,7 @@ function coopActed(o) { // you used it: tell the party
 function coopActIn(key, who) { // a friend used it: the same thing happens here, without a second helping of loot
   COOP.used.add(key);
   const o = interacts.find((q) => !q.dead && COOP_SHARED[q.kind] && iaKey(q) === key); if (!o) return;
+  if (RUN && RUN.spec && o.kind !== 'chest') { o.dead = true; return; } // a watcher sees it used, and gets no blessing
   COOP.netAct = true; COOP.noDrops = o.kind === 'chest' || o.kind === 'node';
   try { o.act(o); } finally { COOP.netAct = false; COOP.noDrops = false; }
   if (who && typeof who === 'string' && o.kind === 'chest') toast(`${who.slice(0, 16)} opened a chest.`, 'var(--muted)');
@@ -7321,9 +7391,9 @@ function simTick(dt) {
       for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
       // anything past the fog is invisible anyway: skip drawing it (and its shadow passes)
       // and only foes close to the lantern throw shadows: the six-sided shadow pass costs per caster
-      const vr = SET.cam === 'top' ? 34 : SET.cam === 'third' ? 25 : 22;
+      const vr = SET.cam === 'top' ? 34 : SET.cam === 'third' ? 25 : 22, vx = viewX(), vz = viewZ();
       for (const e of enemies) {
-        const d = Math.hypot(e.x - P.x, e.z - P.z), v = e.boss || d < vr;
+        const d = Math.hypot(e.x - vx, e.z - vz), v = e.boss || d < vr;
         if (e.mesh.visible !== v) { e.mesh.visible = v; if (e.bar) e.bar.visible = v; if (e.auraRing) e.auraRing.visible = v; }
         const cs = d < 10 || e.boss;
         if (e.cs !== cs) { e.cs = cs; for (const c of e.mesh.children) if (c.userData.cs) c.castShadow = cs; }

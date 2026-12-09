@@ -216,9 +216,9 @@ function simTick(dt) {
       for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
       // anything past the fog is invisible anyway: skip drawing it (and its shadow passes)
       // and only foes close to the lantern throw shadows: the six-sided shadow pass costs per caster
-      const vr = SET.cam === 'top' ? 34 : SET.cam === 'third' ? 25 : 22;
+      const vr = SET.cam === 'top' ? 34 : SET.cam === 'third' ? 25 : 22, vx = viewX(), vz = viewZ();
       for (const e of enemies) {
-        const d = Math.hypot(e.x - P.x, e.z - P.z), v = e.boss || d < vr;
+        const d = Math.hypot(e.x - vx, e.z - vz), v = e.boss || d < vr;
         if (e.mesh.visible !== v) { e.mesh.visible = v; if (e.bar) e.bar.visible = v; if (e.auraRing) e.auraRing.visible = v; }
         const cs = d < 10 || e.boss;
         if (e.cs !== cs) { e.cs = cs; for (const c of e.mesh.children) if (c.userData.cs) c.castShadow = cs; }

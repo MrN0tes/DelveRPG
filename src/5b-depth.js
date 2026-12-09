@@ -9,6 +9,7 @@ const skillCdOf = (s) => Math.max(0.5, s.cd - (s.id === 'bonespear' ? 0.3 * tal(
 const skillCd = [0, 0, 0];
 Object.assign(P, { spinT: 0, dashT: 0, dashDir: 0, dashHit: new Set(), spinTicks: 0 });
 function useSkill(i) {
+  if (RUN && RUN.spec) { specStop(); return; } // watching someone: acting stops it
   const s = SKILLS[i];
   if (!s || P.dead || isPaused() || !LV) return;
   if (S.level < s.lvl) { toast(`${s.n} unlocks at level ${s.lvl}.`, 'var(--muted)'); return; }

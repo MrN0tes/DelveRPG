@@ -22,29 +22,33 @@ function coopFloorStart() { // after the floor is populated: the same foes in th
 }
 const coopFollower = () => COOP.on && !COOP.host;
 const coopPeers = (sc) => ONLINE.peers.filter((p) => p.presence && p.presence.sc === sc && typeof p.presence.x === 'number');
+// someone watching this floor (see spectating in 6f-online): they get the snapshots but are never a target, a host or a reason for tougher foes
+const isWatcher = (p) => !!(p.presence && p.presence.spec);
 
 // --- every frame: who is here, who runs the foes, and what to send ---
 function coopTick(dt) {
   if (!COOP.skewOn && FB.rtdb) { COOP.skewOn = true; FB.D.onValue(FB.D.ref(FB.rtdb, '.info/serverTimeOffset'), (s) => { COOP.skew = +s.val() || 0; }); }
-  const sc = partyScene(), live = !!(ONLINE.party && FB.rtdb && COOP.started && LV && LV.type === 'dungeon' && (sc.startsWith('rift:') || sc.startsWith('dv:') || sc.startsWith('pit:')));
-  if (live) { // foes grow tougher for each friend in this rift or delve (only ever up, so a friend stepping out does not heal them)
-    const pre = sc.slice(0, sc.lastIndexOf(':') + 1), n = 1 + ONLINE.peers.filter((p) => String((p.presence && p.presence.sc) || '').startsWith(pre)).length, mult = 1 + 0.6 * (n - 1);
+  const sc = partyScene(), live = !!(ONLINE.party && FB.rtdb && COOP.started && LV && LV.type === 'dungeon' && (sc.startsWith('rift:') || sc.startsWith('dv:') || sc.startsWith('pit:') || sc.startsWith('solo:')));
+  if (live && !RUN.spec) { // foes grow tougher for each friend in this rift or delve (only ever up, so a friend stepping out does not heal them)
+    const pre = sc.slice(0, sc.lastIndexOf(':') + 1), n = 1 + ONLINE.peers.filter((p) => !isWatcher(p) && String((p.presence && p.presence.sc) || '').startsWith(pre)).length, mult = 1 + 0.6 * (n - 1);
     if (mult > COOP.mult) { const k = mult / COOP.mult; for (const e of enemies) if (!e.dead) { e.hp *= k; e.maxHp *= k; } COOP.mult = mult; }
   }
   const here = live ? coopPeers(sc) : [];
   if (!here.length) { if (COOP.on) { const was = COOP.host; coopStop(); if (!was) coopSanitize(); } return; }
   if (!COOP.on || COOP.sk !== sc) coopStart(sc);
-  COOP.here = here;
+  const players = here.filter((p) => !isWatcher(p));
+  COOP.here = players;
   // the host is whoever got here first, among those still standing (a fallen host would stall the floor, or the Pit's waves)
   // and still answering: a game that stops (a closed or hidden tab, a lost connection) stops refreshing its presence,
   // which every game refreshes at least every two seconds; after 4.5 silent seconds it is passed over until it is back
   const now = Date.now() + COOP.skew, awake = (p) => !(+p.presence.t > 0) || now - p.presence.t < 4500;
   const pickHost = (alive) => {
-    let best = alive && P.dead ? null : { id: ONLINE.me, ca: COOP.arrive };
-    for (const p of here) { if (!awake(p) || (alive && !(+p.presence.hp > 0))) continue; const ca = +p.presence.ca || Infinity; if (!best || ca < best.ca || (ca === best.ca && p.by < best.id)) best = { id: p.by, ca }; }
+    let best = (alive && P.dead) || RUN.spec ? null : { id: ONLINE.me, ca: COOP.arrive };
+    for (const p of players) { if (!awake(p) || (alive && !(+p.presence.hp > 0))) continue; const ca = +p.presence.ca || Infinity; if (!best || ca < best.ca || (ca === best.ca && p.by < best.id)) best = { id: p.by, ca }; }
     return best;
   };
   const best = pickHost(true) || pickHost(false);
+  if (!best) { COOP.hostId = ''; COOP.host = false; return; } // only watchers left here
   COOP.hostId = best.id;
   const host = best.id === ONLINE.me;
   if (host !== COOP.host) { if (host) coopSanitize(); COOP.host = host; }
@@ -283,6 +287,7 @@ function coopActed(o) { // you used it: tell the party
 function coopActIn(key, who) { // a friend used it: the same thing happens here, without a second helping of loot
   COOP.used.add(key);
   const o = interacts.find((q) => !q.dead && COOP_SHARED[q.kind] && iaKey(q) === key); if (!o) return;
+  if (RUN && RUN.spec && o.kind !== 'chest') { o.dead = true; return; } // a watcher sees it used, and gets no blessing
   COOP.netAct = true; COOP.noDrops = o.kind === 'chest' || o.kind === 'node';
   try { o.act(o); } finally { COOP.netAct = false; COOP.noDrops = false; }
   if (who && typeof who === 'string' && o.kind === 'chest') toast(`${who.slice(0, 16)} opened a chest.`, 'var(--muted)');

@@ -1,7 +1,7 @@
 // ================= seeded randomness (server rifts and co-op delves: everyone gets the same floors) =================
 function mulberry32(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function withSeed(seed, fn) { const orig = Math.random; Math.random = mulberry32(seed); try { return fn(); } finally { Math.random = orig; } }
-const seededLevel = (fn) => (RUN && RUN.rift && RUN.rift.seed ? withSeed(RUN.rift.seed + RUN.rift.floor * 7919, fn) : RUN && RUN.coop ? withSeed((RUN.coop.seed + RUN.coop.d * 7919) >>> 0, fn) : fn());
+const seededLevel = (fn) => (RUN && RUN.rift && RUN.rift.seed ? withSeed(RUN.rift.seed + RUN.rift.floor * 7919, fn) : RUN && RUN.coop ? withSeed((RUN.coop.seed + RUN.coop.d * 7919) >>> 0, fn) : RUN && RUN.seed ? withSeed((RUN.seed + (RUN.sd || RUN.depth) * 7919) >>> 0, fn) : fn());
 
 // ================= rift trials =================
 const RIFT_MODS = {
@@ -124,7 +124,7 @@ function arenaCleared() {
   A.exit = { g, i: addInteract({ x: 20.5, z: 31, r: 1.6, kind: 'portal', label: 'Leave the Pit', ly: 3, cls: '', verb: `Leave with wave ${w} won`, act: () => returnToTown(false) }) };
 }
 function updArena(dt) {
-  if (!RUN || !RUN.arena || P.dead) return;
+  if (!RUN || !RUN.arena || P.dead || RUN.spec) return; // a watcher sees the waves come from the player they watch
   const A = RUN.arena;
   if (coopFollower()) return; // in a party Pit the host's game runs the waves; they arrive as events
   if (A.wave === 0 && A.wait > 0 && !COOP.on) { A.wait -= dt; return; } // wait for the party before the first wave (alone after a few seconds)

@@ -653,6 +653,7 @@ function rollDmg(e) {
 }
 function curWeapon() { return WEAPONS[ST.wk]; }
 function playerAttack() {
+  if (RUN && RUN.spec) { specStop(); return; } // watching someone: acting stops it
   if (P.atkT > 0 || P.dodgeT > 0 || P.dashT > 0 || P.spinT > 0 || P.leapT > 0 || P.dead) return;
   const w = curWeapon();
   const fr = 1 + (ST.aspd + P.frenzy * 4) / 100;
@@ -753,6 +754,12 @@ function chainLightning(src, d) {
 function killEnemy(e, noLoot) {
   if (e.dead) return;
   e.dead = true;
+  if (RUN && RUN.spec) { // a watcher sees it fall, and gains nothing
+    burst(e.x, 0.8, e.z, e.color, e.boss ? 40 : 12, e.boss ? 9 : 5, e.boss ? 0.28 : 0.15); sfx(e.boss || e.leader ? 'bigkill' : 'kill');
+    if (e.exploded) disposeEnemy(e); else addCorpse(e);
+    if (e === bossRef) { bossRef = null; $('#bossBar').hidden = true; }
+    return;
+  }
   coopKilled(e, noLoot);
   burst(e.x, 0.8, e.z, e.color, e.boss ? 40 : 12, e.boss ? 9 : 5, e.boss ? 0.28 : 0.15);
   if (e.owner) e.owner.minions = Math.max(0, (e.owner.minions || 1) - 1);
@@ -798,6 +805,7 @@ function tryParry(src) {
   return true;
 }
 function hurtPlayer(d, src) {
+  if (RUN && RUN.spec) return; // a watcher is not really there
   if (coopHurtFriend(d, src)) return; // a party host's foe striking a friend
   if (src && P.dodgeT > 0 && !P.perfect && LV.type === 'dungeon' && !P.dead) perfectRoll();
   if (P.iframes > 0 || P.dead || LV.type !== 'dungeon') return;
@@ -893,7 +901,7 @@ function updDrops(dt) {
     D.t += dt;
     if (D.vy > -10) { D.vy -= 18 * dt; D.g.position.y = Math.max(0.3, D.g.position.y + D.vy * dt); }
     D.g.rotation.y += dt * 1.8;
-    const dist = Math.hypot(P.x - D.x, P.z - D.z);
+    const dist = RUN && RUN.spec ? 99 : Math.hypot(P.x - D.x, P.z - D.z); // a watcher picks nothing up
     const auto = !D.data.item;
     if (auto && dist < 3.2 && D.t > 0.4) { const s = Math.min(1, dt * 9); D.x = lerp(D.x, P.x, s); D.z = lerp(D.z, P.z, s); }
     D.g.position.x = D.x; D.g.position.z = D.z;

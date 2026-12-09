@@ -119,9 +119,10 @@ function loadDungeon(depth) {
   clearWorld(); spinners = [];
   bossRef = null; $('#bossBar').hidden = true;
   if (RUN.coop) RUN.coop.d = depth; // a co-op delve: this depth's floor comes from the delve's seed
+  RUN.sd = depth; // a solo run's floors come from its own seed (see seededLevel)
   LV = RUN.mode === 'arena' ? genArena(depth) : seededLevel(() => genDungeon(depth)); RUN.depth = depth; RUN.phoenixUsed = false; RUN.shrine = null; RUN.ambush = null;
   releaseLock();
-  S.best = Math.max(S.best, depth);
+  if (!RUN.spec) S.best = Math.max(S.best, depth); // a watcher only looks
   const B = biomeOf(depth);
   scene.background = new THREE.Color(B.fog); scene.fog = new THREE.Fog(B.fog, 17, 36);
   hemi.intensity = 2.1; hemi.color.setHex(B.amb); hemi.groundColor.setHex(0x14141c);
@@ -131,20 +132,20 @@ function loadDungeon(depth) {
   hemi.intensity = 2.4; sun.intensity = 0.7; sun.color.setHex(B.amb);
   setAmbient(B.id);
   Post.grade([0.88, 0.94, 1.12], [1.08, 1.0, 0.9], 1.06, 0.5, 1.0, 0.9);
-  buildDungeonVisuals();
+  seededLevel(() => buildDungeonVisuals()); // the same barrels and crates for everyone on the floor (they block tiles)
   P.x = LV.start.x; P.z = LV.start.z; P.kx = P.kz = 0;
   seededLevel(() => populate());
   coopFloorStart();
-  lightForView(); setMusic('dng:' + B.id); questEvent('depth', depth);
+  lightForView(); setMusic('dng:' + B.id); if (!RUN.spec) questEvent('depth', depth);
   P.u.uRim.value.set(B.torch).multiplyScalar(0.12);
   const before = ST ? ST.maxHp : 0;
   ST = calcStats();
   if (RUN.fresh) { P.hp = ST.maxHp; RUN.fresh = false; } else P.hp = Math.min(ST.maxHp, P.hp + (ST.maxHp - before > 0 ? ST.maxHp - before : 0));
-  placePlayerMesh(); snapCamera(); spawnPet();
+  placePlayerMesh(); if (RUN.spec) { pet = null; specHide(); } else spawnPet();
   flow = null; flowTile = -1; computeFlow();
   warmLevel();
   banner(`Depth ${depth}`, B.name + (cycleOf(depth) ? ` · Cycle ${cycleOf(depth) + 1}` : ''));
-  save();
+  if (!RUN.spec) save();
 }
 function addChest(x, z, rich) {
   const g = new THREE.Group();
@@ -212,6 +213,7 @@ function addPortalHome(x, z) {
   addInteract({ x, z, r: 1.6, kind: 'portal', label: 'Way home', ly: 3, cls: '', verb: 'Return to Hearthdeep', act: () => returnToTown(false) });
 }
 function nextFloor(net) { // net: another party member took the stairs
+  if (RUN && RUN.spec) return;
   const d = RUN.depth + 1;
   if (!net) delveNext(d);
   if (RUN.rift) RUN.rift.floor++;
@@ -240,7 +242,8 @@ function bossDefeated(e) {
 }
 function startDelve(depth, elix, mode) {
   if (ONLINE.dvWait) { dvSend({ k: 'dvNo', to: ONLINE.dvWait.by, id: ONLINE.dvWait.id }); dvWaitEnd(); } // went down alone instead of waiting
-  RUN = { depth, start: depth, buffs: {}, rested: S.rested, phoenixUsed: false, gold: 0, items: 0, floors: 1, fresh: true, t0: performance.now(), kills: 0, taken: 0 };
+  RUN = { depth, start: depth, buffs: {}, rested: S.rested, phoenixUsed: false, gold: 0, items: 0, floors: 1, fresh: true, t0: performance.now(), kills: 0, taken: 0,
+    wk: Math.random().toString(36).slice(2, 9), seed: (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0 }; // seed: so players watching you see the same floors
   if (mode) Object.assign(RUN, mode);
   for (const k of elix) if (S.elixirs[k] > 0) { S.elixirs[k]--; RUN.buffs[k] = 1; }
   S.rested = false; S.runs++;
@@ -249,6 +252,7 @@ function startDelve(depth, elix, mode) {
   if (RUN.rested) toast('Well rested: bonus health this descent.', 'var(--ok)');
 }
 function returnToTown(died) {
+  if (RUN && RUN.spec) { specStop(); return; } // a watcher just goes home
   if (RUN) setTimeout(() => hint('home'), 1200);
   const summary = !RUN ? '' : RUN.arena ? `Back from the Pit: ${RUN.arena.wave - (RUN.arena.exit ? 0 : 1)} waves won, ${fmt(RUN.gold)} gold.` : RUN.rift ? `Back from the rift${RUN.rift.done ? ` (sealed in ${fmtClock(riftTime())})` : ''} with ${RUN.gold} gold.` : `Back home from depth ${RUN.depth} with ${RUN.gold} gold and ${RUN.items} item${RUN.items === 1 ? '' : 's'}.`;
   const gl = S.home.garden;
@@ -296,6 +300,7 @@ function tryDodge() {
   sfx('dodge'); burst(P.x, 0.2, P.z, 0xc8c0a8, 6, 2, 0.1);
 }
 function usePotion(greater) {
+  if (RUN && RUN.spec) { specStop(); return; } // watching someone: acting stops it
   if (P.dead || potCd > 0) return;
   if (P.hp >= ST.maxHp - 0.5) { toast('Already at full health.', 'var(--muted)'); return; }
   if (greater === undefined) greater = S.potions <= 0 && S.gpotions > 0;
@@ -306,6 +311,7 @@ function usePotion(greater) {
   sfx('drink'); burst(P.x, 1, P.z, 0xe0473b, 10, 2, 0.1);
 }
 function useScroll() {
+  if (RUN && RUN.spec) { specStop(); return; } // watching someone: acting stops it
   if (P.dead) return;
   if (!LV || LV.type !== 'dungeon') { toast('Portal scrolls only work below ground.', 'var(--muted)'); return; }
   if (S.scrolls <= 0) { toast('No Portal Scrolls. Craft them at home or buy them from Bramble & Vial.', 'var(--bad)'); return; }
@@ -515,10 +521,10 @@ function animateHero(dt, moving) {
   if (P.spinT > 0) P.spinRot = (P.spinRot || 0) + dt * 17; else P.spinRot = 0;
   P.mesh.rotation.y = P.face + twist + P.spinRot; P.mesh.rotation.z = 0;
   const blink = P.iframes > 0 && P.dodgeT <= 0 && Math.floor(P.iframes * 20) % 2 === 0;
-  P.mesh.visible = SET.cam !== 'first' && !blink && !(SET.cam === 'third' && CAM.tight > 0.85);
+  P.mesh.visible = SET.cam !== 'first' && !blink && !(SET.cam === 'third' && CAM.tight > 0.85) && !(RUN && RUN.spec); // a watcher is unseen
   // first-person weapon
   const vm = viewmodel;
-  vm.g.visible = SET.cam === 'first' && !P.dead;
+  vm.g.visible = SET.cam === 'first' && !P.dead && !SPEC.peer;
   if (vm.g.visible) {
     if (vm.kind !== ST.wk) { while (vm.holder.children.length) vm.holder.remove(vm.holder.children[0]); const wm = weaponMesh(ST.wk); wm.traverse((o) => { o.castShadow = false; }); vm.holder.add(wm); vm.kind = ST.wk; }
     const sway = Math.sin(u.uWalk.value) * u.uAmp.value;
@@ -536,6 +542,7 @@ function animateHero(dt, moving) {
   }
 }
 function updInteract() {
+  if (RUN && RUN.spec) { nearI = null; return; }
   let best = null, bd = 1e9;
   for (const o of interacts) {
     if (o.dead) { if (o.lbl) { removeLabel(o.lbl); o.lbl = null; } continue; }
@@ -556,7 +563,7 @@ function updInteract() {
 // marks the tiles around the delver as seen (the autoplay bot and smoke test steer by it)
 let revealT = 0;
 function reveal() {
-  const r = 7, ci = Math.floor(P.x), cj = Math.floor(P.z);
+  const r = 7, ci = Math.floor(viewX()), cj = Math.floor(viewZ()); // the map fills in around whoever the camera follows
   for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
     if (i < 0 || j < 0 || i >= LV.w || j >= LV.h) continue;
     if ((i - ci) ** 2 + (j - cj) ** 2 > r * r) continue;
