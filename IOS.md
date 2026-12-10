@@ -25,6 +25,13 @@ npm run ios:open     # opens Xcode (Mac only)
 - The service worker is not used in the app. Files are served from inside the app bundle.
 - `.github/workflows/ios.yml` compiles the project for the simulator on a GitHub Mac whenever `src/` or `ios/` changes.
 
+## Playtesting on an iPhone over Wi-Fi (before TestFlight)
+
+`npm run phone` builds the game and serves only www/ on port 8001 to your local network.
+On an iPhone on the same Wi-Fi, open `http://<this PC's Wi-Fi address>:8001` in Safari
+(`ipconfig` shows it as the Wi-Fi IPv4 address). Allow Python on private networks if Windows asks.
+App-only behaviour (landscape lock, the app's sign-in path) still needs a TestFlight build.
+
 ## Sending a build to TestFlight (no Mac needed)
 
 1. On GitHub, open **Actions → Send to TestFlight → Run workflow**.

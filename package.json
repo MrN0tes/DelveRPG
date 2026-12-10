@@ -6,7 +6,8 @@
     "build": "bash build.sh",
     "ios:web": "bash build.sh && node tools/copy-web.mjs",
     "ios:sync": "npm run ios:web && npx cap sync ios",
-    "ios:open": "npx cap open ios"
+    "ios:open": "npx cap open ios",
+    "phone": "npm run ios:web && python -m http.server 8001 --bind 0.0.0.0 --directory www"
   },
   "dependencies": {
     "@capacitor/core": "^9.1.1",
