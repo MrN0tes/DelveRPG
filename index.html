@@ -239,7 +239,8 @@ h3 small{font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-left
 }
 @container (max-width:640px){.card h2{font-size:20px}#pBody{padding:12px}}
 /* wider than a PC menu (a phone's scaled-down menu): long lists go two across, so they fit without scrolling */
-@container (min-width:1100px){#pBody>.rows{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px;align-items:start}}
+html.fitted #panel{padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}html.fitted .card>header{padding:6px 12px;gap:6px 10px}html.fitted .card h2 small{display:inline;margin-left:10px}html.fitted #pBody{padding:10px 14px}
+html.fitted #pBody>.rows:not(:has(.seg)){grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px;align-items:start}
 @media (max-width:640px){
   #toasts .toast:nth-child(n+4){display:none}
   #hQuest{font-size:11px}

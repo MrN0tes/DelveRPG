@@ -31,25 +31,27 @@ function applyA11y() {
 // have to scroll: --zz is that scale times the Interface size setting, and --availW/--availH are the room inside
 // the screen's padding and notch, in real pixels (the CSS divides them by --zz).
 const fitProbe = document.createElement('div');
-fitProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;inset:0;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))';
+fitProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;inset:0;padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))';
 document.body.appendChild(fitProbe);
 function fitUI() {
   const cs = getComputedStyle(fitProbe), w = window.innerWidth, h = window.innerHeight;
   const aw = w - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), ah = h - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  const fit = clamp(Math.min(w / 1100, h / 620), 0.55, 1), root = document.documentElement.style;
+  // never below 0.82: smaller made the text too hard to read on a phone (a long menu scrolls a little instead)
+  const fit = clamp(Math.min(w / 1100, h / 480), 0.82, 1), root = document.documentElement.style;
+  document.documentElement.classList.toggle('fitted', fit < 1);
   root.setProperty('--fit', fit.toFixed(3)); root.setProperty('--zz', (fit * (SET.ui || 1)).toFixed(3));
   root.setProperty('--cardMax', fit < 1 ? '1600px' : '1020px'); // scaled down: use the full width, so grids get more columns and less height
   root.setProperty('--availW', Math.max(200, aw) + 'px'); root.setProperty('--availH', Math.max(150, ah) + 'px');
 }
 // Last resort on a scaled-down screen: a menu still too tall to fit is shrunk a little more, just that menu, but
-// never below about half size (past that it scrolls). Phones and tablets always; a PC keeps the normal size and scrolls.
+// never below the readable minimum (past that it scrolls). Phones and tablets always; a PC keeps the normal size and scrolls.
 function fitPanel() {
   const c = $('#panel .card'), b = $('#pBody');
   if (!c || !b) return;
   c.style.removeProperty('--zz');
   if ($('#panel').hidden || (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fit')) >= 1 && !TOUCH_ONLY)) return; // phones and iPads: no scrolling
   let z = parseFloat(getComputedStyle(c).getPropertyValue('--zz')) || 1;
-  const floor = 0.5 * (SET.ui || 1);
+  const floor = 0.82 * (SET.ui || 1); // the same readable minimum as fitUI
   for (let i = 0; i < 4 && b.scrollHeight > b.clientHeight + 2 && z > floor; i++) {
     z = Math.max(floor, z * (b.clientHeight + 70) / (b.scrollHeight + 70));
     c.style.setProperty('--zz', z.toFixed(3));
