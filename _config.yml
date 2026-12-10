@@ -1,6 +1,17 @@
-# GitHub Pages: keep the iOS app and npm files out of the website build.
+# GitHub Pages: the website is only the landing page (index.html, icons/, and sw.js, which clears the retired web
+# version off devices that installed it). The game itself is a phone and tablet app and is kept off the site.
 # ios/ holds a link into node_modules/, which is not in the repository and breaks the Pages build.
 exclude:
+  - game.html
+  - game.js
+  - vendor
+  - src
+  - tools
+  - firebase
+  - build.sh
+  - IOS.md
+  - LICENSE
+  - README.md
   - ios
   - www
   - node_modules

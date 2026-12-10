@@ -50,7 +50,6 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
 window.addEventListener('pointerup', (ev) => { if (ev.pointerType !== 'touch' && ev.button === 0) mouseDown = false; });
 window.addEventListener('pointermove', (ev) => {
   if (ev.pointerType === 'touch') return;
-  if (touchMode && ev.pointerType === 'mouse') setTouchMode(false);
   mouse.set((ev.clientX / window.innerWidth) * 2 - 1, -(ev.clientY / window.innerHeight) * 2 + 1);
   if (SET.cam !== 'top' && !isPaused() && started) lookBy(ev.movementX || 0, ev.movementY || 0);
 });
@@ -119,7 +118,7 @@ function titleFly(dt) {
 function begin() {
   started = true; snapCamera();
   $('#title').hidden = true; $('#hud').hidden = false;
-  setTouchMode(touchMode || window.matchMedia('(pointer: coarse)').matches);
+  setTouchMode(true);
   $('#touch').hidden = !touchMode;
   hud(); save();
   serverPick(enterVillage); // online: the server first; the class choice and first hints wait until you are on one
@@ -169,12 +168,6 @@ function toggleMute() { muted = !muted; $('#btnMute').textContent = muted ? 'Sou
 $('#btnMute').addEventListener('click', toggleMute);
 $('#btnMenu').addEventListener('click', showTitle);
 $('#btnRevive').addEventListener('click', () => { $('#death').hidden = true; P.dead = false; returnToTown(true); });
-function refreshKeyList() {
-  const k = (a) => esc(keyLabel(KB[a]));
-  $('#keyList').innerHTML = [
-    [`${k('up')}${k('left')}${k('down')}${k('right')}`, 'Move'], ['Mouse', 'Aim or look'], ['Left click', 'Attack (hold)'], [k('roll'), 'Roll'], [`${k('skill1')} ${k('skill2')} ${k('skill3')}`, 'Skills'], [k('lock'), 'Lock on / next'], [k('unlock'), 'Release lock'], [k('use'), 'Use, open, talk'], [`${k('potion')} / ${k('gpotion')}`, 'Draught / Greater'], [k('scroll'), 'Portal scroll'], [k('bag'), 'Bag and character'], [k('talents'), 'Talents'], ['Alt', 'Show all item names'], ['Esc', 'Menu'], ['`', 'Performance readout'],
-  ].map(([a, v]) => `<div><kbd>${a}</kbd><span>${v}</span></div>`).join('') + '<div><kbd>Touch</kbd><span>Stick moves</span></div>';
-}
 
 // ================= performance readout & adaptive resolution =================
 const perf = { on: false, acc: 0, cpu: 0, n: 0, slow: 0, fast: 0, ratio: Math.min(window.devicePixelRatio || 1, Q.ratioCap), cap: Math.min(window.devicePixelRatio || 1, Q.ratioCap), ms: 0, cpuMs: 0 };
@@ -274,9 +267,10 @@ function frame(ts) {
 
 // ================= boot =================
 function boot(data) {
-  applyA11y(); refreshKeyList(); initOnline();
-  // installable, offline-capable when served from a web host with the manifest (not inside claude.ai)
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && document.querySelector('link[rel=manifest]') && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
+  applyA11y(); initOnline();
+  // the web version is retired: a phone that once installed it drops its offline copy (the app needs none)
+  if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+  if (window.caches && caches.keys) caches.keys().then((ks) => ks.forEach((k) => caches.delete(k))).catch(() => {});
   applyQuality();
   renderer.setPixelRatio(perf.ratio);
   resize();

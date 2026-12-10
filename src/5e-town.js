@@ -69,49 +69,25 @@ const VEDGES = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [3, 7], [6, 8], 
 const VFOLK = [
   ['Tomas the Miller', 0x8a6a4a], ['Hedda', 0xa04a5a], ['Old Fenn', 0x6a6a5a], ['Lisbet', 0x4a7a9a], ['Corwin', 0x5a8a4a], ['Mira', 0x9a6aaa],
 ];
-function villagerLine() {
-  const C = clsOf().n.toLowerCase();
-  const lines = [
-    'Mind the third stair down. It bites.', 'Orla has been hammering since before dawn.', 'Wick says the green draughts taste of feet. He is not wrong.',
-    'They say the hole hums at night. I try not to listen.', 'My cousin went down to depth twelve. Came back with a hat.', 'Desh will buy anything. He bought my old boots twice.',
-    `A ${C}! We have not had one of those in years.`, 'Elder Maren has work, if you have the stomach.', 'Do not drink from the well after dark.',
-  ];
-  if (S.best >= 5) lines.push(`Depth ${S.best}! Nobody has been that deep since the old days.`);
-  if (S.bossKills) lines.push(`You felled ${S.slain.length ? S.slain[S.slain.length - 1].n : 'a horror'}? The whole village is talking.`);
-  if (pet) lines.push(`Is that ${S.pet}? Who is a good ${S.home.kennel >= 3 ? 'wolf' : 'hound'}?`);
-  if (S.home.house >= 3) lines.push('Your house is the finest in the valley now.');
-  if (nightK > 0.5) lines.push('Late to be out. The deep is louder at night.', 'Look at the stars. You do not get those down there.');
-  else lines.push('Lovely day for it. Whatever "it" is.');
-  return pick(lines);
-}
 function spawnVillagers() {
   villagers.length = 0;
   VFOLK.forEach(([name, col], i) => {
     const cr = makeCreature('villager', col, 0x1a1a1a); cr.mats.forEach((m) => levelDisp.push(m));
     const n = (i * 5) % VNODES.length, [x, z] = VNODES[n];
-    const v = { name, x, z, r: 0.35, face: rand(0, 6.28), mesh: cr.g, u: cr.u, h: cr.h, scale: 1, node: n, to: n, wait: rand(0, 4), talkT: 0, hideLabel: true, homebody: i % 2 === 1 };
+    const v = { name, x, z, r: 0.35, face: rand(0, 6.28), mesh: cr.g, u: cr.u, h: cr.h, scale: 1, node: n, to: n, wait: rand(0, 4), homebody: i % 2 === 1 };
     cr.g.position.set(x, 0, z); cr.u.uRim.value.setRGB(0.04, 0.04, 0.05);
     world.add(cr.g);
-    v.label = addLabel('', x, 2, z, 'say', v);
     villagers.push(v);
   });
 }
 function updVillagers(dt) {
   if (!villagers.length) return;
-  let talker = null, td = 2.6; // only the nearest villager speaks up
-  for (const v of villagers) { const d = Math.hypot(P.x - v.x, P.z - v.z); if (v.mesh.visible && d < td) { td = d; talker = v; } }
   for (const v of villagers) {
     const gone = v.homebody && nightK > 0.6; // half the village goes in after dark
     v.mesh.visible = !gone;
-    if (gone) { v.hideLabel = true; continue; }
-    const pd = Math.hypot(P.x - v.x, P.z - v.z);
+    if (gone) continue;
     let spd = 0;
-    if (v === talker) { // stop for a word with you
-      v.face += angDiff(Math.atan2(P.x - v.x, P.z - v.z), v.face) * Math.min(1, dt * 6);
-      if (v.talkT <= 0) { v.label.el.textContent = `${v.name}: ${villagerLine()}`; v.talkT = 7; }
-      v.hideLabel = false;
-    } else {
-      v.hideLabel = true;
+    { // villagers just go about their day: they no longer stop to talk
       if (v.wait > 0) v.wait -= dt;
       else {
         const [tx, tz] = VNODES[v.to], dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz);
@@ -122,7 +98,6 @@ function updVillagers(dt) {
         } else { spd = 1.35; const st = Math.min(spd * dt, d); v.x += dx / d * st; v.z += dz / d * st; v.face += angDiff(Math.atan2(dx, dz), v.face) * Math.min(1, dt * 8); }
       }
     }
-    v.talkT -= dt; if (pd > 4) v.talkT = Math.min(v.talkT, 0);
     v.mesh.position.set(v.x, spd ? Math.abs(Math.sin(v.u.uWalk.value)) * 0.04 : 0, v.z); v.mesh.rotation.y = v.face;
     v.u.uWalk.value += dt * 5.5 * (spd ? 1 : 0); v.u.uAmp.value = lerp(v.u.uAmp.value, spd ? 0.45 : 0, Math.min(1, dt * 6));
   }

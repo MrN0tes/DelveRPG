@@ -37,10 +37,9 @@ const seconds = +(process.env.SMOKE_SECONDS || 60);
 
 try {
   // 1. boots to the title menu
-  await page.goto(base);
+  await page.goto(base + 'game.html');
   await page.waitForFunction(() => window.hearthdeep && window.hearthdeep.ready, null, { timeout: 90000 });
   check(await page.evaluate(() => document.querySelectorAll('#menuBtns button').length >= 3), 'title menu shows the save slots');
-  check(await page.evaluate(() => !!document.querySelector('meta[property="og:image"]') && !!document.querySelector('script[type="application/ld+json"]') && JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent)['@type'] === 'VideoGame'), 'share tags and structured data are present and parse');
   await page.evaluate(() => { hearthdeep.debug.setQuality('low'); });
   // 2. a new hero reaches the village
   await page.evaluate(() => document.querySelector('#mSlot0').click());

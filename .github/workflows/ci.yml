@@ -17,7 +17,7 @@ jobs:
       - name: Build and check the committed build matches src/
         run: |
           ./build.sh
-          git diff --exit-code -- game.js index.html sw.js dist/hearthdeep.html || { echo "::error::Built files are out of date. Run ./build.sh and commit the result."; exit 1; }
+          git diff --exit-code -- game.js game.html || { echo "::error::Built files are out of date. Run ./build.sh and commit the result."; exit 1; }
       - name: Install headless Chromium
         run: |
           npm i --no-save playwright

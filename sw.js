@@ -1,17 +1,11 @@
-// Offline cache for the hosted build (index.html). Version is stamped by build.sh.
-const V = 'hearthdeep-2547ed6966';
-const CORE = ['./', 'index.html', 'game.js', 'vendor/three.module.js', 'vendor/three.core.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon.svg'];
-// cache: 'reload' skips the browser's HTTP cache (GitHub Pages keeps files 10 minutes), so a new version never stores an old file
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener('fetch', (e) => {
-  const r = e.request; if (r.method !== 'GET') return;
-  const u = new URL(r.url);
-  if (u.origin === location.origin) {
-    // the game itself: cache first, so it starts offline; a new build ships a new cache
-    e.respondWith(caches.match(r, { ignoreSearch: true }).then((hit) => hit || fetch(r).then((res) => { if (res.ok) { const cp = res.clone(); caches.open(V).then((c) => c.put(r, cp)); } return res; })));
-  } else if (/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) {
-    // fonts: serve what we have, refresh in the background
-    e.respondWith(caches.open(V).then((c) => c.match(r).then((hit) => { const net = fetch(r).then((res) => { if (res.ok || res.type === 'opaque') c.put(r, res.clone()); return res; }).catch(() => hit); return hit || net; })));
-  }
+// Delve RPG used to be playable in the browser, with this file keeping an offline copy on the device. The game is
+// now a phone and tablet app, so this replacement removes that copy: browsers that installed the old one fetch it
+// on their next visit, delete every cache, unregister, and reload the page they had open (now the landing page).
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) await caches.delete(k);
+    await self.registration.unregister();
+    for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
+  })());
 });

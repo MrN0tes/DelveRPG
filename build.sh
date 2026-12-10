@@ -1,7 +1,7 @@
 #!/bin/bash
-# Assembles the game from src/ into:
-#   game.js + index.html          -> served as-is (GitHub Pages, any static host); uses vendor/three.module.js
-#   dist/hearthdeep.html          -> single self-contained file; loads three.js r186 from jsDelivr
+# Assembles the game from src/ into game.js + game.html (uses vendor/three.module.js).
+# Delve RPG is a phone and tablet app: tools/copy-web.mjs copies these into www/ for the iOS app (and the Wi-Fi
+# playtest). The website (index.html, hand-written) is only a landing page; _config.yml keeps the game off it.
 set -e
 cd "$(dirname "$0")"
 { echo "// Built from src/ by build.sh — edit src/, not this file."; echo "window.startHearthdeep = function (THREE) {"; cat src/1-data.js src/1b-meta.js src/2-render.js src/3-world.js src/3b-visuals.js src/4-entities.js src/4b-feel.js src/4c-juice.js src/4d-vfx.js src/5-game.js src/5b-depth.js src/5c-audio.js src/5d-class.js src/5e-town.js src/5f-modes.js src/6-ui.js src/6b-meta-ui.js src/6d-share.js src/5h-endgame.js src/6e-settings.js src/6f-online.js src/6g-coop.js src/7-main.js; echo "};"; } > game.js
@@ -16,10 +16,6 @@ else window.hearthdeep = window.startHearthdeep(T);
 </script>
 JS
 }
-PWA='<link rel="modulepreload" href="vendor/three.module.js"><link rel="modulepreload" href="vendor/three.core.js"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="theme-color" content="#15131b"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
-{ echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">'"$PWA"; cat src/head.html; echo '</head><body>'; cat src/body.html; echo '<script src="game.js"></script>'; loader "'./vendor/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js'"; echo '</body></html>'; } > index.html
-mkdir -p dist
-{ echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">'; cat src/head.html; echo '</head><body>'; cat src/body.html; echo "<script>"; tail -n +2 game.js; echo "</script>"; loader "'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js'"; echo '</body></html>'; } > dist/hearthdeep.html
-MD5=$(command -v md5sum >/dev/null && echo md5sum || echo "md5 -q") # macOS has md5, not md5sum
-sed "s/__VERSION__/$(cat game.js src/head.html src/body.html | $MD5 | cut -c1-10)/" src/sw.js > sw.js
-node --check game.js 2>/dev/null && echo "built: game.js, index.html, dist/hearthdeep.html" || echo "built (node not found, syntax unchecked)"
+PRE='<link rel="modulepreload" href="vendor/three.module.js"><link rel="modulepreload" href="vendor/three.core.js"><meta name="theme-color" content="#15131b">'
+{ echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">'"$PRE"; cat src/head.html; echo '</head><body>'; cat src/body.html; echo '<script src="game.js"></script>'; loader "'./vendor/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js'"; echo '</body></html>'; } > game.html
+node --check game.js 2>/dev/null && echo "built: game.js, game.html" || echo "built (node not found, syntax unchecked)"

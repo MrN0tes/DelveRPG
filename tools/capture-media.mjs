@@ -9,7 +9,7 @@
 // Scene fields: name; mode ('delve' | 'pit' | 'rift' | 'town'); depth; cam ('top' | 'third' | 'first'); cls; lvl;
 // near (foes within reach before capturing); boss (wait for the boss); zoom (wheel notches in); shots, gap (stills and
 // steps between them); frames (capture a sequence instead of stills); nohud (town only: hide the HUD).
-// Env: CHROME_PATH (use an installed Chrome), GAME_URL (default http://localhost:8000/index.html), OUT (default capture).
+// Env: CHROME_PATH (use an installed Chrome), GAME_URL (default http://localhost:8000/game.html), OUT (default capture).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +27,7 @@ await p.addInitScript(() => {
   window.requestAnimationFrame = (cb) => { if (!window.__manual) return real(cb); q.push(cb); return ++id; };
   window.__step = (n) => { for (let i = 0; i < n; i++) { const cbs = q.splice(0); const t = performance.now(); for (const cb of cbs) cb(t); } return q.length; };
 });
-await p.goto(process.env.GAME_URL || 'http://localhost:8000/index.html');
+await p.goto(process.env.GAME_URL || 'http://localhost:8000/game.html');
 await p.waitForFunction(() => window.hearthdeep && window.hearthdeep.ready);
 await p.evaluate(() => document.querySelector('#mSlot0').click());
 await p.waitForTimeout(1200);
