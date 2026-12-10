@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'www');
-const files = [['game.html', 'index.html'], 'game.js', 'sw.js', 'vendor', 'icons'];
+const files = [['game.html', 'index.html'], 'game.js', 'sw.js', 'vendor', 'icons', ['LICENSE', 'LICENSE.txt']]; // the MIT notice travels inside the app
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
