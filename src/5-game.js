@@ -81,15 +81,18 @@ function populate() {
     addChest(...spot(ante, 1.5));
   } else {
     const vault = L.rooms.length > 4 ? L.rooms[randi(1, L.rooms.length - 1)] : null;
+    // a whole floor holds at most about 64 foes (deep floors had over 110, which phones could not draw smoothly)
+    const roomCap = Math.max(4, Math.ceil(64 / Math.max(1, L.rooms.length - 1)));
     for (const r of L.rooms.slice(1)) {
       const area = r.w * r.h;
       let n = Math.min(area > 60 ? 9 : 7, randi(2, 4) + Math.floor(d / 5) + (area > 60 ? 2 : 0)); // deep floors get tougher foes, not endless crowds
       if (riftMod('horde')) n = Math.round(n * 1.4);
+      n = Math.min(n, roomCap);
       let lead = null;
       if (d >= 2 && chance(Math.min(0.38, 0.14 + d * 0.012))) {
         const [x, z] = spot(r, 2);
         lead = spawnEnemy(pick(['grunt', 'brute', 'caster', 'warden'].filter((k) => d >= ARCH[k].from)), x, z, { leader: true });
-        n += 2;
+        n = Math.min(n + 2, roomCap - 1);
       }
       for (let k = 0; k < n; k++) { const [x, z] = spot(r); const e = spawnEnemy(wpick(pool), x, z, { champ: chance((0.05 + d * 0.004) * (riftMod('elite') ? 3 : 1)) }); if (lead) e.lead = lead; }
       if (chance(0.22) || r === vault) addChest(...spot(r, 1.5));
@@ -125,13 +128,13 @@ function loadDungeon(depth) {
   if (!RUN.spec) S.best = Math.max(S.best, depth); // a watcher only looks
   const B = biomeOf(depth);
   scene.background = new THREE.Color(B.fog); scene.fog = new THREE.Fog(B.fog, 17, 36);
-  hemi.intensity = 2.1; hemi.color.setHex(B.amb); hemi.groundColor.setHex(0x14141c);
+  hemi.intensity = 3.2; hemi.color.setHex(B.amb); hemi.groundColor.setHex(0x4a4a5a);
   torch.color.setHex(B.torch); torch.intensity = 30; torch.distance = 22;
   if (sky.parent) scene.remove(sky);
   sun.castShadow = false; torch.castShadow = Q.torchShadow && SET.cam !== 'top';
   hemi.intensity = 2.4; sun.intensity = 0.7; sun.color.setHex(B.amb);
   setAmbient(B.id);
-  Post.grade([0.88, 0.94, 1.12], [1.08, 1.0, 0.9], 1.06, 0.5, 1.0, 0.9);
+  Post.grade([0.88, 0.94, 1.12], [1.08, 1.0, 0.9], 1.06, 0.25, 1.0, 0.9); // a light vignette: on a phone the edges are where foes come from
   seededLevel(() => buildDungeonVisuals()); // the same barrels and crates for everyone on the floor (they block tiles)
   P.x = LV.start.x; P.z = LV.start.z; P.kx = P.kz = 0;
   seededLevel(() => populate());
@@ -277,10 +280,9 @@ function die() {
   P.mesh.rotation.z = Math.PI / 2; P.mesh.position.y = 0.3; P.mesh.visible = true; viewmodel.g.visible = false;
   releaseLock(); setMusic(null); shake(0.6);
   const secs = Math.round((performance.now() - (RUN.t0 || performance.now())) / 1000);
-  const tips = ['Roll through red circles: you cannot be hurt mid-roll.', 'Drink a draught before your health runs low, not after.', 'Pull packs back into a corridor so only one or two can reach you.', 'Champions glow; their affixes are named over their heads.', 'Upgrade gear at your Home workbench before pushing deeper.', 'Talents (K) and gems add up fast. Check them before a hard depth.'];
   $('#deathText').innerHTML = `<span class="killer">${RUN.lastHit ? `Slain by ${esc(RUN.lastHit)}` : 'Your wounds were too many'} · ${esc(biomeOf(RUN.depth).name)}, depth ${RUN.depth}</span>
     <span class="recap">${[['Floors this trip', RUN.floors], ['Foes slain', RUN.kills || 0], ['Gold found', fmt(RUN.gold)], ['Items found', RUN.items], ['Damage taken', fmt(RUN.taken || 0)], ['Time below', fmtTime(secs).replace('0m', '<1m')]].map(([a, b]) => `<span><em>${a}</em><b>${b}</b></span>`).join('')}</span>
-    <span>You dropped ${fmt(lost)} gold in the dark, but your gear and materials came home with you.</span><span class="tip">${esc(pick(tips))}</span>`;
+    <span>You dropped ${fmt(lost)} gold in the dark, but your gear and materials came home with you.</span>`;
   setTimeout(() => { $('#death').hidden = false; $('#btnRevive').focus(); }, 900);
   sfx('die');
   save();
@@ -413,7 +415,7 @@ function lightForView() {
   const top = SET.cam === 'top';
   torch.intensity = top ? 96 : 30; torch.distance = top ? 34 : 22;
   if (riftMod('dark')) { torch.distance *= 0.55; torch.intensity *= 0.75; }
-  hemi.intensity = top ? 3.7 : 2.4;
+  hemi.intensity = top ? 5.6 : 3.4;
   // overhead, the lantern is high and its shadows barely show, while its six-sided shadow pass is the costliest
   // thing in the frame; contact shadows carry the overhead look instead. Toggling it rebuilds shaders, so warm them.
   const cast = Q.torchShadow && !top;

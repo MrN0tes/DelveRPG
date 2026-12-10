@@ -1,12 +1,10 @@
 // ================= settings, accessibility, key bindings =================
-const KB_DEFAULT = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', attack: 'KeyJ', roll: 'Space', use: 'KeyE', potion: 'KeyQ', gpotion: 'KeyR', scroll: 'KeyT', skill1: 'Digit1', skill2: 'Digit2', skill3: 'Digit3', lock: 'KeyC', unlock: 'KeyX', bag: 'KeyI', talents: 'KeyK', board: 'Tab' };
-const KB_NAMES = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', attack: 'Attack (hold)', roll: 'Roll', use: 'Use, open, talk', potion: 'Healing Draught', gpotion: 'Greater Draught', scroll: 'Portal Scroll', skill1: 'Skill 1', skill2: 'Skill 2', skill3: 'Skill 3', lock: 'Lock on / next', unlock: 'Release lock', bag: 'Bag', talents: 'Talents', board: 'Server leaderboard' };
+const KB_DEFAULT = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', attack: 'KeyJ', roll: 'Space', use: 'KeyE', potion: 'KeyQ', gpotion: 'KeyR', scroll: 'KeyT', skill1: 'Digit1', skill2: 'Digit2', skill3: 'Digit3', lock: 'KeyC', unlock: 'KeyX', bag: 'KeyI', talents: 'KeyK' };
+const KB_NAMES = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', attack: 'Attack (hold)', roll: 'Roll', use: 'Use, open, talk', potion: 'Healing Draught', gpotion: 'Greater Draught', scroll: 'Portal Scroll', skill1: 'Skill 1', skill2: 'Skill 2', skill3: 'Skill 3', lock: 'Lock on / next', unlock: 'Release lock', bag: 'Bag', talents: 'Talents' };
 // keys that always work alongside the bindings (arrows move, shift rolls, F uses)
 const KB_EXTRA = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', ShiftLeft: 'roll', ShiftRight: 'roll', KeyF: 'use', KeyB: 'bag', KeyN: 'talents' };
 const KB = Object.assign({}, KB_DEFAULT, SET.keys || {});
 for (const a in KB) if (!(a in KB_DEFAULT)) delete KB[a]; // a key saved for an action the game no longer has
-// Tab used to lock on; it now shows the server leaderboard, so saved bindings from before move lock-on to C (or G)
-if (!(SET.keys || {}).board && KB.lock === 'Tab') { const used = new Set(Object.values(KB)); KB.lock = !used.has('KeyC') ? 'KeyC' : !used.has('KeyG') ? 'KeyG' : KB.lock; }
 const keyAction = (code) => Object.keys(KB).find((a) => KB[a] === code) || KB_EXTRA[code] || null;
 const held = (a) => !!keys[KB[a]] || Object.entries(KB_EXTRA).some(([c, x]) => x === a && keys[c]);
 const keyLabel = (code) => (code || '').replace(/^Key/, '').replace(/^Digit/, '').replace('Space', 'Space').replace('Arrow', '').replace('Left', ' left').replace('Right', ' right') || '—';
@@ -42,11 +40,9 @@ function settingsHtml(tab) {
   const seg = (key, items, per) => `<div class="seg">${items.map(([v, n]) => `<button type="button" class="${String(per ? S[key] || 'normal' : SET[key]) === String(v) ? 'on' : ''}" data-act="${per ? 'sset' : 'gset'}" data-k="${key}" data-v="${v}">${n}</button>`).join('')}</div>`;
   const row = (t, d, c) => `<div class="row"><div><div class="t">${t}</div>${d ? `<div class="d">${d}</div>` : ''}</div>${c}</div>`;
   if (tab === 'access') {
-    return `<div class="rows">${row('Colour palette', 'Rarity colours and the warning colour of enemy attacks. The non-default palettes also letter each item by rarity.', seg('cb', Object.entries(PALETTES).map(([k, p]) => [k, p.n])))}
-      ${row('Interface size', 'Scales the HUD, menus and dialogue.', seg('ui', [[0.8, 'Smallest'], [0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Larger']]))}
+    return `<div class="rows">${row('Interface size', 'Scales the HUD, menus and dialogue.', seg('ui', [[0.8, 'Smallest'], [0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Larger']]))}
       ${row('Reduce motion', 'Turns off screen shake, hit-stop, slow motion, lens kicks and lightning flashes.', seg('motion', [[false, 'Off'], [true, 'On']]))}
       ${row('Screen shake', '', seg('shake', [[true, 'On'], [false, 'Off']]))}
-      ${row('Hints', 'First-time tips for new players.', seg('hints', [[true, 'On'], [false, 'Off']]))}
       ${row('Difficulty', `${esc(diff().d)} You can change this any time.`, seg('diff', Object.entries(DIFF).map(([k, q]) => [k, q.n]), true))}</div>`;
   }
   if (tab === 'keys') {
@@ -55,7 +51,6 @@ function settingsHtml(tab) {
   }
   return `<div class="rows">${row('Graphics', '', seg('q', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']]))}
     ${row('Battery saver', 'Caps the frame rate at 30 and keeps resolution low. Good for phones and long sessions.', seg('battery', [[false, 'Off'], [true, 'On']]))}
-    ${row('Look speed', '', seg('sens', [[0.6, 'Slow'], [1, 'Normal'], [1.6, 'Fast']]))}
     ${row('Music', '', seg('music', [[true, 'On'], [false, 'Off']]))}
     ${row('Vibration', 'Short buzzes on hits, level-ups and big moments (phones that support it).', seg('haptics', [[true, 'On'], [false, 'Off']]))}
     ${row('Loot filter', 'Turns low items into Arcane Essence the moment you pick them up. Set and legendary items are always kept.', seg('filter', [['none', 'Keep all'], ['common', 'Salvage common'], ['uncommon', 'Salvage common and uncommon']], true))}</div>`;

@@ -97,12 +97,29 @@ function makeAvatar(cls, label) {
   return { g: h.g, u: h.u, x: P.x, z: P.z, tx: P.x, tz: P.z, face: 0, label: addLabel(label, P.x, 2.4, P.z, 'npc') };
 }
 function dropAvatar(A) { if (!A) return; world.remove(A.g); if (A.label) removeLabel(A.label); }
+// Other players' positions arrive a few times a second, and late when the connection hiccups. Rather than chase each
+// one and stop (which reads as stutter) or snap on any gap (which reads as teleporting), keep them moving between
+// updates at the speed the last two updates showed, for up to a third of a second, and glide onto where they are.
+function avatarSample(A, x, z) {
+  const now = performance.now();
+  if (A.sx === undefined) { A.sx = x; A.sz = z; A.st = now; A.vx = A.vz = 0; return; }
+  if (x === A.sx && z === A.sz) { if (now - A.st > 400) { A.vx = A.vz = 0; } return; } // standing still (or no news)
+  const el = Math.max(0.05, (now - A.st) / 1000);
+  let vx = (x - A.sx) / el, vz = (z - A.sz) / el; const sp = Math.hypot(vx, vz);
+  if (sp > 14) { vx *= 14 / sp; vz *= 14 / sp; } // a roll or a long gap: never predict faster than a hero can move
+  A.vx = vx; A.vz = vz; A.sx = x; A.sz = z; A.st = now;
+}
 function moveAvatar(A, dt) {
+  const age = Math.min(0.33, (performance.now() - (A.st || 0)) / 1000);
+  A.tx = A.sx + A.vx * age; A.tz = A.sz + A.vz * age;
+  if (!walkableTown(A.tx, A.tz)) { A.tx = A.sx; A.tz = A.sz; } // never predict them into a wall
   const dx = A.tx - A.x, dz = A.tz - A.z, d = Math.hypot(dx, dz);
-  if (d > 6) { A.x = A.tx; A.z = A.tz; } else { const k = Math.min(1, dt * 10); A.x += dx * k; A.z += dz * k; }
-  if (d > 0.05) A.face = Math.atan2(dx, dz);
+  if (d > 14) { A.x = A.tx; A.z = A.tz; } // only a real jump (a portal, a waypoint) snaps
+  else { const k = Math.min(1, dt * (d > 3 ? 14 : 10)); A.x += dx * k; A.z += dz * k; }
+  const moving = d > 0.05 || Math.hypot(A.vx, A.vz) > 0.3;
+  if (moving) { const fx = A.vx || dx, fz = A.vz || dz; if (Math.hypot(fx, fz) > 0.05) A.face = Math.atan2(fx, fz); }
   A.g.position.set(A.x, 0, A.z); A.g.rotation.y += angDiff(A.face, A.g.rotation.y) * Math.min(1, dt * 10);
-  A.u.uWalk.value += dt * (d > 0.05 ? 9 : 0); A.u.uAmp.value = lerp(A.u.uAmp.value, d > 0.05 ? 0.8 : 0, Math.min(1, dt * 8));
+  A.u.uWalk.value += dt * (moving ? 9 : 0); A.u.uAmp.value = lerp(A.u.uAmp.value, moving ? 0.8 : 0, Math.min(1, dt * 8));
   if (A.label) { A.label.x = A.x; A.label.z = A.z; }
 }
 // --- parties: a named live room; you see each other in town and in the same seeded rift ---
@@ -116,7 +133,7 @@ async function partyJoin(code) {
   await partyLeave(true);
   try {
     const R = await ONLINE.room.join('hd-party-' + code);
-    ONLINE.party = R; ONLINE.code = code; boardOpen = true; boardHtml = '';
+    ONLINE.party = R; ONLINE.code = code;
     R.onPeers((ch) => { ONLINE.peers = ch.peers.filter((p) => !p.isMe); for (const p of ch.joined) if (!p.isMe) partyNote(p, 'joined ' + serverName(code)); for (const p of ch.left) if (!p.isMe) partyNote(p, 'left ' + serverName(code)); if (ONLINE.dvWait && !ONLINE.peers.some((p) => p.by === ONLINE.dvWait.by)) dvWaitEnd(`${ONLINE.dvWait.who} left the server.`); if (Panel.kind === 'online' || (Panel.kind === 'delve' && Panel.dv)) renderPanel(); });
     R.on('party', (m) => partyMsg(m));
     toast(`Joined ${serverName(code)}`, '#9fd8ff', true);
@@ -136,7 +153,7 @@ async function partyNote(p, what) { const nm = await names([p.by || (p.presence 
 function partyPresence(force) {
   const R = ONLINE.party; if (!R) return;
   const now = performance.now(); if (!force && now - ONLINE.sentT < 150) return; ONLINE.sentT = now;
-  R.presence({ uid: ONLINE.me || null, nm: ONLINE.name || '', ca: COOP.arrive || 0, cls: S.cls || 'warrior', lvl: S.level, para: S.para || 0, sc: partyScene(), x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, f: Math.round(P.face * 100) / 100, hp: Math.round((P.hp / ST.maxHp) * 100), wp: S.waypoints.slice(-60), bst: S.best || 1, rt: riftMax(), rift: RUN && RUN.rift ? { fl: RUN.rift.floor, done: !!RUN.rift.done, t: RUN.rift.done ? Math.round(riftTime() * 10) / 10 : null } : null, wv: specInfo(), spec: RUN && RUN.spec ? 1 : 0 }).catch(() => {});
+  R.presence({ uid: ONLINE.me || null, nm: ONLINE.name || '', ca: COOP.arrive || 0, cls: S.cls || 'warrior', lvl: S.level, para: S.para || 0, sc: partyScene(), x: Math.round(P.x * 10) / 10, z: Math.round(P.z * 10) / 10, f: Math.round(P.face * 100) / 100, hp: Math.round((P.hp / ST.maxHp) * 100), wp: S.waypoints.slice(-60), bst: S.best || 1, rt: riftMax(), rift: RUN && RUN.rift ? { fl: RUN.rift.floor, done: !!RUN.rift.done, t: RUN.rift.done ? Math.round(riftTime() * 10) / 10 : null } : null, spec: RUN && RUN.spec ? 1 : 0 }).catch(() => {});
 }
 function updParty(dt) {
   if (!ONLINE.party) return;
@@ -148,7 +165,7 @@ function updParty(dt) {
     let A = ONLINE.avatars.get(p.peer);
     if (!A || A.lv !== LV) { if (A) dropAvatar(A); A = makeAvatar(CLASSES[q.cls] ? q.cls : 'warrior', 'Party member'); A.lv = LV; A.x = q.x; A.z = q.z; A.peer = p.peer; ONLINE.avatars.set(p.peer, A); nameAvatar(A, p); }
     if (A.nm !== q.nm && typeof q.nm === 'string' && NAME_RE.test(q.nm)) { A.nm = q.nm; ONLINE.names.set(p.peer, q.nm); if (A.label) A.label.el.textContent = q.nm; }
-    A.tx = clamp(q.x, 0, 200); A.tz = clamp(q.z, 0, 200); moveAvatar(A, dt);
+    avatarSample(A, clamp(q.x, 0, 200), clamp(q.z, 0, 200)); moveAvatar(A, dt);
   }
   for (const [k, A] of ONLINE.avatars) if (!seen.has(k)) { dropAvatar(A); ONLINE.avatars.delete(k); }
 }
@@ -281,13 +298,26 @@ document.addEventListener('click', (ev) => {
   serverChoose(b.dataset.srv);
 });
 
-function onlineTick(dt) { updBoard(dt); updSpectate(dt); serverOutgrown(); if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
+function onlineTick(dt) { updSpectate(dt); serverOutgrown(dt); if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
 // levelled past your server's band: once back in town you leave it and return to the main menu to pick the next one
-function serverOutgrown() {
-  if (!ONLINE.party || serverFits(ONLINE.code) || !LV || LV.type !== 'town' || P.dead || !started || isPaused()) return;
-  const from = serverName(ONLINE.code);
-  titleNote = `You reached level ${S.level}, so you have outgrown ${from}. Choose your hero to pick your new server.`;
-  partyLeave(true); backToTitle();
+// Outgrowing your server's levels moves you to the one that fits, but only once you are standing in town with the
+// run over (never mid-delve, mid-load or with a menu open), after a few quiet seconds, and in place: no trip back to
+// the title screen. Only if that server cannot be joined (full, or offline) do you go back to pick one.
+let outgrownT = 0, outgrownBusy = false;
+function serverOutgrown(dt) {
+  if (outgrownBusy || !ONLINE.party || serverFits(ONLINE.code) || !LV || LV.type !== 'town' || RUN || !levelReady || P.dead || !started || isPaused()) { outgrownT = 0; return; }
+  outgrownT += dt; if (outgrownT < 3) return;
+  outgrownT = 0;
+  const from = serverName(ONLINE.code), to = SERVERS.find((q) => serverFits(q[0]));
+  if (!to) return;
+  outgrownBusy = true;
+  toast(`You reached level ${S.level} and outgrew ${from}. Moving you to ${to[1]}...`, '#9fd8ff', true);
+  partyJoin(to[0]).catch(() => {}).finally(() => {
+    outgrownBusy = false;
+    if (ONLINE.party && ONLINE.code === to[0]) return;
+    titleNote = `You reached level ${S.level}, so you have outgrown ${from}, and ${to[1]} could not be joined. Choose your hero to pick a server.`;
+    partyLeave(true); backToTitle();
+  });
 }
 
 // --- your name: set from the in-game menu at any time; other players see the change straight away ---
@@ -340,32 +370,8 @@ function onlineAct(d) {
   }
 }
 
-// ---- server leaderboard: everyone on your server, highest level first. Only its key (Tab by default) shows or hides it;
-// touch screens have no key for it, so there it always stays open ----
-let boardHtml = '', boardT = 0, boardOpen = true; // the board starts open every time you play
-function toggleBoard() {
-  if (!ONLINE.party) { toast('Join a server to see its leaderboard.', '#9fd8ff'); return; }
-  boardOpen = !boardOpen; boardHtml = ''; updBoard(0, true);
-}
-function updBoard(dt, force) {
-  const el = $('#board'); if (!el) return;
-  if (!force && (boardT -= dt) > 0) return; boardT = 0.4;
-  const R = ONLINE.party, show = !!R && started && $('#title').hidden;
-  if (!show) { if (!el.hidden) { el.hidden = true; boardHtml = ''; $('#toasts').style.top = ''; } return; }
-  const rows = [{ nm: ONLINE.name || 'You', lvl: S.level || 1, me: 1, peer: '' }];
-  for (const p of ONLINE.peers) rows.push({ nm: peerName(p), lvl: Math.max(1, Math.floor(+(p.presence || {}).lvl) || 1), peer: p.peer });
-  rows.sort((a, b) => b.lvl - a.lvl || a.nm.localeCompare(b.nm));
-  const open = boardOpen, MAX = 10;
-  const list = rows.slice(0, MAX).map((r) => `<li class="${r.me ? 'me' : ''}${r.peer && r.peer === SPEC.peer ? ' watch' : ''}" data-peer="${esc(r.peer)}"><span>${esc(r.nm)}</span><b>Lv ${r.lvl}</b></li>`).join('') + (rows.length > MAX ? `<li class="more">and ${rows.length - MAX} more</li>` : '');
-  const html = `${open}|${serverName(ONLINE.code)}|${rows.length}|${list}`;
-  if (html === boardHtml && !el.hidden) return; boardHtml = html;
-  el.hidden = false; el.classList.toggle('shut', !open);
-  const head = $('#boardHead'); head.textContent = serverName(ONLINE.code);
-  $('#boardList').innerHTML = list;
-  const tr = el.parentElement.getBoundingClientRect(); $('#toasts').style.top = Math.round(tr.bottom + 10) + 'px'; // keep toasts clear of the board
-}
-
-// ---- spectating: click a name on the server leaderboard to watch that player, wherever they are on the server.
+// ---- spectating (no longer offered: it was opened from the server leaderboard, which is gone; kept so a game
+// that is mid-watch when it updates still stops cleanly). Watching a player, wherever they are on the server.
 // In the same place as you, the camera simply follows them. Anywhere else (a delve, a rift, the Pit), and while you
 // are in town, your game builds their floor from its seed and joins it as an unseen watcher: their game sends the
 // foes as it does for a party (6g-coop), but a watcher is never a target, gains nothing and changes nothing in the
@@ -374,20 +380,13 @@ const SPEC = { peer: null, nm: '', remote: false, sc: '', home: null, t: 0 };
 const specAvatar = () => (SPEC.peer && ONLINE.avatars.get(SPEC.peer)) || null;
 function viewX() { const A = specAvatar(); return A ? A.x : P.x; }
 function viewZ() { const A = specAvatar(); return A ? A.z : P.z; }
-function specInfo() { // in your presence: what a watcher needs to build your floor
-  if (!RUN || RUN.spec || !LV || LV.type !== 'dungeon') return null;
-  const R = RUN.rift, A = RUN.arena;
-  return { m: RUN.mode || '', d: RUN.depth, st: RUN.start, s: RUN.seed || 0, wk: RUN.wk || '',
-    rift: R ? { tier: R.tier, mods: R.mods, floor: R.floor, seed: R.seed, code: R.code || null } : null,
-    ar: A ? { base: A.base, wave: A.wave } : null, co: RUN.coop ? { id: RUN.coop.id, seed: RUN.coop.seed } : null };
-}
 function specHide() { P.mesh.visible = false; if (typeof viewmodel !== 'undefined') viewmodel.g.visible = false; }
 function specNote() { const n = $('#specNote'); n.textContent = 'Move to stop'; n.hidden = false; }
 function specStop(why) {
   if (!SPEC.peer) return;
   const remote = SPEC.remote, home = SPEC.home;
   Object.assign(SPEC, { peer: null, nm: '', remote: false, sc: '', home: null });
-  $('#specNote').hidden = true; boardHtml = ''; updBoard(0, true);
+  $('#specNote').hidden = true;
   if (remote) { // back to where you stood in town
     RUN = null; loadTown(); P.mesh.visible = true;
     if (home) { P.x = home.x; P.z = home.z; placePlayerMesh(); snapCamera(); }
@@ -409,20 +408,6 @@ function specRemote(p) { // build the floor they are on and join it as a watcher
   partyPresence(true);
   return true;
 }
-function specStart(peer) {
-  if (!peer || peer === SPEC.peer || P.dead) return; // your own name, and the one you are watching, do nothing
-  const p = ONLINE.peers.find((q) => q.peer === peer); if (!p) return;
-  const q = p.presence || {}, nm = peerName(p), here = q.sc && q.sc === partyScene() && !SPEC.remote;
-  if (!here) {
-    if (!q.wv && q.sc !== 'town') { toast(`${nm} cannot be watched right now.`, '#9fd8ff'); return; }
-    if (!SPEC.remote && LV.type !== 'town') { toast('Head back to town to watch players who are somewhere else.', '#9fd8ff'); return; }
-  }
-  if (SPEC.remote && q.sc === 'town') { specStop(); } // they are in town: go home and watch them there
-  Object.assign(SPEC, { peer, nm, t: 0.3 });
-  if (q.sc !== partyScene() && q.sc !== 'town' && !specRemote(p)) { SPEC.peer = null; return; }
-  SPEC.peer = peer; SPEC.nm = nm; SPEC.t = SPEC.remote ? 1 : 0.3;
-  specNote(); boardHtml = ''; updBoard(0, true);
-}
 function updSpectate(dt) {
   if (!SPEC.peer) return;
   SPEC.t -= dt;
@@ -442,4 +427,3 @@ function updSpectate(dt) {
   }
   if (!specAvatar() && SPEC.t < -3) specStop();
 }
-$('#boardList').addEventListener('click', (ev) => { const li = ev.target.closest('li[data-peer]'); if (li && li.dataset.peer) specStart(li.dataset.peer); });

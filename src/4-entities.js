@@ -838,7 +838,7 @@ function healPlayer(n, quiet) {
 }
 function gainXP(x) {
   if (S.decor && S.decor.dummy) x *= 1.05;
-  x *= seasonXP();
+  x *= seasonXP() * XP_RATE;
   if (S.level >= LVL_CAP) { gainParagon(x); return; }
   S.xp += x;
   let up = false; const from = S.level;

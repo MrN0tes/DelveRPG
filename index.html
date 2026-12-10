@@ -65,19 +65,6 @@ button:focus-visible{outline:2px solid var(--brass-2);outline-offset:2px}
 .mini-btns{display:flex;gap:6px;pointer-events:auto}
 .chip{font:600 11px var(--f-body);letter-spacing:.05em;text-transform:uppercase;padding:5px 8px;border:1px solid var(--line-2);border-radius:3px;background:var(--glass);cursor:pointer}
 .t-note{max-width:360px;margin:0 auto 12px;text-align:center;color:var(--brass-2)}
-#board{width:240px;background:var(--glass);border:1px solid var(--line-2);border-radius:4px;padding:7px 11px 8px;pointer-events:none;text-shadow:0 1px 2px #000}
-#boardHead{display:block;text-align:center;width:100%;background:none;border:0;padding:0 0 5px;color:var(--brass-2);font:600 13px var(--f-body);letter-spacing:.06em;text-transform:uppercase}
-#boardList{list-style:none;margin:0;padding:5px 0 0;border-top:1px solid var(--line);display:grid;gap:3px}
-#boardList li{pointer-events:auto;cursor:pointer;border-radius:3px;margin:0 -4px;padding:1px 4px;display:flex;justify-content:space-between;gap:10px;font:500 15px var(--f-body);color:var(--fg)}
-#boardList li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#boardList li b{font:600 14px var(--f-mono);color:var(--brass-2);font-variant-numeric:tabular-nums}
-#boardList li.me span{color:var(--brass-2)}
-#boardList li:hover{background:rgba(255,255,255,.07)}
-#boardList li.me,#boardList li.watch{cursor:default}
-#boardList li.me:hover{background:none}
-#boardList li.watch{background:rgba(242,197,107,.2);box-shadow:inset 0 0 0 1px rgba(242,197,107,.45)}
-#boardList li.more{pointer-events:none;color:var(--muted);font-size:13px}
-body:not(.touch) #board.shut{display:none}
 #specNote{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:6px 14px;border-radius:4px;background:var(--glass);border:1px solid var(--line-2);font:600 14px var(--f-body);color:var(--brass-2);text-shadow:0 1px 2px #000;pointer-events:none}
 .chip:hover{border-color:var(--brass)}
 #actionBar{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
@@ -240,7 +227,6 @@ h3 small{font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-left
 #tUse{right:calc(24px + env(safe-area-inset-right,0px));bottom:calc(194px + env(safe-area-inset-bottom,0px));width:58px;height:58px}
 .util{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(168px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column-reverse;gap:8px;pointer-events:none}
 .util .tb{position:relative;width:50px;height:50px;font-size:10px}
-#tLock.on{border-color:#ff7a4a;background:rgba(255,122,74,.25)}
 @media (orientation:landscape) and (max-height:560px){.util{flex-direction:row;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(160px + env(safe-area-inset-left,0px))}}
 #tUse.ready{border-color:var(--brass-2);background:rgba(214,162,74,.3)}
 
@@ -392,7 +378,6 @@ body.calm *,body.calm *::before,body.calm *::after{animation-duration:.001s!impo
   .purse{font-size:11px;gap:8px}
   .buff,.chip{font-size:9px;padding:3px 6px}
   #hLoc{font-size:16px}#hObj{font-size:11px}#bossName{font-size:14px}
-  #board{width:170px;padding:5px 8px 6px}#boardHead{font-size:10px}#boardList li{font-size:12px}#boardList li b{font-size:11px}
   #stick{width:96px;height:96px;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px))}
   #knob{width:40px;height:40px;margin:-20px 0 0 -20px}
   .tb{font-size:9px}.tb svg{width:19px;height:19px}.tb b{font-size:9px}.tb.sk i{font-size:8px;bottom:-12px}
@@ -418,7 +403,6 @@ body.calm *,body.calm *::before,body.calm *::after{animation-duration:.001s!impo
   .bar{height:14px}.bar span{font-size:10px}.bar.xp{height:5px}
   .purse{font-size:12px;gap:8px}
   .buff,.chip{font-size:10px;padding:4px 6px}
-  #board{width:190px}#boardList li{font-size:13px}#boardList li b{font-size:12px}
   #stick{width:108px;height:108px;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px))}
   #knob{width:46px;height:46px;margin:-23px 0 0 -23px}
   .tb svg{width:21px;height:21px}
@@ -460,8 +444,6 @@ body.alt .lbl.drop.r0{visibility:visible}
 .ld-spin{width:34px;height:34px;margin:0 auto 14px;border:2px solid var(--line-2);border-top-color:var(--brass-2);border-radius:50%;animation:ldSpin 1s linear infinite}
 @keyframes ldSpin{to{transform:rotate(360deg)}}
 .ld-h{font-family:var(--f-display);font-size:24px;color:var(--brass-2);margin-bottom:8px}
-#ldTip{margin:0;color:var(--fg);line-height:1.5;font-size:15px}
-#ldTip::before{content:"Tip";display:block;font:600 11px var(--f-body);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 </style>
 <style>@media (orientation:portrait){body.touch #hint{bottom:auto;top:calc(214px + env(safe-area-inset-top,0px))}}</style>
 <style>
@@ -512,7 +494,6 @@ body.online .online-only{display:inline-flex}
   </div>
   <div class="hud-tr">
     <div class="mini-btns"><button class="chip" id="btnMute" type="button">Sound on</button><button class="chip" id="btnMenu" type="button">Menu</button></div>
-    <div id="board" hidden><div id="boardHead"></div><ol id="boardList"></ol></div>
   </div>
   <div id="specNote" hidden></div>
   <div id="actionBar"></div>
@@ -536,7 +517,6 @@ body.online .online-only{display:inline-flex}
   <div class="util">
     <button class="tb" id="tPot" type="button" aria-label="Drink a draught"></button>
     <button class="tb" id="tScroll" type="button" aria-label="Read a portal scroll"></button>
-    <button class="tb" id="tLock" type="button" aria-label="Lock on"></button>
     <button class="tb" id="tBag" type="button" aria-label="Bag"></button>
   </div>
 </div>
@@ -549,7 +529,7 @@ body.online .online-only{display:inline-flex}
 <div id="dvWait" hidden role="status"><p id="dvWaitTxt"></p><div class="acts"><button class="btn ghost" type="button" id="dvWaitLeave">Leave party</button></div></div>
 <div id="invite" hidden role="alertdialog" aria-labelledby="invTxt"><p id="invTxt"></p><div class="acts"><button class="btn" type="button" id="invGo">Join the rift</button><button class="btn ghost" type="button" id="invNo">Not now</button></div></div>
 <div id="bossIntro" hidden aria-live="assertive"><i class="lb t"></i><i class="lb b"></i><div class="bi-card"><div id="biEpi"></div><div id="biName"></div><div id="biWhere"></div></div></div>
-<div id="loading" hidden role="status"><div class="ld-in"><div class="ld-spin" aria-hidden="true"></div><div class="ld-h">Descending</div><p id="ldTip"></p></div></div>
+<div id="loading" hidden role="status"><div class="ld-in"><div class="ld-spin" aria-hidden="true"></div><div class="ld-h">Descending</div></div></div>
 <div class="over" id="servers" hidden role="dialog" aria-labelledby="srvH"><div class="over-in"><h2 class="srv-h" id="srvH">Choose a server</h2><div class="slots" id="srvList"></div><button class="btn ghost" type="button" id="srvBack">Back</button></div></div>
 <div class="over" id="title">
   <div class="over-in">

@@ -27,7 +27,6 @@ window.addEventListener('keydown', (ev) => {
     case 'talents': openPanel('bag', 'talents'); break;
     case 'lock': cycleLock(); break;
     case 'unlock': releaseLock(); break;
-    case 'board': toggleBoard(); break;
     case 'skill1': useSkill(0); break;
     case 'skill2': useSkill(1); break;
     case 'skill3': useSkill(2); break;
@@ -83,7 +82,7 @@ function setTouchMode(on) {
   for (const t of ['pointerup', 'pointercancel']) atk.addEventListener(t, () => { touchAtk = false; });
   const tap = (sel, fn) => $(sel).addEventListener('pointerdown', (ev) => { ev.preventDefault(); fn(); });
   tap('#tDodge', tryDodge);
-  tap('#tS1', () => useSkill(0)); tap('#tS2', () => useSkill(1)); tap('#tS3', () => useSkill(2)); tap('#tLock', () => (lockT ? releaseLock() : cycleLock())); tap('#tUse', interact); tap('#tPot', () => usePotion()); tap('#tScroll', useScroll); tap('#tBag', () => openPanel('bag'));
+  tap('#tS1', () => useSkill(0)); tap('#tS2', () => useSkill(1)); tap('#tS3', () => useSkill(2)); tap('#tUse', interact); tap('#tPot', () => usePotion()); tap('#tScroll', useScroll); tap('#tBag', () => openPanel('bag'));
 })();
 
 // ================= title, menu, death =================
@@ -162,8 +161,7 @@ $('#title').addEventListener('click', (ev) => {
   if (o) {
     if (o.dataset.opt === 'cam') setCamMode(o.dataset.v);
     else if (o.dataset.opt === 'q') setQuality(o.dataset.v);
-    else if (o.dataset.opt === 'music' || o.dataset.opt === 'shake' || o.dataset.opt === 'hints') { SET[o.dataset.opt] = o.dataset.v === 'true'; saveSettings(); if (musBus) musBus.gain.value = SET.music === false ? 0 : 0.5; }
-    else { SET.sens = +o.dataset.v; saveSettings(); }
+    else if (o.dataset.opt === 'music' || o.dataset.opt === 'shake') { SET[o.dataset.opt] = o.dataset.v === 'true'; saveSettings(); if (musBus) musBus.gain.value = SET.music === false ? 0 : 0.5; }
     showTitle();
   }
 });
@@ -174,7 +172,7 @@ $('#btnRevive').addEventListener('click', () => { $('#death').hidden = true; P.d
 function refreshKeyList() {
   const k = (a) => esc(keyLabel(KB[a]));
   $('#keyList').innerHTML = [
-    [`${k('up')}${k('left')}${k('down')}${k('right')}`, 'Move'], ['Mouse', 'Aim or look'], ['Left click', 'Attack (hold)'], [k('roll'), 'Roll'], [`${k('skill1')} ${k('skill2')} ${k('skill3')}`, 'Skills'], [k('lock'), 'Lock on / next'], [k('unlock'), 'Release lock'], [k('use'), 'Use, open, talk'], [`${k('potion')} / ${k('gpotion')}`, 'Draught / Greater'], [k('scroll'), 'Portal scroll'], [k('bag'), 'Bag and character'], [k('talents'), 'Talents'], [k('board'), 'Server leaderboard'], ['Alt', 'Show all item names'], ['Esc', 'Menu'], ['`', 'Performance readout'],
+    [`${k('up')}${k('left')}${k('down')}${k('right')}`, 'Move'], ['Mouse', 'Aim or look'], ['Left click', 'Attack (hold)'], [k('roll'), 'Roll'], [`${k('skill1')} ${k('skill2')} ${k('skill3')}`, 'Skills'], [k('lock'), 'Lock on / next'], [k('unlock'), 'Release lock'], [k('use'), 'Use, open, talk'], [`${k('potion')} / ${k('gpotion')}`, 'Draught / Greater'], [k('scroll'), 'Portal scroll'], [k('bag'), 'Bag and character'], [k('talents'), 'Talents'], ['Alt', 'Show all item names'], ['Esc', 'Menu'], ['`', 'Performance readout'],
   ].map(([a, v]) => `<div><kbd>${a}</kbd><span>${v}</span></div>`).join('') + '<div><kbd>Touch</kbd><span>Stick moves</span></div>';
 }
 

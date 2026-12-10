@@ -269,7 +269,8 @@ let RUN = null; // per-descent state
 const addMat = (k, n) => { S.mats[k] = (S.mats[k] || 0) + n; };
 const hasCost = (c) => Object.entries(c).every(([k, v]) => (k === 'gold' ? S.gold : S.mats[k] || 0) >= v);
 const payCost = (c) => { for (const [k, v] of Object.entries(c)) { if (k === 'gold') S.gold -= v; else S.mats[k] -= v; } };
-const xpNeed = (l) => Math.floor(45 * Math.pow(l, 1.55));
+const xpNeed = (l) => Math.floor(45 * Math.pow(l, 1.7)); // steeper than it was (1.55): heroes levelled too fast
+const XP_RATE = 0.6; // every source of experience is scaled by this
 
 // ================= derived stats =================
 function calcStats() {

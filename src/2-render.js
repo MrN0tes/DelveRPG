@@ -1,13 +1,13 @@
 // ================= settings =================
 const SET_KEY = 'hearthdeep.settings.v1';
-const SET = (() => { const d = { cam: 'top', q: 'high', sens: 1, music: true, shake: true, hints: true, slot: 0, haptics: true, motion: false, battery: false, cb: 'default', ui: 1 }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SET_KEY) || '{}'), { cam: 'top' }); /* the view is always overhead */ } catch (err) { return d; } })();
+const SET = (() => { const d = { cam: 'top', q: 'high', sens: 1, music: true, shake: true, slot: 0, haptics: true, motion: false, battery: false, cb: 'default', ui: 1 }; try { return Object.assign(d, JSON.parse(localStorage.getItem(SET_KEY) || '{}'), { cam: 'top', sens: 1, cb: 'default' }); /* the view is always overhead; look speed and palette are fixed */ } catch (err) { return d; } })();
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch (err) { /* storage unavailable */ } }
 
 // ================= renderer, scene, camera =================
 const canvas = $('#stage');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.7; // brighter: phone screens outdoors and at low brightness lost the dark corners
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.info.autoReset = false; // several render() calls per frame (scene + post); reset once per frame in the loop
@@ -37,9 +37,11 @@ let elapsed = 0; // seconds, drives shader time
 
 // ================= quality tiers =================
 // threejs-performance: shadows and post passes are the costly parts; keep light counts stable and only change them here.
+// phones and tablets: their screens are small and dense, so drawing at 2x costs a lot of GPU time for little gain
+const PHONE_GPU = !!window.Capacitor || (window.matchMedia && matchMedia('(hover:none) and (pointer:coarse)').matches);
 const QUAL = {
-  high: { post: true, msaa: 4, bloom: 5, sunShadow: 2048, torchShadow: true, pool: 4, ratioCap: 2 },
-  medium: { post: true, msaa: 2, bloom: 4, sunShadow: 1024, torchShadow: false, pool: 2, ratioCap: 1.5 },
+  high: { post: true, msaa: PHONE_GPU ? 2 : 4, bloom: 5, sunShadow: 2048, torchShadow: true, pool: 4, ratioCap: PHONE_GPU ? 1.5 : 2 },
+  medium: { post: true, msaa: 2, bloom: 4, sunShadow: 1024, torchShadow: false, pool: 2, ratioCap: PHONE_GPU ? 1.25 : 1.5 },
   low: { post: false, msaa: 0, bloom: 0, sunShadow: 0, torchShadow: false, pool: 0, ratioCap: 1 },
 };
 let Q = QUAL[SET.q] || QUAL.high;
@@ -47,7 +49,7 @@ function applyQuality() {
   Q = QUAL[SET.q] || QUAL.high;
   sun.castShadow = Q.sunShadow > 0 && !!LV && LV.type === 'town';
   if (Q.sunShadow) { sun.shadow.mapSize.set(Q.sunShadow, Q.sunShadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-  torch.castShadow = Q.torchShadow && !!LV && LV.type === 'dungeon';
+  torch.castShadow = Q.torchShadow && !!LV && LV.type === 'dungeon' && SET.cam !== 'top'; // overhead it is skipped (see lightForView): changing quality mid-delve used to switch on its six-sided pass
   torch.shadow.mapSize.set(512, 512);
   torchPool.forEach((l, i) => { l.visible = i < Q.pool; });
   for (const l of spellPool) l.visible = Q.pool >= 4;

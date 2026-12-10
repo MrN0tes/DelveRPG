@@ -126,8 +126,8 @@ function coopFollow(e, dt) {
   if (e.tx === undefined) { e.bob += dt; e.mesh.position.y = Math.sin(e.bob * 2) * 0.02; return; } // asleep, as far as the host has said
   const dx = e.tx - e.x, dz = e.tz - e.z, d = Math.hypot(dx, dz);
   let mx = 0, mz = 0;
-  if (d > 5) { e.x = e.tx; e.z = e.tz; }
-  else if (d > 0.02) { const k = Math.min(1, dt * 10); e.x += dx * k; e.z += dz * k; mx = dx * k / Math.max(dt, 1e-3); mz = dz * k / Math.max(dt, 1e-3); }
+  if (d > 8) { e.x = e.tx; e.z = e.tz; } // a late snapshot no longer makes a foe blink across the room
+  else if (d > 0.02) { const k = Math.min(1, dt * (d > 2 ? 14 : 10)); e.x += dx * k; e.z += dz * k; mx = dx * k / Math.max(dt, 1e-3); mz = dz * k / Math.max(dt, 1e-3); }
   e.face = e.tf; const f = e.nfl | 0;
   e.wind = f & 1 ? 0.1 : 0; e.casting = f & 2 ? COOP_CAST : null; e.charging = f & 4 ? 0.1 : 0;
   enemyLook(e, dt, mx, mz);

@@ -20,14 +20,11 @@ function hintDraw(el, h) { // worded for the input in hand; redrawn if that chan
   el.innerHTML = `<b>${esc(h.k)}</b><span>${esc(txt)}</span><button type="button" class="btn ghost sm" id="hintOk">Got it</button>`;
 }
 function hint(id) {
-  if (!S || !S.hints || S.hints[id] || SET.hints === false || !HINTS[id]) return;
-  S.hints[id] = 1;
-  if (!hintQ.includes(id)) hintQ.push(id);
+  // hints were taken out of the game: every call site is left as a no-op
 }
 function updHints(dt) {
   const el = $('#hint'); if (!el) return;
   el.classList.toggle('hold', isPaused()); // menus and panels take the stage
-  if (LV && LV.type === 'dungeon' && RUN && RUN.kills >= 12) hint('stairs');
   if (hintT > 0) { if (performance.now() > hintT) { hintT = 0; el.classList.remove('on'); } return; }
   if (!hintQ.length || isPaused()) return;
   const h = hintCur = HINTS[hintQ.shift()];
@@ -221,26 +218,9 @@ function bossIntro(e) {
   el.hidden = false; el.classList.remove('out'); void el.offsetWidth; el.classList.add('in');
   setTimeout(() => { if (id === bossIntroId) { el.classList.add('out'); setTimeout(() => { if (id === bossIntroId) el.hidden = true; }, 600); } }, 2800);
 }
-const TIPS = [
-  'Roll through an attack at the last moment for a perfect roll: your next hit is a guaranteed crit.',
-  'Chill a chilled foe to freeze it solid, then hit it hard to shatter it.',
-  'Fire on a chilled foe causes thermal shock for 50% more damage.',
-  'Hold Alt to see the names of common items on the ground.',
-  'The loot filter in Settings turns low items into Arcane Essence as you pick them up.',
-  'An Artificer’s Table lets you extract a legendary power and imprint it onto rare or epic gear.',
-  'Every fifth floor is a boss. Beat it to open a waypoint.',
-  'Champions glow and hit harder, but drop better loot.',
-  'Leaders carry an aura that empowers foes near them. Kill them first.',
-  'Each biome resists some elements and fears others. Watch the numbers.',
-  'Portal Scrolls take you home from any depth, and back again.',
-  'Your home stash keeps gear safe between heroes in the same slot.',
-  'Beat a rift’s par time to unlock the next tier and double its shards.',
-  'Reduce motion, colour-safe palettes and bigger text are under Settings, Accessibility.',
-];
 let loadShown = false;
 function loadingTick() {
   const want = !levelReady && !!LV;
   if (want === loadShown) return;
   loadShown = want; $('#loading').hidden = !want;
-  if (want) $('#ldTip').textContent = pick(TIPS);
 }
