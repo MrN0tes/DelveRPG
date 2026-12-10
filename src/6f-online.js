@@ -14,8 +14,13 @@ const fbConfig = () => { if (window.DELVE_OFFLINE) return null; const m = docume
 async function initFbOnline(cfg) {
   try {
     const [A, Au, F, D] = await Promise.all(['app', 'auth', 'firestore', 'database'].map((m) => import(FB_SDK + 'firebase-' + m + '.js')));
-    const app = A.initializeApp(cfg), auth = Au.getAuth(app);
-    const user = auth.currentUser || (await new Promise((ok) => { const off = Au.onAuthStateChanged(auth, (u) => { off(); ok(u); }); })) || (await Au.signInAnonymously(auth)).user;
+    const app = A.initializeApp(cfg);
+    // In the iOS app getAuth() never finishes starting: it waits for the web sign-in popup helper, which
+    // cannot load there. initializeAuth without that helper works, and anonymous sign-in needs no popup.
+    const auth = NATIVE_APP ? Au.initializeAuth(app, { persistence: [Au.indexedDBLocalPersistence, Au.browserLocalPersistence] }) : Au.getAuth(app);
+    const signIn = (async () => auth.currentUser || (await new Promise((ok) => { const off = Au.onAuthStateChanged(auth, (u) => { off(); ok(u); }); })) || (await Au.signInAnonymously(auth)).user)();
+    // If sign-in hangs for any other reason, say so instead of showing "Connecting…" forever.
+    const user = await Promise.race([signIn, new Promise((_, no) => setTimeout(() => no(new Error('sign-in timed out')), 20000))]);
     Object.assign(FB, { uid: user.uid, F, D, fs: F.getFirestore(app), rtdb: cfg.databaseURL ? D.getDatabase(app) : null });
   } catch (err) { console.warn('Online play is off: Firebase could not start.', err); ONLINE.failed = true; serverDraw(); nameBox(); return; }
   try { const s = await FB.F.getDoc(FB.F.doc(FB.fs, 'players', FB.uid)); ONLINE.name = s.exists() ? String(s.data().name || '') : ''; ONLINE.names.set(FB.uid, ONLINE.name); } catch (err) { /* the name can be set again in the Online panel */ }
