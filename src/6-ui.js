@@ -77,7 +77,6 @@ function hud() {
   $('#xpFill').style.width = (S.level >= LVL_CAP ? clamp((S.pxp || 0) / paraNeed(S.para || 0), 0, 1) : clamp(S.xp / xpNeed(S.level), 0, 1)) * 100 + '%';
   $('#xpFill').classList.toggle('para', S.level >= LVL_CAP);
   $('#hGold').textContent = fmt(S.gold) + ' gold';
-  const tp = talPoints();
   $("#hMisc").textContent = `Bag ${S.inv.length}/${BAG_CAP}`;
   const buffs = [];
   if (RUN) { if (RUN.buffs.plenty) buffs.push('Plenty'); if (RUN.buffs.might) buffs.push('Might'); if (RUN.buffs.stone) buffs.push('Stoneskin'); if (RUN.buffs.swift) buffs.push('Gale'); if (RUN.rested) buffs.push('Rested'); }
@@ -86,15 +85,12 @@ function hud() {
   if (P.cryT > 0) buffs.push('War Cry ' + Math.ceil(P.cryT) + 's');
   if (RUN && RUN.shrine) buffs.push(SHRINES[RUN.shrine].n.replace('Shrine of ', ''));
   if (P.chillT > 0) buffs.push('Chilled'); if (P.burnT > 0) buffs.push('Burning');
-  $('#hBuffs').innerHTML = (tp ? `<span class="buff tp">${tp} talent point${tp > 1 ? 's' : ''} · K</span>` : '') + buffs.map((b) => `<span class="buff">${b}</span>`).join('');
+  $('#hBuffs').innerHTML = buffs.map((b) => `<span class="buff">${b}</span>`).join('');
   if (LV.type === 'town') { $('#hLoc').textContent = todName() + (weatherName() ? ' · ' + weatherName() : ''); $('#hObj').textContent = ''; }
   else {
     const B = biomeOf(LV.depth);
     $('#hLoc').textContent = `Depth ${LV.depth} · ${B.name}`;
-    let o;
-    if (LV.boss) o = bossRef ? `Slay ${bossRef.name}` : enemies.some((e) => e.boss && !e.dead) ? 'Something vast waits beyond the antechamber' : 'Take the stairs down or the way home';
-    else o = 'Find the stairs down';
-    if (LV.depth % 5 === 1 && !RUN.rift) o += ' · A way home stands in the first room';
+    let o = ''; // ordinary floors show no objective line under the depth: only rifts (timer) and the Pit (wave) do
     if (RUN && RUN.rift) { const R = RUN.rift, t = riftTime(); $('#hLoc').textContent = `Rift tier ${R.tier} · floor ${Math.min(R.floor, RIFT_FLOORS)}/${RIFT_FLOORS} · ${B.name}`; o = `${fmtClock(t)} / par ${fmtClock(R.par)} · ${R.mods.map((m) => RIFT_MODS[m].n).join(', ')}${R.floor >= RIFT_FLOORS ? (R.done ? ' · The seal is open' : ' · Slay the Rift Guardian') : ''}`; $('#hObj').classList.toggle('late', t > R.par && !R.done); }
     else if (RUN && RUN.arena) { const A = RUN.arena, left = enemies.filter((e) => !e.dead).length; $('#hLoc').textContent = `The Pit · wave ${A.wave} · depth ${LV.depth}`; o = left ? `${left} foe${left > 1 ? 's' : ''} left · best wave ${S.arenaBest || 0}` : A.exit ? 'Next wave soon. Step into the portal to leave.' : 'The gates are opening...'; }
     else $('#hObj').classList.remove('late');
@@ -306,6 +302,7 @@ function renderPanel() {
   $('#pTitle').innerHTML = `${esc(title)}<small>${esc(sub)}</small>`;
   $('#pTabs').innerHTML = tabs.length > 1 ? tabs.map(([k, n]) => `<button class="tab${p.tab === k ? ' on' : ''}" type="button" data-act="tab" data-tab="${k}">${n}</button>`).join('') : '';
   $('#pBody').innerHTML = body;
+  fitPanel();
 }
 function rewardChips(q) { return `<div class="costs"><span class="cost">${fmt(q.gold)} gold</span><span class="cost">${q.ess} Arcane Essence</span><span class="cost">Experience</span>${q.item ? '<span class="cost r2">A Rare or better item</span>' : ''}</div>`; }
 function elderHtml() {

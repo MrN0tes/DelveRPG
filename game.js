@@ -5601,7 +5601,6 @@ function hud() {
   $('#xpFill').style.width = (S.level >= LVL_CAP ? clamp((S.pxp || 0) / paraNeed(S.para || 0), 0, 1) : clamp(S.xp / xpNeed(S.level), 0, 1)) * 100 + '%';
   $('#xpFill').classList.toggle('para', S.level >= LVL_CAP);
   $('#hGold').textContent = fmt(S.gold) + ' gold';
-  const tp = talPoints();
   $("#hMisc").textContent = `Bag ${S.inv.length}/${BAG_CAP}`;
   const buffs = [];
   if (RUN) { if (RUN.buffs.plenty) buffs.push('Plenty'); if (RUN.buffs.might) buffs.push('Might'); if (RUN.buffs.stone) buffs.push('Stoneskin'); if (RUN.buffs.swift) buffs.push('Gale'); if (RUN.rested) buffs.push('Rested'); }
@@ -5610,15 +5609,12 @@ function hud() {
   if (P.cryT > 0) buffs.push('War Cry ' + Math.ceil(P.cryT) + 's');
   if (RUN && RUN.shrine) buffs.push(SHRINES[RUN.shrine].n.replace('Shrine of ', ''));
   if (P.chillT > 0) buffs.push('Chilled'); if (P.burnT > 0) buffs.push('Burning');
-  $('#hBuffs').innerHTML = (tp ? `<span class="buff tp">${tp} talent point${tp > 1 ? 's' : ''} · K</span>` : '') + buffs.map((b) => `<span class="buff">${b}</span>`).join('');
+  $('#hBuffs').innerHTML = buffs.map((b) => `<span class="buff">${b}</span>`).join('');
   if (LV.type === 'town') { $('#hLoc').textContent = todName() + (weatherName() ? ' · ' + weatherName() : ''); $('#hObj').textContent = ''; }
   else {
     const B = biomeOf(LV.depth);
     $('#hLoc').textContent = `Depth ${LV.depth} · ${B.name}`;
-    let o;
-    if (LV.boss) o = bossRef ? `Slay ${bossRef.name}` : enemies.some((e) => e.boss && !e.dead) ? 'Something vast waits beyond the antechamber' : 'Take the stairs down or the way home';
-    else o = 'Find the stairs down';
-    if (LV.depth % 5 === 1 && !RUN.rift) o += ' · A way home stands in the first room';
+    let o = ''; // ordinary floors show no objective line under the depth: only rifts (timer) and the Pit (wave) do
     if (RUN && RUN.rift) { const R = RUN.rift, t = riftTime(); $('#hLoc').textContent = `Rift tier ${R.tier} · floor ${Math.min(R.floor, RIFT_FLOORS)}/${RIFT_FLOORS} · ${B.name}`; o = `${fmtClock(t)} / par ${fmtClock(R.par)} · ${R.mods.map((m) => RIFT_MODS[m].n).join(', ')}${R.floor >= RIFT_FLOORS ? (R.done ? ' · The seal is open' : ' · Slay the Rift Guardian') : ''}`; $('#hObj').classList.toggle('late', t > R.par && !R.done); }
     else if (RUN && RUN.arena) { const A = RUN.arena, left = enemies.filter((e) => !e.dead).length; $('#hLoc').textContent = `The Pit · wave ${A.wave} · depth ${LV.depth}`; o = left ? `${left} foe${left > 1 ? 's' : ''} left · best wave ${S.arenaBest || 0}` : A.exit ? 'Next wave soon. Step into the portal to leave.' : 'The gates are opening...'; }
     else $('#hObj').classList.remove('late');
@@ -5830,6 +5826,7 @@ function renderPanel() {
   $('#pTitle').innerHTML = `${esc(title)}<small>${esc(sub)}</small>`;
   $('#pTabs').innerHTML = tabs.length > 1 ? tabs.map(([k, n]) => `<button class="tab${p.tab === k ? ' on' : ''}" type="button" data-act="tab" data-tab="${k}">${n}</button>`).join('') : '';
   $('#pBody').innerHTML = body;
+  fitPanel();
 }
 function rewardChips(q) { return `<div class="costs"><span class="cost">${fmt(q.gold)} gold</span><span class="cost">${q.ess} Arcane Essence</span><span class="cost">Experience</span>${q.item ? '<span class="cost r2">A Rare or better item</span>' : ''}</div>`; }
 function elderHtml() {
@@ -6334,7 +6331,39 @@ function applyA11y() {
   document.body.classList.toggle('cb', SET.cb && SET.cb !== 'default');
   root.setProperty('--ui', String(SET.ui || 1));
   document.body.classList.toggle('calm', !!SET.motion);
+  fitUI();
 }
+// Menus and the title screen are laid out for a PC-sized screen (about 1100 x 620 or more). On anything smaller,
+// a phone above all, the same layout is scaled down as a whole to fit, rather than reflowed into a long page you
+// have to scroll: --zz is that scale times the Interface size setting, and --availW/--availH are the room inside
+// the screen's padding and notch, in real pixels (the CSS divides them by --zz).
+const fitProbe = document.createElement('div');
+fitProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;inset:0;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))';
+document.body.appendChild(fitProbe);
+function fitUI() {
+  const cs = getComputedStyle(fitProbe), w = window.innerWidth, h = window.innerHeight;
+  const aw = w - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), ah = h - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const fit = clamp(Math.min(w / 1100, h / 620), 0.55, 1), root = document.documentElement.style;
+  root.setProperty('--fit', fit.toFixed(3)); root.setProperty('--zz', (fit * (SET.ui || 1)).toFixed(3));
+  root.setProperty('--cardMax', fit < 1 ? '1600px' : '1020px'); // scaled down: use the full width, so grids get more columns and less height
+  root.setProperty('--availW', Math.max(200, aw) + 'px'); root.setProperty('--availH', Math.max(150, ah) + 'px');
+}
+// Last resort on a scaled-down screen: a menu still too tall to fit is shrunk a little more, just that menu, but
+// never below about half size (past that it scrolls). Phones and tablets always; a PC keeps the normal size and scrolls.
+function fitPanel() {
+  const c = $('#panel .card'), b = $('#pBody');
+  if (!c || !b) return;
+  c.style.removeProperty('--zz');
+  if ($('#panel').hidden || (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fit')) >= 1 && !TOUCH_ONLY)) return; // phones and iPads: no scrolling
+  let z = parseFloat(getComputedStyle(c).getPropertyValue('--zz')) || 1;
+  const floor = 0.5 * (SET.ui || 1);
+  for (let i = 0; i < 4 && b.scrollHeight > b.clientHeight + 2 && z > floor; i++) {
+    z = Math.max(floor, z * (b.clientHeight + 70) / (b.scrollHeight + 70));
+    c.style.setProperty('--zz', z.toFixed(3));
+  }
+}
+window.addEventListener('resize', () => { fitUI(); fitPanel(); });
+window.addEventListener('orientationchange', () => setTimeout(fitUI, 300));
 const calm = () => !!SET.motion; // reduced motion: no shake, hit-stop, slow motion, lens kicks or flashes
 function haptic(p) { if (SET.haptics !== false && touchMode && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) { try { navigator.vibrate(p); } catch (err) { /* unsupported */ } } }
 

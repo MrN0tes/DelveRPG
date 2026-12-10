@@ -230,11 +230,16 @@ h3 small{font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-left
 @media (orientation:landscape) and (max-height:560px){.util{flex-direction:row;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(160px + env(safe-area-inset-left,0px))}}
 #tUse.ready{border-color:var(--brass-2);background:rgba(214,162,74,.3)}
 
-@media (max-width:860px){
+/* menu layouts follow the menu's own width, not the screen's: a phone shows the PC layout scaled down (see fitUI) */
+#panel .card{container-type:inline-size}
+@container (max-width:860px){
   .inv{grid-template-columns:minmax(0,1fr)}
   .detail{position:static}
   .two{grid-template-columns:minmax(0,1fr)}
 }
+@container (max-width:640px){.card h2{font-size:20px}#pBody{padding:12px}}
+/* wider than a PC menu (a phone's scaled-down menu): long lists go two across, so they fit without scrolling */
+@container (min-width:1100px){#pBody>.rows{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px;align-items:start}}
 @media (max-width:640px){
   #toasts .toast:nth-child(n+4){display:none}
   #hQuest{font-size:11px}
@@ -243,8 +248,6 @@ h3 small{font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-left
   #hLoc{font-size:17px}
   #toasts{top:calc(222px + env(safe-area-inset-top,0px));right:12px}
   .who{font-size:16px}
-  .card h2{font-size:20px}
-  #pBody{padding:12px}
 }
 #perf{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:4;margin:0;padding:6px 8px;background:var(--shade);border:1px solid var(--line-2);border-radius:3px;font:11px/1.45 var(--f-mono);color:var(--fg);white-space:pre;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}.bar i{transition:none}}
@@ -343,7 +346,7 @@ kbd{font:600 12px var(--f-mono);padding:3px 7px;border:1px solid var(--line-2);b
 .keyb.on kbd{animation:kbPulse 1s ease-in-out infinite}
 @keyframes kbPulse{50%{opacity:.45}}
 .row .seg{flex-wrap:wrap;justify-content:flex-end}
-@media (max-width:560px){.row{grid-template-columns:minmax(0,1fr)}.row .seg{justify-content:flex-start}}
+@container (max-width:560px){.row{grid-template-columns:minmax(0,1fr)}.row .seg{justify-content:flex-start}}
 .credits h3{font-family:var(--f-display);font-weight:400;font-size:20px;margin:16px 0 6px;color:var(--brass-2)}
 .credits h3:first-child{margin-top:0;font-size:28px}
 .credits p{margin:0 0 6px;max-width:62ch;line-height:1.5}
@@ -353,7 +356,10 @@ body.cb .cell.r0::after{content:"C"}body.cb .cell.r1::after{content:"U"}body.cb 
 body.cb .eqs em.r0::before{content:"C · "}body.cb .eqs em.r1::before{content:"U · "}body.cb .eqs em.r2::before{content:"R · "}body.cb .eqs em.r3::before{content:"E · "}body.cb .eqs em.r4::before{content:"L · "}body.cb .eqs em.set::before{content:"S · "}
 body.cb .lbl.drop[data-r]::before{content:attr(data-r) " · ";opacity:.8}
 /* interface size */
-#hud,#panel .card,#title .over-in,#hint,#toasts,#death .over-in,#banner{zoom:var(--ui,1)}
+#hud,#hint,#toasts,#banner{zoom:var(--ui,1)}
+/* menus and overlays: the PC layout, scaled to fit the screen (see fitUI) */
+#panel .card{zoom:var(--zz,1);width:min(var(--cardMax,1020px),calc(var(--availW,100vw) / var(--zz,1)));max-height:calc(var(--availH,100vh) / var(--zz,1))}
+.over .over-in{zoom:var(--zz,1);width:min(760px,calc(var(--availW,100vw) / var(--zz,1)))}
 /* reduced motion */
 body.calm *,body.calm *::before,body.calm *::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
 /* phones held sideways: tighten the touch cluster so it clears the HUD */
@@ -390,10 +396,6 @@ body.calm *,body.calm *::before,body.calm *::after{animation-duration:.001s!impo
   #tUse{width:44px;height:44px;right:calc(142px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}
   .util{left:calc(122px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));gap:6px}
   .util .tb{width:40px;height:40px;font-size:9px}
-  .card>header{padding:6px 12px;gap:6px 10px}.card h2{font-size:18px}.card h2 small{font-size:11px}
-  .tab,.x{padding:4px 9px;font-size:13px}#pBody{padding:10px}
-  .over{place-items:start center}#title .over-in{gap:10px}.logo{font-size:40px}
-  .slots{gap:5px}.slotb{padding:6px 14px}.menu .btn{font-size:15px;padding:7px 16px}
 }
 /* keyboard and mouse help means nothing on a phone or tablet */
 @media (hover:none) and (pointer:coarse){#keyList{display:none}}
@@ -6151,7 +6153,6 @@ function hud() {
   $('#xpFill').style.width = (S.level >= LVL_CAP ? clamp((S.pxp || 0) / paraNeed(S.para || 0), 0, 1) : clamp(S.xp / xpNeed(S.level), 0, 1)) * 100 + '%';
   $('#xpFill').classList.toggle('para', S.level >= LVL_CAP);
   $('#hGold').textContent = fmt(S.gold) + ' gold';
-  const tp = talPoints();
   $("#hMisc").textContent = `Bag ${S.inv.length}/${BAG_CAP}`;
   const buffs = [];
   if (RUN) { if (RUN.buffs.plenty) buffs.push('Plenty'); if (RUN.buffs.might) buffs.push('Might'); if (RUN.buffs.stone) buffs.push('Stoneskin'); if (RUN.buffs.swift) buffs.push('Gale'); if (RUN.rested) buffs.push('Rested'); }
@@ -6160,15 +6161,12 @@ function hud() {
   if (P.cryT > 0) buffs.push('War Cry ' + Math.ceil(P.cryT) + 's');
   if (RUN && RUN.shrine) buffs.push(SHRINES[RUN.shrine].n.replace('Shrine of ', ''));
   if (P.chillT > 0) buffs.push('Chilled'); if (P.burnT > 0) buffs.push('Burning');
-  $('#hBuffs').innerHTML = (tp ? `<span class="buff tp">${tp} talent point${tp > 1 ? 's' : ''} · K</span>` : '') + buffs.map((b) => `<span class="buff">${b}</span>`).join('');
+  $('#hBuffs').innerHTML = buffs.map((b) => `<span class="buff">${b}</span>`).join('');
   if (LV.type === 'town') { $('#hLoc').textContent = todName() + (weatherName() ? ' · ' + weatherName() : ''); $('#hObj').textContent = ''; }
   else {
     const B = biomeOf(LV.depth);
     $('#hLoc').textContent = `Depth ${LV.depth} · ${B.name}`;
-    let o;
-    if (LV.boss) o = bossRef ? `Slay ${bossRef.name}` : enemies.some((e) => e.boss && !e.dead) ? 'Something vast waits beyond the antechamber' : 'Take the stairs down or the way home';
-    else o = 'Find the stairs down';
-    if (LV.depth % 5 === 1 && !RUN.rift) o += ' · A way home stands in the first room';
+    let o = ''; // ordinary floors show no objective line under the depth: only rifts (timer) and the Pit (wave) do
     if (RUN && RUN.rift) { const R = RUN.rift, t = riftTime(); $('#hLoc').textContent = `Rift tier ${R.tier} · floor ${Math.min(R.floor, RIFT_FLOORS)}/${RIFT_FLOORS} · ${B.name}`; o = `${fmtClock(t)} / par ${fmtClock(R.par)} · ${R.mods.map((m) => RIFT_MODS[m].n).join(', ')}${R.floor >= RIFT_FLOORS ? (R.done ? ' · The seal is open' : ' · Slay the Rift Guardian') : ''}`; $('#hObj').classList.toggle('late', t > R.par && !R.done); }
     else if (RUN && RUN.arena) { const A = RUN.arena, left = enemies.filter((e) => !e.dead).length; $('#hLoc').textContent = `The Pit · wave ${A.wave} · depth ${LV.depth}`; o = left ? `${left} foe${left > 1 ? 's' : ''} left · best wave ${S.arenaBest || 0}` : A.exit ? 'Next wave soon. Step into the portal to leave.' : 'The gates are opening...'; }
     else $('#hObj').classList.remove('late');
@@ -6380,6 +6378,7 @@ function renderPanel() {
   $('#pTitle').innerHTML = `${esc(title)}<small>${esc(sub)}</small>`;
   $('#pTabs').innerHTML = tabs.length > 1 ? tabs.map(([k, n]) => `<button class="tab${p.tab === k ? ' on' : ''}" type="button" data-act="tab" data-tab="${k}">${n}</button>`).join('') : '';
   $('#pBody').innerHTML = body;
+  fitPanel();
 }
 function rewardChips(q) { return `<div class="costs"><span class="cost">${fmt(q.gold)} gold</span><span class="cost">${q.ess} Arcane Essence</span><span class="cost">Experience</span>${q.item ? '<span class="cost r2">A Rare or better item</span>' : ''}</div>`; }
 function elderHtml() {
@@ -6884,7 +6883,39 @@ function applyA11y() {
   document.body.classList.toggle('cb', SET.cb && SET.cb !== 'default');
   root.setProperty('--ui', String(SET.ui || 1));
   document.body.classList.toggle('calm', !!SET.motion);
+  fitUI();
 }
+// Menus and the title screen are laid out for a PC-sized screen (about 1100 x 620 or more). On anything smaller,
+// a phone above all, the same layout is scaled down as a whole to fit, rather than reflowed into a long page you
+// have to scroll: --zz is that scale times the Interface size setting, and --availW/--availH are the room inside
+// the screen's padding and notch, in real pixels (the CSS divides them by --zz).
+const fitProbe = document.createElement('div');
+fitProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;inset:0;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))';
+document.body.appendChild(fitProbe);
+function fitUI() {
+  const cs = getComputedStyle(fitProbe), w = window.innerWidth, h = window.innerHeight;
+  const aw = w - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), ah = h - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const fit = clamp(Math.min(w / 1100, h / 620), 0.55, 1), root = document.documentElement.style;
+  root.setProperty('--fit', fit.toFixed(3)); root.setProperty('--zz', (fit * (SET.ui || 1)).toFixed(3));
+  root.setProperty('--cardMax', fit < 1 ? '1600px' : '1020px'); // scaled down: use the full width, so grids get more columns and less height
+  root.setProperty('--availW', Math.max(200, aw) + 'px'); root.setProperty('--availH', Math.max(150, ah) + 'px');
+}
+// Last resort on a scaled-down screen: a menu still too tall to fit is shrunk a little more, just that menu, but
+// never below about half size (past that it scrolls). Phones and tablets always; a PC keeps the normal size and scrolls.
+function fitPanel() {
+  const c = $('#panel .card'), b = $('#pBody');
+  if (!c || !b) return;
+  c.style.removeProperty('--zz');
+  if ($('#panel').hidden || (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fit')) >= 1 && !TOUCH_ONLY)) return; // phones and iPads: no scrolling
+  let z = parseFloat(getComputedStyle(c).getPropertyValue('--zz')) || 1;
+  const floor = 0.5 * (SET.ui || 1);
+  for (let i = 0; i < 4 && b.scrollHeight > b.clientHeight + 2 && z > floor; i++) {
+    z = Math.max(floor, z * (b.clientHeight + 70) / (b.scrollHeight + 70));
+    c.style.setProperty('--zz', z.toFixed(3));
+  }
+}
+window.addEventListener('resize', () => { fitUI(); fitPanel(); });
+window.addEventListener('orientationchange', () => setTimeout(fitUI, 300));
 const calm = () => !!SET.motion; // reduced motion: no shake, hit-stop, slow motion, lens kicks or flashes
 function haptic(p) { if (SET.haptics !== false && touchMode && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) { try { navigator.vibrate(p); } catch (err) { /* unsupported */ } } }
 

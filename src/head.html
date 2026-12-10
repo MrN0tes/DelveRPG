@@ -229,11 +229,16 @@ h3 small{font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-left
 @media (orientation:landscape) and (max-height:560px){.util{flex-direction:row;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:calc(160px + env(safe-area-inset-left,0px))}}
 #tUse.ready{border-color:var(--brass-2);background:rgba(214,162,74,.3)}
 
-@media (max-width:860px){
+/* menu layouts follow the menu's own width, not the screen's: a phone shows the PC layout scaled down (see fitUI) */
+#panel .card{container-type:inline-size}
+@container (max-width:860px){
   .inv{grid-template-columns:minmax(0,1fr)}
   .detail{position:static}
   .two{grid-template-columns:minmax(0,1fr)}
 }
+@container (max-width:640px){.card h2{font-size:20px}#pBody{padding:12px}}
+/* wider than a PC menu (a phone's scaled-down menu): long lists go two across, so they fit without scrolling */
+@container (min-width:1100px){#pBody>.rows{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px;align-items:start}}
 @media (max-width:640px){
   #toasts .toast:nth-child(n+4){display:none}
   #hQuest{font-size:11px}
@@ -242,8 +247,6 @@ h3 small{font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-left
   #hLoc{font-size:17px}
   #toasts{top:calc(222px + env(safe-area-inset-top,0px));right:12px}
   .who{font-size:16px}
-  .card h2{font-size:20px}
-  #pBody{padding:12px}
 }
 #perf{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:4;margin:0;padding:6px 8px;background:var(--shade);border:1px solid var(--line-2);border-radius:3px;font:11px/1.45 var(--f-mono);color:var(--fg);white-space:pre;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}.bar i{transition:none}}
@@ -342,7 +345,7 @@ kbd{font:600 12px var(--f-mono);padding:3px 7px;border:1px solid var(--line-2);b
 .keyb.on kbd{animation:kbPulse 1s ease-in-out infinite}
 @keyframes kbPulse{50%{opacity:.45}}
 .row .seg{flex-wrap:wrap;justify-content:flex-end}
-@media (max-width:560px){.row{grid-template-columns:minmax(0,1fr)}.row .seg{justify-content:flex-start}}
+@container (max-width:560px){.row{grid-template-columns:minmax(0,1fr)}.row .seg{justify-content:flex-start}}
 .credits h3{font-family:var(--f-display);font-weight:400;font-size:20px;margin:16px 0 6px;color:var(--brass-2)}
 .credits h3:first-child{margin-top:0;font-size:28px}
 .credits p{margin:0 0 6px;max-width:62ch;line-height:1.5}
@@ -352,7 +355,10 @@ body.cb .cell.r0::after{content:"C"}body.cb .cell.r1::after{content:"U"}body.cb 
 body.cb .eqs em.r0::before{content:"C · "}body.cb .eqs em.r1::before{content:"U · "}body.cb .eqs em.r2::before{content:"R · "}body.cb .eqs em.r3::before{content:"E · "}body.cb .eqs em.r4::before{content:"L · "}body.cb .eqs em.set::before{content:"S · "}
 body.cb .lbl.drop[data-r]::before{content:attr(data-r) " · ";opacity:.8}
 /* interface size */
-#hud,#panel .card,#title .over-in,#hint,#toasts,#death .over-in,#banner{zoom:var(--ui,1)}
+#hud,#hint,#toasts,#banner{zoom:var(--ui,1)}
+/* menus and overlays: the PC layout, scaled to fit the screen (see fitUI) */
+#panel .card{zoom:var(--zz,1);width:min(var(--cardMax,1020px),calc(var(--availW,100vw) / var(--zz,1)));max-height:calc(var(--availH,100vh) / var(--zz,1))}
+.over .over-in{zoom:var(--zz,1);width:min(760px,calc(var(--availW,100vw) / var(--zz,1)))}
 /* reduced motion */
 body.calm *,body.calm *::before,body.calm *::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
 /* phones held sideways: tighten the touch cluster so it clears the HUD */
@@ -389,10 +395,6 @@ body.calm *,body.calm *::before,body.calm *::after{animation-duration:.001s!impo
   #tUse{width:44px;height:44px;right:calc(142px + env(safe-area-inset-right,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px))}
   .util{left:calc(122px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));gap:6px}
   .util .tb{width:40px;height:40px;font-size:9px}
-  .card>header{padding:6px 12px;gap:6px 10px}.card h2{font-size:18px}.card h2 small{font-size:11px}
-  .tab,.x{padding:4px 9px;font-size:13px}#pBody{padding:10px}
-  .over{place-items:start center}#title .over-in{gap:10px}.logo{font-size:40px}
-  .slots{gap:5px}.slotb{padding:6px 14px}.menu .btn{font-size:15px;padding:7px 16px}
 }
 /* keyboard and mouse help means nothing on a phone or tablet */
 @media (hover:none) and (pointer:coarse){#keyList{display:none}}
