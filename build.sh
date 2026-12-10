@@ -11,8 +11,8 @@ loader() {
 const sources = [$1];
 let T = null;
 for (const u of sources) { try { T = await import(u); break; } catch (err) { console.warn('three.js failed to load from', u); } }
-if (!T) { document.querySelector('.tag').textContent = 'The 3D engine could not load. Check your connection and reload the page.'; }
-else window.hearthdeep = window.startHearthdeep(T);
+if (!T) { window.bootFail('The 3D engine could not load. Close the game and open it again.'); }
+else { window.bootProgress(0.35, 'Waking the village'); window.hearthdeep = window.startHearthdeep(T); }
 </script>
 JS
 }

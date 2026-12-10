@@ -422,6 +422,16 @@ body.alt .lbl.drop.r0{visibility:visible}
 #biWhere{font:12px var(--f-mono);letter-spacing:.08em;color:var(--muted)}
 #biName::after{content:"";display:block;width:120px;height:1px;margin:10px auto 0;background:linear-gradient(90deg,transparent,var(--brass),transparent)}
 /* loading between floors */
+#boot{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#1c1d2a,var(--ink) 70%);padding:24px;transition:opacity .55s ease}
+#boot.out{opacity:0;pointer-events:none}
+.bt-in{display:grid;gap:18px;justify-items:center;width:min(420px,80vw);text-align:center}
+#boot .logo{font-size:clamp(44px,9vw,96px)}
+.bt-bar{width:100%;height:6px;border:1px solid var(--line-2);border-radius:4px;background:rgba(0,0,0,.45);overflow:hidden}
+.bt-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brass),var(--brass-2));box-shadow:0 0 12px rgba(240,198,116,.5);transition:width .45s ease}
+#btTxt{margin:0;font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+#btTxt::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:btDots 1.2s steps(4) infinite}
+@keyframes btDots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+#boot.fail #btTxt{color:var(--bad);text-transform:none;letter-spacing:0}#boot.fail #btTxt::after{display:none}#boot.fail .bt-bar{display:none}
 #loading{position:fixed;inset:0;z-index:7;display:grid;place-items:center;background:rgba(6,6,10,.82);padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
 .ld-in{text-align:center;max-width:460px}
 .ld-spin{width:34px;height:34px;margin:0 auto 14px;border:2px solid var(--line-2);border-top-color:var(--brass-2);border-radius:50%;animation:ldSpin 1s linear infinite}

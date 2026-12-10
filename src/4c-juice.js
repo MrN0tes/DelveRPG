@@ -219,8 +219,10 @@ function bossIntro(e) {
   setTimeout(() => { if (id === bossIntroId) { el.classList.add('out'); setTimeout(() => { if (id === bossIntroId) el.hidden = true; }, 600); } }, 2800);
 }
 let loadShown = false;
+let bootPending = true; // the startup screen is up until the first level is ready
 function loadingTick() {
-  const want = !levelReady && !!LV;
+  if (bootPending && levelReady && LV) { bootPending = false; if (window.bootDone) window.bootDone(); }
+  const want = !levelReady && !!LV && !bootPending; // during startup the startup screen covers it
   if (want === loadShown) return;
   loadShown = want; $('#loading').hidden = !want;
 }

@@ -3383,8 +3383,10 @@ function bossIntro(e) {
   setTimeout(() => { if (id === bossIntroId) { el.classList.add('out'); setTimeout(() => { if (id === bossIntroId) el.hidden = true; }, 600); } }, 2800);
 }
 let loadShown = false;
+let bootPending = true; // the startup screen is up until the first level is ready
 function loadingTick() {
-  const want = !levelReady && !!LV;
+  if (bootPending && levelReady && LV) { bootPending = false; if (window.bootDone) window.bootDone(); }
+  const want = !levelReady && !!LV && !bootPending; // during startup the startup screen covers it
   if (want === loadShown) return;
   loadShown = want; $('#loading').hidden = !want;
 }
@@ -7421,6 +7423,7 @@ function frame(ts) {
 
 // ================= boot =================
 function boot(data) {
+  window.bootProgress && window.bootProgress(0.5, 'Building Hearthdeep');
   applyA11y(); initOnline();
   // the web version is retired: a phone that once installed it drops its offline copy (the app needs none)
   if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
@@ -7433,6 +7436,7 @@ function boot(data) {
   if (saved) { S = normalizeSave(saved); fixUid(); setClassSkills(); buildActionBar(); ST = calcStats(); loadTown(); }
   else freshHero();
   if (data && data.started) { begin(); } else showTitle();
+  window.bootProgress && window.bootProgress(0.7, 'Lighting the lanterns'); // shaders compile next (warmLevel); bootDone follows in loadingTick
   renderer.setAnimationLoop(frame);
 }
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ S, started }));
