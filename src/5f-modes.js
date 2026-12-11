@@ -162,7 +162,7 @@ function caravanLeft() { // time until it moves on, in real minutes and seconds
 const CV = { g: null, cr: null, ia: null, tiles: [] };
 function caravanClear() { CV.g = CV.cr = CV.ia = null; CV.tiles = []; } // the town was rebuilt (clearWorld took them)
 function caravanSync(live) {
-  if (!LV || LV.type !== 'town') return;
+  if (!LV || LV.type !== 'town' || inHome()) return;
   const want = caravanHere();
   if (want && !CV.g) {
     CV.g = new THREE.Group(); const before = LV.g.slice(); buildCaravan(CV.g); world.add(CV.g);

@@ -22,7 +22,7 @@ function todPhase() { return ((worldNow() / 1000 / DAY_LEN + 0.42) % 1 + 1) % 1;
 function weatherName() { return S.weather && WEATHER[S.weather] ? WEATHER[S.weather].n : ''; }
 function todName() { const t = todPhase(); return t < 0.08 ? 'Dawn' : t < 0.36 ? 'Day' : t < 0.48 ? 'Golden hour' : t < 0.58 ? 'Dusk' : t < 0.94 ? 'Night' : 'Dawn'; }
 function applyTimeOfDay(force) {
-  if (!LV || LV.type !== 'town') return;
+  if (!LV || LV.type !== 'town' || inHome()) return;
   S.weather = worldWeather();
   const t = todPhase();
   let i = 0; while (i < TOD_KEYS.length - 2 && TOD_KEYS[i + 1].t <= t) i++;
@@ -48,6 +48,7 @@ function applyTimeOfDay(force) {
 }
 function updTimeOfDay(dt) {
   if (!LV || LV.type !== 'town') return;
+  if (inHome()) { updHome(); return; } // indoors: the fire, not the sky
   todT -= dt; if (todT <= 0) { todT = 0.25; applyTimeOfDay(); caravanSync(true); }
   // after dark the lamp posts (and your lantern posts) get real lights, nearest first
   const lit = nightK > 0.25;
@@ -168,7 +169,7 @@ function ensureRain() {
   rainSys = m; return m;
 }
 function updWeather(dt) {
-  const on = LV && LV.type === 'town' && S.weather === 'rain';
+  const on = LV && LV.type === 'town' && !inHome() && S.weather === 'rain';
   if (!on) { if (rainSys && rainSys.parent) rainSys.parent.remove(rainSys); stopRainSound(); return; }
   const m = ensureRain(); if (!m.parent) scene.add(m);
   const p = m.geometry.attributes.position.array, s = m.userData.seed, cx = camera.position.x, cz = camera.position.z;
@@ -225,7 +226,7 @@ GUIDE.g.visible = false; scene.add(GUIDE.g);
   }
 })();
 const GUIDE_GOAL = [22, 30]; // just short of the Delve (22, 31.4)
-const guideOn = () => started && LV && LV.type === 'town' && !(S.best > 0) && !P.dead;
+const guideOn = () => started && LV && LV.type === 'town' && !inHome() && !(S.best > 0) && !P.dead;
 function guideRoute() { // from the hero to the gate, keeping to the road: the cross street (z 12-14) and the main road (x 20-24)
   const pts = [[P.x, P.z]];
   const onMain = P.x > 19.5 && P.x < 24.5 && P.z > 12;

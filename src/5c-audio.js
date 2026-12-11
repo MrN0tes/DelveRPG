@@ -53,6 +53,7 @@ function sfx(t) {
       case 'drink': tone(300, 620, 0.22, 'sine', 0.07, now); tone(620, 900, 0.12, 'sine', 0.03, now + 0.18); break;
       case 'boom': noise(0.45, 0.25, now, 'lowpass', 900, 60); tone(90, 32, 0.4, 'sine', 0.2, now); break;
       case 'boss': tone(110, 55, 1.4, 'sawtooth', 0.07, now, null, 0.2); tone(165, 82, 1.4, 'sawtooth', 0.05, now, null, 0.2); noise(1.2, 0.08, now, 'lowpass', 300, 60); break;
+      case 'door': tone(180, 120, 0.35, 'sawtooth', 0.025, now); noise(0.12, 0.09, now + 0.28, 'lowpass', 500, 160, 1); tone(90, 60, 0.18, 'sine', 0.08, now + 0.3); break; // a creak and a soft thump
       case 'chest': tone(400, 820, 0.18, 'triangle', 0.06, now); noise(0.1, 0.06, now, 'bandpass', 1400, 600, 1); break;
       case 'portal': tone(300, 900, 0.5, 'sine', 0.06, now); tone(450, 1350, 0.5, 'sine', 0.03, now + 0.05); break;
       case 'die': tone(300, 50, 1.4, 'sawtooth', 0.08, now); noise(1, 0.08, now, 'lowpass', 600, 60); break;
