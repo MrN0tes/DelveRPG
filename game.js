@@ -1865,7 +1865,6 @@ function buildHome(grp) {
     if (S.home.garden === 3) { const gh = new THREE.Mesh(G.box, new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1 })); gh.scale.set(3.2, 2.2, rows * 0.9 + 0.6); gh.position.set(14.2, 1.1, 4.6 + (rows - 1) * 0.45); levelDisp.push(gh.material); grp.add(gh); }
   }
   buildDecor(grp);
-  if (S.caravan) buildCaravan(grp);
   if (S.home.trophy > 0) {
     const shown = S.slain.slice(-8);
     for (let k = 0; k < 8; k++) {
@@ -3617,7 +3616,6 @@ function loadTown() {
   clearWorld(); spinners = [];
   LV = genTown(); bossRef = null; $('#bossBar').hidden = true;
   setTownLights();
-  caravanHere();
   buildTownVisuals();
   world.traverse((o) => { if (o.userData && o.userData.spin) spinners.push(o); });
   addInteract({ x: 8.5, z: 11.6, r: 1.7, label: 'Your Home', ly: 5.4, verb: 'Go inside', act: () => openPanel('home') });
@@ -5128,7 +5126,7 @@ function applyTimeOfDay(force) {
 }
 function updTimeOfDay(dt) {
   if (!LV || LV.type !== 'town') return;
-  todT -= dt; if (todT <= 0) { todT = 0.25; applyTimeOfDay(); }
+  todT -= dt; if (todT <= 0) { todT = 0.25; applyTimeOfDay(); caravanSync(true); }
   // after dark the lamp posts (and your lantern posts) get real lights, nearest first
   const lit = nightK > 0.25;
   if (lit) {
@@ -5488,12 +5486,42 @@ function rollCaravan() {
   st.push({ item: genItem(il + 2, { rarity: 3, sock: 2 }), price: { shards: 6 } });
   for (const g of ['ruby', 'sapphire', 'emerald', 'topaz', 'amethyst'].sort(() => Math.random() - 0.5).slice(0, 3)) st.push({ gem: gemKey(g, il >= 20 ? 3 : 2), price: { gold: il >= 20 ? 2400 : 700 } });
   st.push({ cache: 1, price: { shards: 4 } });
-  return { stock: st, until: S.runs + 2 };
+  return { stock: st, day: caravanDayNo() };
 }
+// The caravan keeps the world clock, like the weather and the time of day, so everyone sees the same thing: it is in
+// the village for one whole game day (dawn to dawn, 6 minutes), away the next, and so on. Its stock is yours: rolled
+// fresh for each visit, and what you buy stays bought until it next leaves.
+const caravanDayNo = () => Math.floor(worldNow() / 1000 / DAY_LEN + 0.42); // counts game days, each starting at dawn
+const caravanDay = () => caravanDayNo() % 2 === 0;
 function caravanHere() {
-  if (S.caravan && S.caravan.until >= S.runs) return true;
-  if (S.runs >= 2 && (chance(0.35) || ((S.shards || 0) >= 8 && !S.caravanSeen))) { S.caravan = rollCaravan(); S.caravanSeen = 1; return true; }
-  S.caravan = null; return false;
+  if (!caravanDay()) { S.caravan = null; return false; }
+  if (!S.caravan || S.caravan.day !== caravanDayNo()) S.caravan = rollCaravan();
+  return true;
+}
+function caravanLeft() { // time until it moves on, in real minutes and seconds
+  const s = Math.max(0, Math.ceil((caravanDayNo() + 1 - (worldNow() / 1000 / DAY_LEN + 0.42)) * DAY_LEN));
+  return `Leaves in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+// In town, the caravan rolls in and out while you watch.
+const CV = { g: null, cr: null, ia: null, tiles: [] };
+function caravanClear() { CV.g = CV.cr = CV.ia = null; CV.tiles = []; } // the town was rebuilt (clearWorld took them)
+function caravanSync(live) {
+  if (!LV || LV.type !== 'town') return;
+  const want = caravanHere();
+  if (want && !CV.g) {
+    CV.g = new THREE.Group(); const before = LV.g.slice(); buildCaravan(CV.g); world.add(CV.g);
+    CV.tiles = []; for (let i = 0; i < LV.g.length; i++) if (LV.g[i] !== before[i]) CV.tiles.push(i);
+    const cr = makeCreature('villager', 0x7a3a6a, 0x1a1a1a); cr.mats.forEach((m) => levelDisp.push(m));
+    cr.g.position.set(37.4, 0, 18.4); cr.g.rotation.y = -0.6; world.add(cr.g); CV.cr = cr.g;
+    CV.ia = addInteract({ x: 37.4, z: 18.4, r: 1.8, kind: 'npc', label: 'Sabine · Caravan', ly: 2.4, cls: 'npc', verb: 'Browse the caravan', act: () => openPanel('caravan') });
+    if (live) toast("Sabine's caravan has rolled into the village.", '#d9a3ff');
+  } else if (!want && CV.g) {
+    world.remove(CV.g); world.remove(CV.cr); if (CV.ia) CV.ia.dead = true;
+    for (const i of CV.tiles) LV.g[i] = 1;
+    caravanClear();
+    if (Panel.kind === 'caravan') closePanel();
+    if (live) toast('The caravan has moved on.', 'var(--muted)');
+  }
 }
 function buildCaravan(grp) {
   const { x, z } = CARAVAN_SPOT, W = worldMats();
@@ -5506,14 +5534,9 @@ function buildCaravan(grp) {
   grp.add(mesh(G.cyl, W.iron, 0.06, 2.6, 0.06, x + 1.6, 1.3, z - 0.9), mesh(G.box, mat(0xffc878, 3.4), 0.2, 0.26, 0.2, x + 1.6, 2.6, z - 0.9));
   for (let i = -2; i <= 1; i++) for (let j = -1; j <= 0; j++) markSolid(x + i + 0.5, z + j + 0.5);
 }
-function spawnCaravan() {
-  if (!S.caravan) return;
-  const cr = makeCreature('villager', 0x7a3a6a, 0x1a1a1a); cr.mats.forEach((m) => levelDisp.push(m));
-  cr.g.position.set(37.4, 0, 18.4); cr.g.rotation.y = -0.6; world.add(cr.g);
-  addInteract({ x: 37.4, z: 18.4, r: 1.8, kind: 'npc', label: 'Sabine · Caravan', ly: 2.4, cls: 'npc', verb: 'Browse the caravan', act: () => openPanel('caravan') });
-}
+function spawnCaravan() { caravanClear(); caravanSync(false); }
 function caravanHtml() {
-  const C = S.caravan; if (!C) return '<p class="hint">The caravan has moved on.</p>';
+  const C = caravanDay() ? S.caravan : null; if (!C) return '<p class="hint">The caravan has moved on.</p>';
   const price = (p) => (p.shards ? `${p.shards} rift shards` : `${fmt(p.gold)} gold`);
   const can = (p) => (p.shards ? (S.shards || 0) >= p.shards : S.gold >= p.gold);
   const rows = C.stock.map((s, i) => {
@@ -5524,11 +5547,11 @@ function caravanHtml() {
     return `<div class="row"><div>${what}<div class="costs"><span class="cost${can(s.price) ? '' : ' no'}">${price(s.price)}</span></div></div><div class="acts">${s.item ? `<button class="btn ghost sm" type="button" data-act="cvLook" data-i="${i}">Inspect</button>` : ''}<button class="btn" type="button" data-act="cvBuy" data-i="${i}"${can(s.price) && (!s.item && !s.cache || S.inv.length < BAG_CAP) ? '' : ' disabled'}>Buy</button></div></div>`;
   }).join('');
   const look = Panel.cvLook !== undefined && C.stock[Panel.cvLook] && C.stock[Panel.cvLook].item && !C.stock[Panel.cvLook].sold ? itemCard(C.stock[Panel.cvLook].item, S.equip[C.stock[Panel.cvLook].item.slot]) + gearDelta(C.stock[Panel.cvLook].item) : '';
-  return `<div class="purse-row"><span><b>${fmt(S.gold)}</b> gold</span><span><b style="color:#b07aff">${S.shards || 0}</b> rift shards</span><span>Here for ${Math.max(0, C.until - S.runs + 1)} more descent${C.until - S.runs ? 's' : ''}</span></div>
+  return `<div class="purse-row"><span><b>${fmt(S.gold)}</b> gold</span><span><b style="color:#b07aff">${S.shards || 0}</b> rift shards</span><span>${caravanLeft()}</span></div>
     <p class="hint" style="margin:0 0 12px">"Things from the far roads. Shards from the rifts spend as well as gold, better even."</p><div class="two"><div class="rows">${rows || '<p class="hint">Sold out.</p>'}</div><div>${look}</div></div>`;
 }
 function caravanBuy(i) {
-  const s = S.caravan && S.caravan.stock[i]; if (!s || s.sold) return;
+  const s = caravanDay() && S.caravan && S.caravan.stock[i]; if (!s || s.sold) return;
   const p = s.price;
   if (p.shards) { if ((S.shards || 0) < p.shards) return; S.shards -= p.shards; } else { if (S.gold < p.gold) return; S.gold -= p.gold; }
   if (s.item) { S.inv.push(s.item); toast(`Bought ${s.item.name}`, s.item.set ? 'var(--set)' : `var(--r${s.item.rarity})`); if (s.item.set) stat('sets'); }

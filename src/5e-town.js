@@ -48,7 +48,7 @@ function applyTimeOfDay(force) {
 }
 function updTimeOfDay(dt) {
   if (!LV || LV.type !== 'town') return;
-  todT -= dt; if (todT <= 0) { todT = 0.25; applyTimeOfDay(); }
+  todT -= dt; if (todT <= 0) { todT = 0.25; applyTimeOfDay(); caravanSync(true); }
   // after dark the lamp posts (and your lantern posts) get real lights, nearest first
   const lit = nightK > 0.25;
   if (lit) {

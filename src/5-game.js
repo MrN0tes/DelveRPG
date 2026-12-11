@@ -24,7 +24,6 @@ function loadTown() {
   clearWorld(); spinners = [];
   LV = genTown(); bossRef = null; $('#bossBar').hidden = true;
   setTownLights();
-  caravanHere();
   buildTownVisuals();
   world.traverse((o) => { if (o.userData && o.userData.spin) spinners.push(o); });
   addInteract({ x: 8.5, z: 11.6, r: 1.7, label: 'Your Home', ly: 5.4, verb: 'Go inside', act: () => openPanel('home') });
