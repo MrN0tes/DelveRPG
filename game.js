@@ -5775,7 +5775,7 @@ function renderPanel() {
       if (p.tab === 'mats') body = matsHtml();
       else if (p.tab === 'paragon') body = paragonHtml();
       else if (p.tab === 'talents') body = talentsHtml();
-      else body = purseRow() + `<div class="inv"><section><h3>Equipped</h3>${eqHtml()}</section><section><h3>Bag<small>${S.inv.length}/${BAG_CAP}</small></h3>${S.inv.length ? cellsHtml(S.inv, 'inv', BAG_CAP) : '<p class="hint">Empty. Loot drops from foes, chests and bosses; walk over an item to pick it up.</p>'}<div class="acts" style="margin-top:10px"><button class="btn ghost" type="button" data-act="salvageJunk"${S.inv.some((q) => q.rarity <= 1) ? '' : ' disabled'}>Salvage all Common and Uncommon</button><button class="btn" type="button" data-act="equipBest"${S.inv.some((q) => SLOTS.includes(q.slot)) && LV && LV.type === 'town' ? '' : ' disabled'} title="${LV && LV.type === 'town' ? "Wears the strongest mix of your gear, counting set bonuses, your class's weapons, gems and upgrades" : 'Change your gear in town'}">Equip best</button></div></section><section class="detail">${detailFor(it, 'bag')}</section></div>`;
+      else body = purseRow() + `<div class="inv"><section><h3>Equipped</h3>${eqHtml()}</section><section><h3>Bag<small>${S.inv.length}/${BAG_CAP}</small></h3>${S.inv.length ? cellsHtml(S.inv, 'inv', BAG_CAP) : '<p class="hint">Empty. Loot drops from foes, chests and bosses; walk over an item to pick it up.</p>'}${bulkHtml('salvage')}<div class="acts" style="margin-top:10px"><button class="btn" type="button" data-act="equipBest"${S.inv.some((q) => SLOTS.includes(q.slot)) && LV && LV.type === 'town' ? '' : ' disabled'} title="${LV && LV.type === 'town' ? "Wears the strongest mix of your gear, counting set bonuses, your class's weapons, gems and upgrades" : 'Change your gear in town'}">Equip best</button></div></section><section class="detail">${detailFor(it, 'bag')}</section></div>`;
       break;
     }
     case 'smith': {
@@ -5877,9 +5877,28 @@ function elderHtml() {
 function skillsHtml() {
   return `<p class="hint" style="margin:0 0 12px">Skills unlock as you level. Keys 1, 2 and 3, or the skill buttons on a touch screen.</p><div class="rows">${SKILLS.map((k) => `<div class="row${S.level < k.lvl ? ' locked' : ''}"><div><div class="t">${k.n}<small>${S.level < k.lvl ? 'unlocks at level ' + k.lvl : 'key ' + k.key + ' · ' + k.cd + 's cooldown'}</small></div><div class="d">${k.d}</div></div><span class="sk-ic">${svg(k.id)}</span></div>`).join('')}</div>`;
 }
+// --- selling or salvaging a whole rarity at once: one button per rarity in your bag (Common to Epic). Set items and
+// Legendaries are never included. Rare and Epic ask for a second tap. ---
+const bulkPick = (r) => S.inv.filter((q) => q.rarity === r && !q.set && q.rarity < 4);
+const bulkPay = (mode, list) => list.reduce((a, q) => a + (mode === 'sell' ? q.value : RAR[q.rarity].salv + (q.up || 0)), 0);
+function bulkHtml(mode) {
+  const btns = [0, 1, 2, 3].map((r) => { const l = bulkPick(r); if (!l.length) return ''; const ask = Panel.bulkAsk === mode + ':' + r;
+    return `<button class="btn ghost bulk-b r${r}" type="button" data-act="bulk" data-k="${mode}:${r}"><b style="color:var(--r${r})">${ask ? 'Tap again' : RAR[r].n}</b><small>${l.length} · ${fmt(bulkPay(mode, l))}${mode === 'sell' ? 'g' : ' essence'}</small></button>`; }).join('');
+  return btns ? `<div class="bulk"><div class="bulk-h">${mode === 'sell' ? 'Sell all' : 'Salvage all'}<small>Sets and Legendaries are kept</small></div><div class="bulk-row">${btns}</div></div>` : '';
+}
+function bulkDo(k) {
+  const [mode, rs] = String(k).split(':'), r = +rs, list = bulkPick(r);
+  if (!list.length || (mode !== 'sell' && mode !== 'salvage')) return;
+  if (r >= 2 && Panel.bulkAsk !== k) { Panel.bulkAsk = k; setTimeout(() => { if (Panel.bulkAsk === k) { Panel.bulkAsk = null; if (!$('#panel').hidden) renderPanel(); } }, 4000); return; }
+  Panel.bulkAsk = null;
+  const pay = bulkPay(mode, list);
+  for (const q of list) S.inv.splice(S.inv.indexOf(q), 1);
+  if (Panel.sel && !S.inv.some((q) => q.id === Panel.sel.id) && Panel.sel.src === 'inv') Panel.sel = null;
+  if (mode === 'sell') { S.gold += pay; toast(`Sold ${list.length} ${RAR[r].n} item${list.length === 1 ? '' : 's'} for ${fmt(pay)} gold`, 'var(--brass-2)'); sfx('buy'); }
+  else { addMat('essence', pay); toast(`Salvaged ${list.length} ${RAR[r].n} item${list.length === 1 ? '' : 's'} into ${pay} essence`, MATS.essence.c); sfx('craft'); }
+}
 function sellHtml(it) {
-  const junk = S.inv.filter((q) => q.rarity <= 1);
-  return purseRow() + `<div class="inv"><section><h3>Equipped</h3>${eqHtml()}</section><section><h3>Your bag<small>${S.inv.length}/${BAG_CAP}</small></h3>${S.inv.length ? cellsHtml(S.inv, 'inv', 0, (q) => q.value) : '<p class="hint">Nothing to sell.</p>'}<div class="acts" style="margin-top:10px"><button class="btn ghost" type="button" data-act="sellJunk"${junk.length ? '' : ' disabled'}>Sell all Common and Uncommon (${fmt(junk.reduce((a, q) => a + q.value, 0))}g)</button></div></section><section class="detail">${detailFor(it, 'sell')}</section></div>`;
+  return purseRow() + `<div class="inv"><section><h3>Equipped</h3>${eqHtml()}</section><section><h3>Your bag<small>${S.inv.length}/${BAG_CAP}</small></h3>${S.inv.length ? cellsHtml(S.inv, 'inv', 0, (q) => q.value) : '<p class="hint">Nothing to sell.</p>'}${bulkHtml('sell')}</section><section class="detail">${detailFor(it, 'sell')}</section></div>`;
 }
 function matsHtml() {
   const keys = Object.keys(MATS);
@@ -5955,6 +5974,7 @@ function doAct(d) {
     case 'equipBest': if (LV.type !== 'town') { toast('You can only change your gear in town.', 'var(--bad)'); break; } equipBest(); break;
     case 'salvageJunk': { const j = S.inv.filter((q) => q.rarity <= 1); let n = 0; for (const q of j) { n += RAR[q.rarity].salv + q.up; S.inv.splice(S.inv.indexOf(q), 1); } addMat('essence', n); toast(`Salvaged ${j.length} items into ${n} essence`, MATS.essence.c); Panel.sel = null; sfx('craft'); break; }
     case 'sell': if (it) { S.inv.splice(S.inv.indexOf(it), 1); S.gold += it.value; Panel.sel = null; sfx('buy'); } break;
+    case 'bulk': bulkDo(d.k); break;
     case 'sellJunk': { const j = S.inv.filter((q) => q.rarity <= 1); let g = 0; for (const q of j) { g += q.value; S.inv.splice(S.inv.indexOf(q), 1); } S.gold += g; toast(`Sold ${j.length} items for ${fmt(g)} gold`, 'var(--brass-2)'); Panel.sel = null; sfx('buy'); break; }
     case 'buy': if (it) { const p = buyPrice(it); if (S.gold >= p && S.inv.length < BAG_CAP) { S.gold -= p; S.shop.items.splice(S.shop.items.indexOf(it), 1); S.inv.push(it); Panel.sel = { src: 'inv', id: it.id }; Panel.tab = 'buy'; toast(`Bought ${it.name}`, `var(--r${it.rarity})`); sfx('buy'); } } break;
     case 'buyMat': { const p = +d.p; if (S.gold >= p) { S.gold -= p; addMat(d.k, +d.n); sfx('buy'); } break; }
