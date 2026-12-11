@@ -2260,6 +2260,27 @@ function collide(o) {
   }
   return hit;
 }
+// Never inside a wall: the nearest floor square to a point (searching outward a few squares), and a check that puts
+// anything found inside rock back where it last stood on floor (a foe squeezed by a crowd, a hero after a dash).
+function nearestFloor(x, z, maxR = 5) {
+  const ci = Math.floor(x), cj = Math.floor(z);
+  for (let rr = 0; rr <= maxR; rr++) {
+    let best = null, bd = 1e9;
+    for (let j = cj - rr; j <= cj + rr; j++) for (let i = ci - rr; i <= ci + rr; i++) {
+      if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== rr || solid(i, j)) continue;
+      const d = (i + 0.5 - x) ** 2 + (j + 0.5 - z) ** 2; if (d < bd) { bd = d; best = { x: i + 0.5, z: j + 0.5 }; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+function unstick(o) {
+  if (walkable(o.x, o.z)) { o.lx = o.x; o.lz = o.z; return false; }
+  if (o.lx !== undefined && walkable(o.lx, o.lz)) { o.x = o.lx; o.z = o.lz; }
+  else { const f = nearestFloor(o.x, o.z); if (f) { o.x = f.x; o.z = f.z; o.lx = f.x; o.lz = f.z; } }
+  if (o.kx) o.kx = 0; if (o.kz) o.kz = 0;
+  return true;
+}
 function computeFlow() {
   const W = LV.w, H = LV.h;
   if (!flow || flow.length !== W * H) flow = new Int16Array(W * H);
@@ -2429,8 +2450,11 @@ function updEnemy(e, dt) {
   if (e.windCharge > 0) { e.windCharge -= dt; mx = mz = 0; faceP(); e.flashT = 0.05; if (e.windCharge <= 0) { e.charging = 0.55; e.cdir = Math.atan2(dx, dz); e.chargeHit = 0; } }
   // move
   e.kx *= Math.pow(0.0015, dt); e.kz *= Math.pow(0.0015, dt);
-  e.x += (mx + e.kx) * dt; e.z += (mz + e.kz) * dt;
-  if (collide(e) && e.charging > 0) { e.charging = 0; }
+  // in small steps, so a hard knock or a charge on a slow frame cannot carry a foe past the edge of a wall
+  const sx = (mx + e.kx) * dt, sz = (mz + e.kz) * dt, n = Math.min(8, Math.ceil(Math.max(Math.abs(sx), Math.abs(sz)) / 0.25)) || 1;
+  let hitWall = false;
+  for (let k = 0; k < n; k++) { e.x += sx / n; e.z += sz / n; if (collide(e)) hitWall = true; }
+  if (hitWall && e.charging > 0) { e.charging = 0; }
   enemyLook(e, dt, mx, mz);
 }
 // how a foe looks this frame, from how it moved (mx, mz): also used to draw a party host's foes (see coopFollow)
@@ -3957,10 +3981,11 @@ function placeCamera(dt, snap) {
   camera.position.sub(shakeOff); shakeOff.set(0, 0, 0);
   if (mode === 'top') {
     const k = snap ? 1 : 1 - Math.exp(-dt * 7);
-    camera.position.x = lerp(camera.position.x, vx + CAM_OFF.x * camZoom, k);
-    camera.position.y = lerp(camera.position.y, CAM_OFF.y * camZoom, k);
-    camera.position.z = lerp(camera.position.z, vz + CAM_OFF.z * camZoom, k);
-    camera.lookAt(camera.position.x - CAM_OFF.x * camZoom, 0.6, camera.position.z - CAM_OFF.z * camZoom);
+    const zk = camZoom * (SET.zoom || 1); // the screen's own fit, times the player's pinch zoom
+    camera.position.x = lerp(camera.position.x, vx + CAM_OFF.x * zk, k);
+    camera.position.y = lerp(camera.position.y, CAM_OFF.y * zk, k);
+    camera.position.z = lerp(camera.position.z, vz + CAM_OFF.z * zk, k);
+    camera.lookAt(camera.position.x - CAM_OFF.x * zk, 0.6, camera.position.z - CAM_OFF.z * zk);
     return;
   }
   if (lockT && lockT.mesh && !SPEC.peer) { // lock-on swings the view onto the target and keeps it framed
@@ -4036,8 +4061,8 @@ function updPlayer(dt) {
   if (wet && LV.lava && P.dodgeT <= 0 && !P.dead) { P.burnT = Math.max(P.burnT || 0, 0.6); P.burnD = Math.max(P.burnD || 0, ST.maxHp * 0.04); if (Math.random() < dt * 6) burst(P.x, 0.3, P.z, 0xff7a2a, 2, 2, 0.1); }
   const spd = 5.3 * (1 + ST.move / 100) * (P.chillT > 0 ? 0.6 : 1) * (wet ? 0.8 : 1);
   if (wet && il > 0.1 && Math.random() < dt * 8) burst(P.x + rand(-0.3, 0.3), 0.15, P.z + rand(-0.3, 0.3), 0xbfe8ff, 3, 2, 0.08);
-  let vx = ix * spd, vz = iz * spd;
-  if (P.dashT > 0) { P.dashT -= dt; vx = Math.sin(P.dashDir) * 30; vz = Math.cos(P.dashDir) * 30; dashHits(); }
+  let vx = ix * spd, vz = iz * spd, dashNow = false;
+  if (P.dashT > 0) { dashNow = true; P.dashT -= dt; vx = Math.sin(P.dashDir) * 30; vz = Math.cos(P.dashDir) * 30; dashHits(); }
   else if (P.dodgeT > 0) {
     P.dodgeT -= dt; vx = Math.sin(P.dodgeDir) * 15; vz = Math.cos(P.dodgeDir) * 15;
     if (P.dodgeT <= 0 && ST.powers.quake && LV.type === 'dungeon') { ringFx(P.x, P.z, 0.4, 3.2, 0.3, 0xd8b07a, 2.2); burst(P.x, 0.3, P.z, 0xa08060, 14, 5, 0.18); shake(0.25); withElem('phys', () => hitAround(3.2, 0.9 * ST.skillM, 5)); sfx('boom'); }
@@ -4046,7 +4071,8 @@ function updPlayer(dt) {
   if (P.leapT > 0) { vx = vz = 0; } // the leap carries you (see updClassSkills)
   P.kx = (P.kx || 0) * Math.pow(0.002, dt); P.kz = (P.kz || 0) * Math.pow(0.002, dt);
   P.x += (vx + P.kx) * dt; P.z += (vz + P.kz) * dt;
-  collide(P);
+  if (dashNow) { if (walkable(P.x, P.z)) { P.lx = P.x; P.lz = P.z; } if (P.dashT <= 0) dashLand(); } // a dash goes through walls
+  else { collide(P); unstick(P); }
   if (P.pend) { P.pend.t -= dt; if (P.pend.t <= 0) { const f = P.pend.fin; P.pend = null; resolveMelee(f); } }
   updSkills(dt);
   // aim
@@ -4274,7 +4300,7 @@ function useSkill(i) {
   } else if (s.id === 'dash') {
     const mv = Math.hypot(P.mx || 0, P.mz || 0) > 0.2;
     P.dashDir = mv ? Math.atan2(P.mx, P.mz) : P.face; P.face = P.dashDir;
-    P.dashT = 0.2; P.iframes = Math.max(P.iframes, 0.34); P.dashHit.clear();
+    P.dashT = 0.2; P.iframes = Math.max(P.iframes, 0.34); P.dashHit.clear(); P.lx = P.x; P.lz = P.z;
     burst(P.x, 0.6, P.z, 0x9a7aff, 14, 3, 0.16); sfx('dash');
   } else if (s.id === 'nova') {
     ringFx(P.x, P.z, 0.5, 5.0, 0.38, 0xff7a2a, 3.2); novaFx(P.x, P.z, 5.4, 0.55, 'fire', 0xff7a2a); spellLight(P.x, 1.2, P.z, 0xff8a3a, 9, 0.35);
@@ -4584,6 +4610,21 @@ function addSpring(x, z) {
     if (LV.waterMats) for (const m of LV.waterMats) if (m.emissive) m.emissive.multiplyScalar(0.3);
   } });
 }
+
+// Shadow Dash passes through walls (shortcuts are part of the fun) but always ends on floor: ending inside a wall, it
+// carries on to the floor just beyond (up to three paces); with no floor there (the dark outside the map) it comes
+// back to the last floor it crossed.
+function dashLand() {
+  const fits = (x, z) => walkable(x, z) && walkable(x + P.r * 0.9, z) && walkable(x - P.r * 0.9, z) && walkable(x, z + P.r * 0.9) && walkable(x, z - P.r * 0.9);
+  if (!fits(P.x, P.z)) {
+    const sx = Math.sin(P.dashDir), sz = Math.cos(P.dashDir); let ok = false;
+    for (let d = 0.2; d <= 3 && !ok; d += 0.2) if (fits(P.x + sx * d, P.z + sz * d)) { P.x += sx * d; P.z += sz * d; ok = true; }
+    for (let d = 0.2; d <= 7 && !ok; d += 0.2) if (fits(P.x - sx * d, P.z - sz * d)) { P.x -= sx * d; P.z -= sz * d; ok = true; }
+    if (!ok && P.lx !== undefined) { P.x = P.lx; P.z = P.lz; }
+  }
+  collide(P); unstick(P);
+}
+
 // ================= audio =================
 // Everything is synthesised: an effects bus and a music bus feed a gentle compressor.
 let AC = null, muted = false, lastHit = 0, sfxBus = null, musBus = null, noiseBuf = null;
@@ -7387,6 +7428,17 @@ window.addEventListener('pointermove', (ev) => {
   if (SET.cam !== 'top' && !isPaused() && started) lookBy(ev.movementX || 0, ev.movementY || 0);
 });
 canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+// Pinch with two fingers on the game world to zoom the camera in or out (remembered). Fingers on the stick or the
+// buttons do not count: those are their own elements, not the game world.
+const ZOOM_MIN = 0.6, ZOOM_MAX = 1.6, pinch = new Map(); let pinchD = 0, pinchZ = 1;
+const pinchDist = () => { const [a, b] = [...pinch.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+canvas.addEventListener('pointerdown', (ev) => { if (ev.pointerType !== 'touch') return; pinch.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); if (pinch.size === 2) { pinchD = pinchDist(); pinchZ = SET.zoom || 1; } });
+canvas.addEventListener('pointermove', (ev) => {
+  const q = pinch.get(ev.pointerId); if (!q) return; q.x = ev.clientX; q.y = ev.clientY;
+  if (pinch.size === 2 && pinchD > 20 && SET.cam === 'top') SET.zoom = clamp(pinchZ * pinchD / Math.max(20, pinchDist()), ZOOM_MIN, ZOOM_MAX); // fingers apart: closer
+});
+for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (ev) => { if (pinch.delete(ev.pointerId) && pinch.size < 2 && pinchD) { pinchD = 0; saveSettings(); } });
+canvas.addEventListener('wheel', (ev) => { if (SET.cam !== 'top' || isPaused()) return; ev.preventDefault(); SET.zoom = clamp((SET.zoom || 1) * Math.exp(ev.deltaY * 0.0012), ZOOM_MIN, ZOOM_MAX); saveSettings(); }, { passive: false });
 // iPhone Safari ignores user-scalable=no: stop pinch zoom, which would leave the whole game zoomed in.
 for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (ev) => ev.preventDefault());
 function setTouchMode(on) {
@@ -7539,7 +7591,7 @@ function simTick(dt) {
       const ti = tidx(P.x, P.z);
       if (flowT <= 0 || ti !== flowTile) { flowT = 0.35; flowTile = ti; computeFlow(); }
       for (let i = 0; i < enemies.length; i++) { const e = enemies[i]; if (!e.dead) coopUpdEnemy(e, gdt); }
-      if (!coopFollower()) { separate(); for (const e of enemies) if (!e.dead) collide(e); }
+      if (!coopFollower()) { separate(); for (const e of enemies) if (!e.dead) { collide(e); unstick(e); } }
       for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
       // anything past the fog is invisible anyway: skip drawing it (and its shadow passes)
       // and only foes close to the lantern throw shadows: the six-sided shadow pass costs per caster

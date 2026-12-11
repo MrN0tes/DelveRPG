@@ -214,6 +214,27 @@ function collide(o) {
   }
   return hit;
 }
+// Never inside a wall: the nearest floor square to a point (searching outward a few squares), and a check that puts
+// anything found inside rock back where it last stood on floor (a foe squeezed by a crowd, a hero after a dash).
+function nearestFloor(x, z, maxR = 5) {
+  const ci = Math.floor(x), cj = Math.floor(z);
+  for (let rr = 0; rr <= maxR; rr++) {
+    let best = null, bd = 1e9;
+    for (let j = cj - rr; j <= cj + rr; j++) for (let i = ci - rr; i <= ci + rr; i++) {
+      if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== rr || solid(i, j)) continue;
+      const d = (i + 0.5 - x) ** 2 + (j + 0.5 - z) ** 2; if (d < bd) { bd = d; best = { x: i + 0.5, z: j + 0.5 }; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+function unstick(o) {
+  if (walkable(o.x, o.z)) { o.lx = o.x; o.lz = o.z; return false; }
+  if (o.lx !== undefined && walkable(o.lx, o.lz)) { o.x = o.lx; o.z = o.lz; }
+  else { const f = nearestFloor(o.x, o.z); if (f) { o.x = f.x; o.z = f.z; o.lx = f.x; o.lz = f.z; } }
+  if (o.kx) o.kx = 0; if (o.kz) o.kz = 0;
+  return true;
+}
 function computeFlow() {
   const W = LV.w, H = LV.h;
   if (!flow || flow.length !== W * H) flow = new Int16Array(W * H);
@@ -383,8 +404,11 @@ function updEnemy(e, dt) {
   if (e.windCharge > 0) { e.windCharge -= dt; mx = mz = 0; faceP(); e.flashT = 0.05; if (e.windCharge <= 0) { e.charging = 0.55; e.cdir = Math.atan2(dx, dz); e.chargeHit = 0; } }
   // move
   e.kx *= Math.pow(0.0015, dt); e.kz *= Math.pow(0.0015, dt);
-  e.x += (mx + e.kx) * dt; e.z += (mz + e.kz) * dt;
-  if (collide(e) && e.charging > 0) { e.charging = 0; }
+  // in small steps, so a hard knock or a charge on a slow frame cannot carry a foe past the edge of a wall
+  const sx = (mx + e.kx) * dt, sz = (mz + e.kz) * dt, n = Math.min(8, Math.ceil(Math.max(Math.abs(sx), Math.abs(sz)) / 0.25)) || 1;
+  let hitWall = false;
+  for (let k = 0; k < n; k++) { e.x += sx / n; e.z += sz / n; if (collide(e)) hitWall = true; }
+  if (hitWall && e.charging > 0) { e.charging = 0; }
   enemyLook(e, dt, mx, mz);
 }
 // how a foe looks this frame, from how it moved (mx, mz): also used to draw a party host's foes (see coopFollow)

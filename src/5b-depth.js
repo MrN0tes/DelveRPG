@@ -27,7 +27,7 @@ function useSkill(i) {
   } else if (s.id === 'dash') {
     const mv = Math.hypot(P.mx || 0, P.mz || 0) > 0.2;
     P.dashDir = mv ? Math.atan2(P.mx, P.mz) : P.face; P.face = P.dashDir;
-    P.dashT = 0.2; P.iframes = Math.max(P.iframes, 0.34); P.dashHit.clear();
+    P.dashT = 0.2; P.iframes = Math.max(P.iframes, 0.34); P.dashHit.clear(); P.lx = P.x; P.lz = P.z;
     burst(P.x, 0.6, P.z, 0x9a7aff, 14, 3, 0.16); sfx('dash');
   } else if (s.id === 'nova') {
     ringFx(P.x, P.z, 0.5, 5.0, 0.38, 0xff7a2a, 3.2); novaFx(P.x, P.z, 5.4, 0.55, 'fire', 0xff7a2a); spellLight(P.x, 1.2, P.z, 0xff8a3a, 9, 0.35);
@@ -337,3 +337,18 @@ function addSpring(x, z) {
     if (LV.waterMats) for (const m of LV.waterMats) if (m.emissive) m.emissive.multiplyScalar(0.3);
   } });
 }
+
+// Shadow Dash passes through walls (shortcuts are part of the fun) but always ends on floor: ending inside a wall, it
+// carries on to the floor just beyond (up to three paces); with no floor there (the dark outside the map) it comes
+// back to the last floor it crossed.
+function dashLand() {
+  const fits = (x, z) => walkable(x, z) && walkable(x + P.r * 0.9, z) && walkable(x - P.r * 0.9, z) && walkable(x, z + P.r * 0.9) && walkable(x, z - P.r * 0.9);
+  if (!fits(P.x, P.z)) {
+    const sx = Math.sin(P.dashDir), sz = Math.cos(P.dashDir); let ok = false;
+    for (let d = 0.2; d <= 3 && !ok; d += 0.2) if (fits(P.x + sx * d, P.z + sz * d)) { P.x += sx * d; P.z += sz * d; ok = true; }
+    for (let d = 0.2; d <= 7 && !ok; d += 0.2) if (fits(P.x - sx * d, P.z - sz * d)) { P.x -= sx * d; P.z -= sz * d; ok = true; }
+    if (!ok && P.lx !== undefined) { P.x = P.lx; P.z = P.lz; }
+  }
+  collide(P); unstick(P);
+}
+

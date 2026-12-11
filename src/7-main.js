@@ -54,6 +54,17 @@ window.addEventListener('pointermove', (ev) => {
   if (SET.cam !== 'top' && !isPaused() && started) lookBy(ev.movementX || 0, ev.movementY || 0);
 });
 canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+// Pinch with two fingers on the game world to zoom the camera in or out (remembered). Fingers on the stick or the
+// buttons do not count: those are their own elements, not the game world.
+const ZOOM_MIN = 0.6, ZOOM_MAX = 1.6, pinch = new Map(); let pinchD = 0, pinchZ = 1;
+const pinchDist = () => { const [a, b] = [...pinch.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+canvas.addEventListener('pointerdown', (ev) => { if (ev.pointerType !== 'touch') return; pinch.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); if (pinch.size === 2) { pinchD = pinchDist(); pinchZ = SET.zoom || 1; } });
+canvas.addEventListener('pointermove', (ev) => {
+  const q = pinch.get(ev.pointerId); if (!q) return; q.x = ev.clientX; q.y = ev.clientY;
+  if (pinch.size === 2 && pinchD > 20 && SET.cam === 'top') SET.zoom = clamp(pinchZ * pinchD / Math.max(20, pinchDist()), ZOOM_MIN, ZOOM_MAX); // fingers apart: closer
+});
+for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (ev) => { if (pinch.delete(ev.pointerId) && pinch.size < 2 && pinchD) { pinchD = 0; saveSettings(); } });
+canvas.addEventListener('wheel', (ev) => { if (SET.cam !== 'top' || isPaused()) return; ev.preventDefault(); SET.zoom = clamp((SET.zoom || 1) * Math.exp(ev.deltaY * 0.0012), ZOOM_MIN, ZOOM_MAX); saveSettings(); }, { passive: false });
 // iPhone Safari ignores user-scalable=no: stop pinch zoom, which would leave the whole game zoomed in.
 for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (ev) => ev.preventDefault());
 function setTouchMode(on) {
@@ -206,7 +217,7 @@ function simTick(dt) {
       const ti = tidx(P.x, P.z);
       if (flowT <= 0 || ti !== flowTile) { flowT = 0.35; flowTile = ti; computeFlow(); }
       for (let i = 0; i < enemies.length; i++) { const e = enemies[i]; if (!e.dead) coopUpdEnemy(e, gdt); }
-      if (!coopFollower()) { separate(); for (const e of enemies) if (!e.dead) collide(e); }
+      if (!coopFollower()) { separate(); for (const e of enemies) if (!e.dead) { collide(e); unstick(e); } }
       for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
       // anything past the fog is invisible anyway: skip drawing it (and its shadow passes)
       // and only foes close to the lantern throw shadows: the six-sided shadow pass costs per caster

@@ -365,10 +365,11 @@ function placeCamera(dt, snap) {
   camera.position.sub(shakeOff); shakeOff.set(0, 0, 0);
   if (mode === 'top') {
     const k = snap ? 1 : 1 - Math.exp(-dt * 7);
-    camera.position.x = lerp(camera.position.x, vx + CAM_OFF.x * camZoom, k);
-    camera.position.y = lerp(camera.position.y, CAM_OFF.y * camZoom, k);
-    camera.position.z = lerp(camera.position.z, vz + CAM_OFF.z * camZoom, k);
-    camera.lookAt(camera.position.x - CAM_OFF.x * camZoom, 0.6, camera.position.z - CAM_OFF.z * camZoom);
+    const zk = camZoom * (SET.zoom || 1); // the screen's own fit, times the player's pinch zoom
+    camera.position.x = lerp(camera.position.x, vx + CAM_OFF.x * zk, k);
+    camera.position.y = lerp(camera.position.y, CAM_OFF.y * zk, k);
+    camera.position.z = lerp(camera.position.z, vz + CAM_OFF.z * zk, k);
+    camera.lookAt(camera.position.x - CAM_OFF.x * zk, 0.6, camera.position.z - CAM_OFF.z * zk);
     return;
   }
   if (lockT && lockT.mesh && !SPEC.peer) { // lock-on swings the view onto the target and keeps it framed
@@ -444,8 +445,8 @@ function updPlayer(dt) {
   if (wet && LV.lava && P.dodgeT <= 0 && !P.dead) { P.burnT = Math.max(P.burnT || 0, 0.6); P.burnD = Math.max(P.burnD || 0, ST.maxHp * 0.04); if (Math.random() < dt * 6) burst(P.x, 0.3, P.z, 0xff7a2a, 2, 2, 0.1); }
   const spd = 5.3 * (1 + ST.move / 100) * (P.chillT > 0 ? 0.6 : 1) * (wet ? 0.8 : 1);
   if (wet && il > 0.1 && Math.random() < dt * 8) burst(P.x + rand(-0.3, 0.3), 0.15, P.z + rand(-0.3, 0.3), 0xbfe8ff, 3, 2, 0.08);
-  let vx = ix * spd, vz = iz * spd;
-  if (P.dashT > 0) { P.dashT -= dt; vx = Math.sin(P.dashDir) * 30; vz = Math.cos(P.dashDir) * 30; dashHits(); }
+  let vx = ix * spd, vz = iz * spd, dashNow = false;
+  if (P.dashT > 0) { dashNow = true; P.dashT -= dt; vx = Math.sin(P.dashDir) * 30; vz = Math.cos(P.dashDir) * 30; dashHits(); }
   else if (P.dodgeT > 0) {
     P.dodgeT -= dt; vx = Math.sin(P.dodgeDir) * 15; vz = Math.cos(P.dodgeDir) * 15;
     if (P.dodgeT <= 0 && ST.powers.quake && LV.type === 'dungeon') { ringFx(P.x, P.z, 0.4, 3.2, 0.3, 0xd8b07a, 2.2); burst(P.x, 0.3, P.z, 0xa08060, 14, 5, 0.18); shake(0.25); withElem('phys', () => hitAround(3.2, 0.9 * ST.skillM, 5)); sfx('boom'); }
@@ -454,7 +455,8 @@ function updPlayer(dt) {
   if (P.leapT > 0) { vx = vz = 0; } // the leap carries you (see updClassSkills)
   P.kx = (P.kx || 0) * Math.pow(0.002, dt); P.kz = (P.kz || 0) * Math.pow(0.002, dt);
   P.x += (vx + P.kx) * dt; P.z += (vz + P.kz) * dt;
-  collide(P);
+  if (dashNow) { if (walkable(P.x, P.z)) { P.lx = P.x; P.lz = P.z; } if (P.dashT <= 0) dashLand(); } // a dash goes through walls
+  else { collide(P); unstick(P); }
   if (P.pend) { P.pend.t -= dt; if (P.pend.t <= 0) { const f = P.pend.fin; P.pend = null; resolveMelee(f); } }
   updSkills(dt);
   // aim
