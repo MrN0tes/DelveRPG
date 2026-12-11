@@ -6533,6 +6533,7 @@ async function initFbOnline(cfg) {
     // If sign-in hangs for any other reason, say so instead of showing "Connecting…" forever.
     const user = await Promise.race([signIn, new Promise((_, no) => setTimeout(() => no(new Error('sign-in timed out')), 20000))]);
     Object.assign(FB, { uid: user.uid, F, D, Au, auth, fs: F.getFirestore(app), rtdb: cfg.databaseURL ? D.getDatabase(app) : null });
+    if (FB.rtdb) D.onValue(D.ref(FB.rtdb, '.info/serverTimeOffset'), (s) => { FB.skew = +s.val() || 0; }); // phone clocks drift: judge "last seen" by the server's
   } catch (err) { console.warn('Online play is off: Firebase could not start.', err); ONLINE.failed = true; serverDraw(); nameBox(); return; }
   try { const s = await FB.F.getDoc(FB.F.doc(FB.fs, 'players', FB.uid)); ONLINE.name = s.exists() ? String(s.data().name || '') : ''; ONLINE.names.set(FB.uid, ONLINE.name); } catch (err) { /* the name can be set again in the Online panel */ }
   Object.assign(ONLINE, { user: fbUser, room: FB.rtdb ? fbRoom() : null, me: FB.uid, ready: !!FB.rtdb });
@@ -6600,11 +6601,18 @@ function fbRoom() {
         },
         emit(ev, data) { return D.set(D.push(msgsRef), { by: FB.uid, data: data == null ? null : JSON.parse(JSON.stringify(data)), t: D.serverTimestamp() }); },
         async leave() { R.gone = true; clearInterval(R.timer); R.off.forEach((f) => f()); try { await D.onDisconnect(meRef).cancel(); await D.remove(meRef); } catch (err) { /* the database drops us when the tab goes */ } } };
-      const fire = (joined, left) => { if (R.ready && R.peersCb && !R.gone) R.peersCb({ peers: [...R.known.values()], joined, left }); };
+      // A player whose game has not checked in for ten minutes is gone (a phone that lost its connection for good):
+      // they are not listed, drawn or counted.
+      const fire = (joined, left) => { if (R.ready && R.peersCb && !R.gone) R.peersCb({ peers: [...R.known.values()].filter((p) => p.isMe || peerFresh(p.presence)), joined: joined.filter((p) => peerFresh(p.presence)), left }); };
       for (const [id, v] of Object.entries(cur)) R.known.set(id, mk(id, v));
       R.known.set(FB.uid, mk(FB.uid, {}));
       await D.onDisconnect(meRef).remove();
       await D.set(meRef, { uid: FB.uid, t: D.serverTimestamp() });
+      // "Remove me when I disconnect" is used up when it fires, and the game keeps writing its place after reconnecting
+      // (a phone back from the background), so arm it again every time the connection comes back. Without this, a
+      // player who lost their connection once stayed on the server for ever after they closed the game.
+      R.off.push(D.onValue(D.ref(db, '.info/connected'), (s) => { if (s.val() === true && !R.gone) D.onDisconnect(meRef).remove().catch(() => {}); }));
+      for (const [id, v] of Object.entries(cur)) if (id !== FB.uid && !peerFresh(v)) D.remove(D.ref(db, `${base}/peers/${id}`)).catch(() => {}); // tidy up ghosts left before this fix
       R.off.push(D.onChildAdded(peersRef, (s) => { const p = R.known.get(s.key); if (p) { p.presence = s.val() || {}; return; } const n = mk(s.key, s.val()); R.known.set(s.key, n); fire([n], []); }));
       R.off.push(D.onChildChanged(peersRef, (s) => { const p = R.known.get(s.key); if (p) p.presence = s.val() || {}; }));
       R.off.push(D.onChildRemoved(peersRef, (s) => { const p = R.known.get(s.key); if (!p || s.key === FB.uid) return; R.known.delete(s.key); fire([], [p]); }));
@@ -6851,7 +6859,8 @@ function afkCheck() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) afkCheck(); }); // straight away on coming back
 // A player whose game stopped answering more than ten minutes ago (a phone that went to sleep) does not count
 // toward a server's places.
-const livePeers = (v) => Object.values(v || {}).filter((q) => !(q && typeof q.t === 'number' && Date.now() - q.t > STALE_MS)).length;
+const peerFresh = (q) => !(q && typeof q.t === 'number' && Date.now() + (FB.skew || 0) - q.t > STALE_MS);
+const livePeers = (v) => Object.values(v || {}).filter(peerFresh).length;
 function onlineTick(dt) { afkCheck(); updSpectate(dt); serverOutgrown(dt); if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
 // levelled past your server's band: once back in town you leave it and return to the main menu to pick the next one
 // Outgrowing your server's levels moves you to the one that fits, but only once you are standing in town with the

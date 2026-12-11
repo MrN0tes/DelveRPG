@@ -341,8 +341,12 @@ body.cb .lbl.drop[data-r]::before{content:attr(data-r) " · ";opacity:.8}
 /* interface size */
 #hud,#hint,#toasts,#banner{zoom:var(--ui,1)}
 /* menus and overlays: the PC layout, scaled to fit the screen (see fitUI) */
-#panel .card{zoom:var(--zz,1);width:min(var(--cardMax,1020px),calc(var(--availW,100vw) / var(--zz,1)));max-height:calc(var(--availH,100vh) / var(--zz,1))}
-.over .over-in{zoom:var(--zz,1);width:min(760px,calc(var(--availW,100vw) / var(--zz,1)))}
+/* The card fills the space inside #panel's notch-safe padding (percentages are never zoomed, in any engine) and is
+   capped by --cardMax (plain pixels, which every engine zooms the same way). No calc() with zoom: iPhone Safari's
+   engine and Chrome disagree about those, and on iPhone the menus ran off the right edge. */
+#panel{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#panel .card{zoom:var(--zz,1);width:100%;max-width:var(--cardMax,1020px);max-height:100%;box-sizing:border-box;min-width:0}
+.over .over-in{zoom:var(--zz,1);width:100%;max-width:760px;box-sizing:border-box}
 /* reduced motion */
 body.calm *,body.calm *::before,body.calm *::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
 /* phones held sideways: tighten the touch cluster so it clears the HUD */
