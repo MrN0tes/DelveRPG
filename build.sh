@@ -17,5 +17,5 @@ else { window.bootProgress(0.35, 'Waking the village'); window.hearthdeep = wind
 JS
 }
 PRE='<link rel="modulepreload" href="vendor/three.module.js"><link rel="modulepreload" href="vendor/three.core.js"><meta name="theme-color" content="#15131b">'
-{ echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">'"$PRE"; cat src/head.html; echo '</head><body>'; cat src/body.html; echo '<script src="game.js"></script>'; loader "'./vendor/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js'"; echo '</body></html>'; } > game.html
+{ echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">'"$PRE"; cat src/head.html; echo '</head><body>'; cat src/body.html; echo '<script src="game.js"></script>'; loader "'./vendor/three.module.js'"; echo '</body></html>'; } > game.html
 node --check game.js 2>/dev/null && echo "built: game.js, game.html" || echo "built (node not found, syntax unchecked)"

@@ -1,0 +1,5 @@
+Firebase JavaScript SDK 13.4.0 (firebase-app, -auth, -firestore, -database).
+Copyright Google LLC. Licensed under the Apache License, Version 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
+Copied unchanged from the npm package "firebase" by tools/vendor-libs.mjs, except that the modules import each
+other by relative path instead of by CDN address.

@@ -1,9 +1,10 @@
 {
   "name": "delve-rpg",
   "private": true,
-  "description": "Delve RPG: web build plus the Capacitor iOS app",
+  "description": "Delve RPG: the Capacitor iOS app",
   "scripts": {
     "build": "bash build.sh",
+    "vendor": "node tools/vendor-libs.mjs",
     "ios:web": "bash build.sh && node tools/copy-web.mjs",
     "ios:sync": "npm run ios:web && npx cap sync ios",
     "ios:open": "npx cap open ios",
@@ -14,6 +15,10 @@
     "@capacitor/ios": "^9.1.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.1.1"
+    "@capacitor/cli": "^9.1.1",
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/im-fell-english-sc": "^5.3.1",
+    "@fontsource/spline-sans-mono": "^5.3.1",
+    "firebase": "^13.4.0"
   }
 }

@@ -4,9 +4,8 @@
      firebase/*.rules guard the data. Remove it and the game is single-player. Run ./build.sh after changing it. -->
 <meta name="delve-firebase" content='{"apiKey":"AIzaSyBx76oO367BIUH7r1kr7JTM7uXdO4dt6tQ","authDomain":"delverpg.firebaseapp.com","databaseURL":"https://delverpg-default-rtdb.firebaseio.com","projectId":"delverpg","storageBucket":"delverpg.firebasestorage.app","messagingSenderId":"266665789210","appId":"1:266665789210:web:1939b308f11ec62a250ea3"}'>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"%3E%3Crect width="512" height="512" rx="96" fill="%2315131b"/%3E%3Cpath d="M128 410V236a128 128 0 0 1 256 0v174" fill="%230b0a0f" stroke="%23d6a24a" stroke-width="26" stroke-linejoin="round"/%3E%3Cpath d="M92 410h328" stroke="%238a6a3a" stroke-width="30" stroke-linecap="round"/%3E%3Cpath d="M256 372c-46 0-72-30-72-66 0-40 34-58 42-100 28 22 30 50 26 70 14-8 24-26 22-48 34 26 54 52 54 80 0 38-28 64-72 64z" fill="%23f19a33"/%3E%3Cpath d="M256 372c-22 0-36-14-36-34 0-20 16-30 22-50 14 12 16 26 14 36 8-4 14-12 14-24 16 14 22 26 22 40 0 20-14 32-36 32z" fill="%23ffe08a"/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=IM+Fell+English+SC&family=Spline+Sans+Mono:wght@400;600&display=swap">
+<!-- Fonts ship inside the app (vendor/fonts, SIL Open Font License; see tools/vendor-libs.mjs) -->
+<style>@font-face{font-family:'Alegreya Sans';font-style:normal;font-weight:400;font-display:swap;src:url(vendor/fonts/alegreya-sans-400.woff2) format('woff2')}@font-face{font-family:'Alegreya Sans';font-style:normal;font-weight:500;font-display:swap;src:url(vendor/fonts/alegreya-sans-500.woff2) format('woff2')}@font-face{font-family:'Alegreya Sans';font-style:normal;font-weight:700;font-display:swap;src:url(vendor/fonts/alegreya-sans-700.woff2) format('woff2')}@font-face{font-family:'Alegreya Sans';font-style:normal;font-weight:800;font-display:swap;src:url(vendor/fonts/alegreya-sans-800.woff2) format('woff2')}@font-face{font-family:'IM Fell English SC';font-style:normal;font-weight:400;font-display:swap;src:url(vendor/fonts/im-fell-english-sc-400.woff2) format('woff2')}@font-face{font-family:'Spline Sans Mono';font-style:normal;font-weight:400;font-display:swap;src:url(vendor/fonts/spline-sans-mono-400.woff2) format('woff2')}@font-face{font-family:'Spline Sans Mono';font-style:normal;font-weight:600;font-display:swap;src:url(vendor/fonts/spline-sans-mono-600.woff2) format('woff2')}</style>
 <style>
 /* Layout: full-bleed WebGL stage, HUD pinned to the four corners, ledger-like panels laid over the world.
    One committed look: lantern light on dark ink, brass for anything you can act on. */
@@ -459,6 +458,7 @@ body.online .online-only{display:inline-flex}
 .board{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .board li{display:flex;align-items:center;gap:12px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:var(--ink-2)}
 .board li.me{border-color:var(--brass-2)}
+.board li .who{flex:1 1 auto}.pl-acts{display:flex;gap:6px;flex:0 0 auto}.del-data{margin-top:8px;justify-self:start;color:var(--muted)}.pl-h{margin:16px 0 8px;font:600 12px var(--f-body);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
 .board .rk{font:600 14px var(--f-mono);color:var(--muted);min-width:2ch;text-align:right}
 .board .who{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
 .board .who small{color:var(--muted);font-size:12px}
@@ -571,7 +571,7 @@ body.online .online-only{display:inline-flex}
 <pre id="perf" hidden></pre>
 <script src="game.js"></script>
 <script type="module">
-const sources = ['./vendor/three.module.js', 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js'];
+const sources = ['./vendor/three.module.js'];
 let T = null;
 for (const u of sources) { try { T = await import(u); break; } catch (err) { console.warn('three.js failed to load from', u); } }
 if (!T) { window.bootFail('The 3D engine could not load. Close the game and open it again.'); }

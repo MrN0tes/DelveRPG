@@ -9,7 +9,7 @@ const ONLINE = { ready: false, user: null, room: null, me: null, party: null, co
 const PARTY_RE = /^[a-z0-9]{5}$/;
 
 const FB = { uid: null, F: null, D: null, fs: null, rtdb: null };
-const FB_SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
+const FB_SDK = './vendor/firebase/'; // shipped inside the app (tools/vendor-libs.mjs), nothing is downloaded
 const fbConfig = () => { if (window.DELVE_OFFLINE) return null; const m = document.querySelector('meta[name="delve-firebase"]'); try { const c = JSON.parse((m && m.content) || 'null'); return c && c.apiKey && c.projectId ? c : null; } catch (err) { return null; } };
 async function initFbOnline(cfg) {
   try {
@@ -21,7 +21,7 @@ async function initFbOnline(cfg) {
     const signIn = (async () => auth.currentUser || (await new Promise((ok) => { const off = Au.onAuthStateChanged(auth, (u) => { off(); ok(u); }); })) || (await Au.signInAnonymously(auth)).user)();
     // If sign-in hangs for any other reason, say so instead of showing "Connecting…" forever.
     const user = await Promise.race([signIn, new Promise((_, no) => setTimeout(() => no(new Error('sign-in timed out')), 20000))]);
-    Object.assign(FB, { uid: user.uid, F, D, fs: F.getFirestore(app), rtdb: cfg.databaseURL ? D.getDatabase(app) : null });
+    Object.assign(FB, { uid: user.uid, F, D, Au, auth, fs: F.getFirestore(app), rtdb: cfg.databaseURL ? D.getDatabase(app) : null });
   } catch (err) { console.warn('Online play is off: Firebase could not start.', err); ONLINE.failed = true; serverDraw(); nameBox(); return; }
   try { const s = await FB.F.getDoc(FB.F.doc(FB.fs, 'players', FB.uid)); ONLINE.name = s.exists() ? String(s.data().name || '') : ''; ONLINE.names.set(FB.uid, ONLINE.name); } catch (err) { /* the name can be set again in the Online panel */ }
   Object.assign(ONLINE, { user: fbUser, room: FB.rtdb ? fbRoom() : null, me: FB.uid, ready: !!FB.rtdb });
@@ -31,9 +31,35 @@ async function initFbOnline(cfg) {
   nameBox();
 }
 const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} _.'-]{0,14}[\p{L}\p{N}]$/u;
+// --- keeping names clean (App Store rule 1.2: players see each other's names) ---
+// Words no name may contain (anywhere) or be (as a whole word), stored rot13 so the source does not spell them out.
+// Names are compared lower-cased, without accents, with look-alike digits read as letters and repeats squeezed.
+const rot13 = (s) => s.replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 97 + 13) % 26) + 97));
+const squeeze = (s) => s.replace(/(.)\1+/g, '$1');
+const BAN_IN = 'shpx shx spx fuvg ovgpu phag chffl juber fyhg onfgneq nffubyr avttre avttn snttbg ergneq cravf intvan cbea anmv uvgyre xvxr puvax jrgonpx genaal gjng jnax wvmm zbyrfg crqbcuvyr cnrqb pbpxfhpx zbgures qvyqb ubeal qvpx obbo encvfg xvyylbhefrys'.split(' ').map((w) => squeeze(rot13(w)));
+const BAN_WORD = new Set('snt encr encrq phz frk frkl gvgf nany ahqr anxrq xlf xxx urvy fcvp qlxr pbpx nff crqb ubr gubg pbba tbbx wnc abapr cevpx cvff penc'.split(' ').map((w) => squeeze(rot13(w))));
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', 9: 'g', '@': 'a', $: 's', '!': 'i', '|': 'l' };
+function nameBanned(n) {
+  const low = String(n || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[0-9@$!|]/g, (c) => LEET[c] || c);
+  const words = low.split(/[^a-z]+/).filter(Boolean).map(squeeze), all = squeeze(low.replace(/[^a-z]/g, ''));
+  return BAN_IN.some((w) => all.includes(w)) || words.some((w) => BAN_WORD.has(w)) || BAN_WORD.has(all);
+}
+const cleanName = (n) => (typeof n === 'string' && NAME_RE.test(n) && !nameBanned(n) ? n : ''); // what may be shown
+// Blocking: a blocked player is never drawn, named or heard from (invites included). Kept on this device.
+const blocked = () => (SET.blocked && typeof SET.blocked === 'object' ? SET.blocked : (SET.blocked = {}));
+const isBlocked = (id) => !!id && Object.prototype.hasOwnProperty.call(blocked(), id);
+function blockPlayer(id, nm) { if (!id || id === ONLINE.me) return; blocked()[id] = String(nm || 'A delver').slice(0, 16); saveSettings(); const A = ONLINE.avatars.get(id); if (A) { dropAvatar(A); ONLINE.avatars.delete(id); } }
+function unblockPlayer(id) { delete blocked()[id]; saveSettings(); }
+async function reportPlayer(id, nm) { // a report reaches the moderation queue (Firestore reports/), and blocks them for you
+  if (!id || id === ONLINE.me) return;
+  try { await FB.F.addDoc(FB.F.collection(FB.fs, 'reports'), { by: FB.uid, who: String(id), name: String(nm || '').slice(0, 16), at: FB.F.serverTimestamp() }); }
+  catch (err) { toast('The report could not be sent. Try again in a moment.', 'var(--bad)'); return; }
+  blockPlayer(id, nm); toast('Thanks. The player was reported and blocked.', 'var(--ok)');
+}
 async function fbRename(name) {
   name = String(name || '').trim().replace(/\s+/g, ' ');
   if (!NAME_RE.test(name)) { const e = new Error('bad name'); e.status = 422; throw e; }
+  if (nameBanned(name)) { const e = new Error('banned name'); e.status = 451; throw e; }
   await FB.F.setDoc(FB.F.doc(FB.fs, 'players', FB.uid), { name });
   ONLINE.name = name; ONLINE.names.set(FB.uid, name); return name;
 }
@@ -41,7 +67,7 @@ const fbUser = {
   async id() { return FB.uid; },
   async profiles(ids) {
     const miss = ids.filter((i) => i && !ONLINE.names.has(i));
-    await Promise.all(miss.map(async (i) => { try { const s = await FB.F.getDoc(FB.F.doc(FB.fs, 'players', i)); ONLINE.names.set(i, s.exists() ? String(s.data().name || '') : ''); } catch (err) { /* stays blank */ } }));
+    await Promise.all(miss.map(async (i) => { try { const s = await FB.F.getDoc(FB.F.doc(FB.fs, 'players', i)); ONLINE.names.set(i, s.exists() ? cleanName(String(s.data().name || '')) : ''); } catch (err) { /* stays blank */ } }));
     const out = {}; for (const i of ids) out[i] = { name: ONLINE.names.get(i) || '' }; return out;
   },
 };
@@ -149,7 +175,7 @@ async function partyLeave(quiet) {
   if (R) { try { await R.leave(); } catch (err) { /* already gone */ } if (!quiet) toast('You are playing solo.', 'var(--muted)'); }
   hideInvite();
 }
-async function partyNote(p, what) { const nm = await names([p.by || (p.presence && p.presence.uid)]); toast(`${nm[p.by] || nm[p.presence && p.presence.uid] || 'A delver'} ${what}.`, '#9fd8ff'); }
+async function partyNote(p, what) { if (isBlocked(p.by || (p.presence && p.presence.uid))) return; const nm = await names([p.by || (p.presence && p.presence.uid)]); toast(`${nm[p.by] || nm[p.presence && p.presence.uid] || 'A delver'} ${what}.`, '#9fd8ff'); }
 function partyPresence(force) {
   const R = ONLINE.party; if (!R) return;
   const now = performance.now(); if (!force && now - ONLINE.sentT < 150) return; ONLINE.sentT = now;
@@ -161,10 +187,11 @@ function updParty(dt) {
   const sc = partyScene(), seen = new Set();
   for (const p of ONLINE.peers) {
     const q = p.presence || {}; if (!q.sc || q.sc !== sc || q.spec || typeof q.x !== 'number' || typeof q.z !== 'number') continue; // watchers are not drawn
+    if (isBlocked(p.by || q.uid)) continue; // nor anyone you blocked
     seen.add(p.peer);
     let A = ONLINE.avatars.get(p.peer);
     if (!A || A.lv !== LV) { if (A) dropAvatar(A); A = makeAvatar(CLASSES[q.cls] ? q.cls : 'warrior', 'Party member'); A.lv = LV; A.x = q.x; A.z = q.z; A.peer = p.peer; ONLINE.avatars.set(p.peer, A); nameAvatar(A, p); }
-    if (A.nm !== q.nm && typeof q.nm === 'string' && NAME_RE.test(q.nm)) { A.nm = q.nm; ONLINE.names.set(p.peer, q.nm); if (A.label) A.label.el.textContent = q.nm; }
+    if (A.nm !== q.nm && cleanName(q.nm)) { A.nm = q.nm; ONLINE.names.set(p.peer, q.nm); if (A.label) A.label.el.textContent = q.nm; }
     avatarSample(A, clamp(q.x, 0, 200), clamp(q.z, 0, 200)); moveAvatar(A, dt);
   }
   for (const [k, A] of ONLINE.avatars) if (!seen.has(k)) { dropAvatar(A); ONLINE.avatars.delete(k); }
@@ -175,7 +202,7 @@ async function nameAvatar(A, p) { const id = p.by || (p.presence && p.presence.u
 const newCoopDelve = () => ({ id: Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4), seed: (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0 });
 const DV_ID = /^[a-z0-9]{4,16}$/;
 const peerWps = (q) => (Array.isArray(q.wp) ? q.wp : q.wp && typeof q.wp === 'object' ? Object.values(q.wp) : []).map(Number);
-const peerName = (p) => { const q = p.presence || {}; return (typeof q.nm === 'string' && NAME_RE.test(q.nm) ? q.nm : '') || ONLINE.names.get(p.by) || 'A delver'; };
+const peerName = (p) => { const q = p.presence || {}; return cleanName(q.nm) || ONLINE.names.get(p.by) || 'A delver'; };
 // who can come: anyone in town for the Pit; for a depth, those who have reached it; for a Rift Trial, those who have unlocked its tier
 function delveMates(d) { const t = Panel.dvRun ? Panel.dvRun.t : 0; return ONLINE.peers.filter((p) => { const q = p.presence || {}; return q.sc === 'town' && (d === 'pit' || (d === 'rift' ? (+q.rt || 1) >= t : peerWps(q).includes(d))); }); }
 function delveInvite(uid, d, cd) {
@@ -215,7 +242,7 @@ function partyGo(code) {
   R.emit('party', { k: 'go', code }).catch((err) => toast(err && err.code === 'not_permitted' ? 'Only people who can use this page can call a rift.' : 'The call did not go through.', 'var(--bad)'));
 }
 async function partyMsg(m) {
-  const d = m && m.data; if (!d || typeof d !== 'object' || m.isMe) return;
+  const d = m && m.data; if (!d || typeof d !== 'object' || m.isMe || isBlocked(m.by)) return;
   const nm = await names([m.by]), who = nm[m.by] || 'A delver';
   if (d.k === 'go') { const c = parseRiftCode(d.code); if (!c) return; ONLINE.invite = { code: c.code, who }; showInvite(); }
   else if (d.k === 'dv' && d.to === ONLINE.me) {
@@ -326,7 +353,24 @@ function nameBox() { // drawn into the in-game menu (#mNameBox)
   if (!ONLINE.ready) { el.innerHTML = `<div class="nm-h">Your name</div><p class="hint">${ONLINE.failed ? 'The servers could not be reached, so names are off for now.' : 'Connecting…'}</p>`; return; }
   el.innerHTML = `<label class="nm-h" for="mName">Your name</label>
     <div class="nm-row"><input id="mName" class="txt-in" maxlength="16" value="${esc(ONLINE.typed || ONLINE.name)}" placeholder="2 to 16 letters" autocomplete="off" spellcheck="false"><button class="btn ghost" type="button" id="mNameSave">Save</button></div>
-    <p class="hint" id="mNameMsg" role="status">${ONLINE.msg ? esc(ONLINE.msg) : ONLINE.name ? '' : 'Pick a name so other players know who you are.'}</p>`;
+    <p class="hint" id="mNameMsg" role="status">${ONLINE.msg ? esc(ONLINE.msg) : ONLINE.name ? '' : 'Pick a name so other players know who you are.'}</p>
+    <button class="btn ghost sm del-data" type="button" id="mDelData">${ONLINE.delAsk ? 'Tap again to delete for good' : 'Delete my online data'}</button>`;
+}
+// --- deleting your online data (App Store rule 5.1.1): your name, your place on a server, and the anonymous account
+// itself. Your heroes are saved only on this device (erase a slot from the title screen to remove one). Afterwards
+// the game signs in again with a brand-new, empty account, so online play keeps working. ---
+async function deleteMyData() {
+  if (!ONLINE.ready || !FB.auth) return;
+  await partyLeave(true);
+  let ok = true;
+  try { await FB.F.deleteDoc(FB.F.doc(FB.fs, 'players', FB.uid)); } catch (err) { ok = false; }
+  try { if (FB.auth.currentUser) await FB.Au.deleteUser(FB.auth.currentUser); } catch (err) { try { await FB.Au.signOut(FB.auth); } catch (e2) { /* already gone */ } }
+  ONLINE.names.clear(); ONLINE.name = ''; ONLINE.typed = '';
+  try { const u = (await FB.Au.signInAnonymously(FB.auth)).user; FB.uid = u.uid; ONLINE.me = u.uid; }
+  catch (err) { ONLINE.ready = false; ONLINE.failed = true; document.body.classList.remove('online'); }
+  ONLINE.msg = ok ? 'Your online data was deleted.' : 'Some data could not be deleted. Check your connection and try again.';
+  toast(ONLINE.msg, ok ? 'var(--ok)' : 'var(--bad)');
+  nameBox();
 }
 async function nameSave() {
   const inp = $('#mName'); if (!inp) return;
@@ -334,11 +378,17 @@ async function nameSave() {
   if (ONLINE.typed === ONLINE.name) { ONLINE.typed = ''; nameBox(); return; }
   const b = $('#mNameSave'); if (b) b.disabled = true;
   try { const n = await fbRename(ONLINE.typed); ONLINE.typed = ''; partyPresence(true); toast('Other players will see you as ' + n + '.', 'var(--ok)'); }
-  catch (err) { ONLINE.msg = err.status === 422 ? 'That name cannot be used. Try 2 to 16 letters or numbers.' : 'The server could not be reached. Try again in a moment.'; }
+  catch (err) { ONLINE.msg = err.status === 451 ? 'That name is not allowed. Please pick another.' : err.status === 422 ? 'That name cannot be used. Try 2 to 16 letters or numbers.' : 'The server could not be reached. Try again in a moment.'; }
   nameBox();
   if (Panel.kind === 'online') renderPanel();
 }
-document.addEventListener('click', (ev) => { if (ev.target && ev.target.id === 'mNameSave') nameSave(); });
+document.addEventListener('click', (ev) => {
+  if (ev.target && ev.target.id === 'mNameSave') nameSave();
+  if (ev.target && ev.target.id === 'mDelData') { // two taps: a second within four seconds deletes
+    if (!ONLINE.delAsk) { ONLINE.delAsk = true; nameBox(); setTimeout(() => { if (ONLINE.delAsk) { ONLINE.delAsk = false; nameBox(); } }, 4000); return; }
+    ONLINE.delAsk = false; ev.target.disabled = true; ev.target.textContent = 'Deleting…'; deleteMyData();
+  }
+});
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target && ev.target.id === 'mName') { ev.preventDefault(); nameSave(); } });
 document.addEventListener('input', (ev) => { if (ev.target && ev.target.id === 'mName') ONLINE.typed = ev.target.value; });
 // --- the Online panel: the server and who is on it ---
@@ -348,7 +398,8 @@ async function onlineHtml() {
   if (!P2) return `<p class="hint" style="margin:0 0 12px">You are not on a server. Join one of the three servers (up to ${SERVER_MAX} players each) to see other players in the village and fight the same monsters together in rifts.</p>
     <div class="acts"><button class="btn" type="button" data-act="srvPick">Choose a server</button></div>`;
   const ids = ONLINE.peers.map((p) => p.by || (p.presence && p.presence.uid)); const nm = await names(ids);
-  const list = ONLINE.peers.map((p) => { const q = p.presence || {}, id = p.by || q.uid; return `<li><span class="who">${esc(nm[id] || 'A delver')}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')}${q.lvl ? ` · level ${+q.lvl}` : ''} · ${q.sc === 'town' ? 'in the village' : String(q.sc || '').startsWith('dv:') ? `delving, depth ${String(q.sc).split(':')[2]}` : String(q.sc || '').startsWith('rift') ? `in a rift, floor ${q.rift ? +q.rift.fl : '?'}${q.rift && q.rift.done ? ', sealed' : ''}` : 'delving'}</small></span>${typeof q.hp === 'number' ? `<b>${clamp(+q.hp, 0, 100)}%</b>` : ''}</li>`; }).join('');
+  const list = ONLINE.peers.filter((p) => !isBlocked(p.by || (p.presence && p.presence.uid))).map((p) => { const q = p.presence || {}, id = p.by || q.uid; return `<li><span class="who">${esc(nm[id] || 'A delver')}<small>${esc(CLASSES[q.cls] ? CLASSES[q.cls].n : '')}${q.lvl ? ` · level ${+q.lvl}` : ''} · ${q.sc === 'town' ? 'in the village' : String(q.sc || '').startsWith('dv:') ? `delving, depth ${String(q.sc).split(':')[2]}` : String(q.sc || '').startsWith('rift') ? `in a rift, floor ${q.rift ? +q.rift.fl : '?'}${q.rift && q.rift.done ? ', sealed' : ''}` : 'delving'}</small></span><span class="pl-acts"><button class="btn ghost sm" type="button" data-act="plReport" data-k="${esc(id)}" data-n="${esc(nm[id] || '')}">Report</button><button class="btn ghost sm" type="button" data-act="plBlock" data-k="${esc(id)}" data-n="${esc(nm[id] || '')}">Block</button></span></li>`; }).join('');
+  const bl = Object.entries(blocked()), blHtml = bl.length ? `<h3 class="pl-h">Blocked players</h3><ol class="board">${bl.map(([id, n]) => `<li><span class="who">${esc(cleanName(n) || 'A delver')}<small>You will not see or hear from them</small></span><span class="pl-acts"><button class="btn ghost sm" type="button" data-act="plUnblock" data-k="${esc(id)}">Unblock</button></span></li>`).join('')}</ol>` : '';
   // A rift the whole party can survive: its tier follows the lowest level present (and what the caller has
   // unlocked), on fresh floors nobody has seen.
   const low = Math.min(S.level, ...ONLINE.peers.map((p) => +(p.presence && p.presence.lvl) || 1));
@@ -356,7 +407,7 @@ async function onlineHtml() {
   if (!ONLINE.pick || ONLINE.pick.tier !== tier) { const keys = Object.keys(RIFT_MODS), mods = []; while (mods.length < (tier >= 10 ? 3 : tier >= 4 ? 2 : 1)) { const m = pick(keys); if (!mods.includes(m)) mods.push(m); } ONLINE.pick = { tier, code: riftCode(tier, mods, (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0) }; }
   const code = RUN && RUN.rift && RUN.rift.code ? RUN.rift.code : ONLINE.pick.code;
   return `<div class="purse-row"><span><b>${esc(serverName(ONLINE.code))}</b> (${ONLINE.peers.length + 1}/${SERVER_MAX})</span><span>${ONLINE.peers.length} other${ONLINE.peers.length === 1 ? '' : 's'} here</span></div>
-    <ol class="board">${list || '<li><span class="who">Nobody else is here yet<small>Other players appear here when they join this server</small></span></li>'}</ol>
+    <ol class="board">${list || '<li><span class="who">Nobody else is here yet<small>Other players appear here when they join this server</small></span></li>'}</ol>${blHtml}
     <p class="hint" style="margin:10px 0 0">The server rift is set for the lowest level here (level ${low}). Tier ${tier} is hard below about level ${tier * 6 + 4}.</p>
     <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-act="ptGo" data-k="${esc(code)}"${LV.type === 'town' ? '' : ' disabled'}>Call everyone into a tier ${parseRiftCode(code).tier} rift</button>${ONLINE.invite && ONLINE.invite.code ? `<button class="btn" type="button" data-act="ptAnswer">Answer ${esc(ONLINE.invite.who)}’s call</button>` : ''}<button class="btn ghost" type="button" data-act="srvPick">Change server</button></div>`;
 }
@@ -364,6 +415,9 @@ async function onlineHtml() {
 function onlineAct(d) {
   switch (d.act) {
     case 'srvPick': closePanel(); serverPick(); return true;
+    case 'plReport': { const k = d.k, n = d.n; if (Panel.confirmRep !== k) { Panel.confirmRep = k; toast(`Tap Report again to report ${cleanName(n) || 'this player'}.`, 'var(--muted)'); setTimeout(() => { if (Panel.confirmRep === k) Panel.confirmRep = null; }, 4000); return true; } Panel.confirmRep = null; reportPlayer(k, n).then(() => { if (Panel.kind === 'online') renderPanel(); }); return true; }
+    case 'plBlock': blockPlayer(d.k, d.n); toast(`${cleanName(d.n) || 'That player'} is blocked.`, 'var(--muted)'); renderPanel(); return true;
+    case 'plUnblock': unblockPlayer(d.k); renderPanel(); return true;
     case 'ptGo': { const c = parseRiftCode(d.k); if (c && LV.type === 'town') { partyGo(c.code); ONLINE.pick = null; closePanel(); startRift(0, c); } return true; }
     case 'ptAnswer': { const I = ONLINE.invite; ONLINE.invite = null; hideInvite(); const c = I && parseRiftCode(I.code); if (c && LV.type === 'town') { closePanel(); startRift(0, c); } return true; }
     default: return false;
