@@ -209,3 +209,58 @@ function applyWeather() {
   if (w === 'snow') setAmbient('frost');
   if (flashT > 0) { hemi.intensity += 6 * flashT; flashT -= 0.25; }
 }
+
+// ================= the way to the Delve =================
+// A new hero, until their first descent, sees a trail of glowing chevrons on the ground from wherever they stand,
+// along the village road, to the Delve at the south gate. No words: a pulse runs down the trail toward the gate.
+const GUIDE = { g: new THREE.Group(), arrows: [], t: 0, rebuildT: 0, px: 1e9, pz: 1e9, n: 0 };
+GUIDE.g.visible = false; scene.add(GUIDE.g);
+(() => {
+  const sh = new THREE.Shape(); // a chevron pointing along +Y (forward, once laid flat)
+  sh.moveTo(0, 0.34); sh.lineTo(0.42, -0.08); sh.lineTo(0.42, -0.3); sh.lineTo(0, 0.1); sh.lineTo(-0.42, -0.3); sh.lineTo(-0.42, -0.08); sh.closePath();
+  const geo = new THREE.ShapeGeometry(sh); geo.rotateX(-Math.PI / 2);
+  for (let i = 0; i < 40; i++) {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffc960, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    m.renderOrder = 3; m.visible = false; GUIDE.g.add(m); GUIDE.arrows.push(m);
+  }
+})();
+const GUIDE_GOAL = [22, 30]; // just short of the Delve (22, 31.4)
+const guideOn = () => started && LV && LV.type === 'town' && !(S.best > 0) && !P.dead;
+function guideRoute() { // from the hero to the gate, keeping to the road: the cross street (z 12-14) and the main road (x 20-24)
+  const pts = [[P.x, P.z]];
+  const onMain = P.x > 19.5 && P.x < 24.5 && P.z > 12;
+  if (!onMain) {
+    if (P.z < 15) { pts.push([clamp(P.x, 5, 39), 13]); pts.push([22, 13]); } // up by the shops: along the cross street first
+    else pts.push([22, clamp(P.z, 14, 29)]); // off to one side lower down: straight over to the main road
+  }
+  pts.push(GUIDE_GOAL);
+  return pts;
+}
+function guideBuild() {
+  const pts = guideRoute(), step = 1.15, skipNear = 1.1;
+  let n = 0, carry = 0, from = 0;
+  for (let s = 0; s < pts.length - 1 && n < GUIDE.arrows.length; s++) {
+    const [ax, az] = pts[s], [bx, bz] = pts[s + 1], dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+    if (len < 0.01) continue;
+    for (let d = carry; d < len && n < GUIDE.arrows.length; d += step) {
+      const x = ax + dx / len * d, z = az + dz / len * d;
+      if (from + d < skipNear) continue; // not under the hero's feet
+      const m = GUIDE.arrows[n++];
+      m.position.set(x, 0.06, z); m.rotation.y = Math.atan2(-dx, -dz); m.userData.k = n; m.visible = true;
+    }
+    carry = (carry - len) % step; if (carry < 0) carry += step; from += len;
+  }
+  for (let i = n; i < GUIDE.arrows.length; i++) GUIDE.arrows[i].visible = false;
+  GUIDE.n = n;
+}
+function updGuide(dt) {
+  const on = guideOn();
+  if (GUIDE.g.visible !== on) { GUIDE.g.visible = on; GUIDE.px = 1e9; }
+  if (!on) return;
+  GUIDE.t += dt; GUIDE.rebuildT -= dt;
+  if (GUIDE.rebuildT <= 0 && Math.hypot(P.x - GUIDE.px, P.z - GUIDE.pz) > 0.4) { GUIDE.rebuildT = 0.2; GUIDE.px = P.x; GUIDE.pz = P.z; guideBuild(); }
+  for (let i = 0; i < GUIDE.n; i++) { // a soft glow, and a brighter pulse travelling toward the gate
+    const m = GUIDE.arrows[i], w = 0.5 + 0.5 * Math.sin(GUIDE.t * 4.5 - i * 0.7);
+    m.material.opacity = 0.35 + 0.6 * w * w; m.scale.setScalar(0.9 + 0.18 * w);
+  }
+}

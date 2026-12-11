@@ -222,6 +222,7 @@ function simTick(dt) {
     updProjs(gdt);
     updCorpses(gdt); updPet(gdt); updFxLife(gdt); updArena(gdt);
     if (LV.type === 'town') { updVillagers(gdt); updTimeOfDay(gdt); }
+    updGuide(dt); // the arrows to the Delve, for a hero who has never been down
     updWeather(dt);
     S.time = (S.time || 0) + dt;
     updInteract();

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Assembles the game from src/ into game.js + game.html (uses vendor/three.module.js).
-# Delve RPG is a phone and tablet app: tools/copy-web.mjs copies these into www/ for the iOS app (and the Wi-Fi
-# playtest). The website (index.html, hand-written) is only a landing page; _config.yml keeps the game off it.
+# Delve RPG is a phone and tablet app only (there is no website): tools/copy-web.mjs copies these into www/ for the
+# iOS app and the Wi-Fi playtest.
 set -e
 cd "$(dirname "$0")"
 { echo "// Built from src/ by build.sh — edit src/, not this file."; echo "// Portions Copyright (c) 2026 Jeremy Anderson. MIT License: see LICENSE.txt, shipped with the app."; echo "window.startHearthdeep = function (THREE) {"; cat src/1-data.js src/1b-meta.js src/2-render.js src/3-world.js src/3b-visuals.js src/4-entities.js src/4b-feel.js src/4c-juice.js src/4d-vfx.js src/5-game.js src/5b-depth.js src/5c-audio.js src/5d-class.js src/5e-town.js src/5f-modes.js src/6-ui.js src/6b-meta-ui.js src/6d-share.js src/5h-endgame.js src/6e-settings.js src/6f-online.js src/6g-coop.js src/7-main.js; echo "};"; } > game.js
