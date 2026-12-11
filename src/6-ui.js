@@ -229,12 +229,11 @@ function renderPanel() {
       break;
     }
     case 'trader': {
-      title = 'Copper Lantern'; sub = 'Desh buys anything and sells the basics';
-      tabs = [['buy', 'Supplies'], ['sell', 'Sell gear']];
-      if (p.tab === 'buy') {
+      title = 'Copper Lantern'; sub = 'Desh sells the basics. Sell your gear at Orla\'s Anvil';
+      { // supplies only: gear is sold at Orla's Anvil
         const goods = [['iron', 16, 'For forging, upgrades and portal scrolls'], ['herb', 10, 'For draughts'], ['essence', 45, 'For upgrades, rerolls and forging'], ['bone', 22, 'For home upgrades and rare forging'], ['dust', 18, 'For portal scrolls']];
         body = purseRow() + `<div class="goods">${goods.map(([k, b, d]) => { const pr = goodsPrice(b); return `<div class="row"><div><div class="t">${MATS[k].n}<small>have ${S.mats[k] || 0}</small></div><div class="d">${d}</div></div><div class="acts"><button class="btn" type="button" data-act="buyMat" data-k="${k}" data-n="1" data-p="${pr}"${S.gold < pr ? ' disabled' : ''}>${fmt(pr)}g</button><button class="btn ghost" type="button" data-act="buyMat" data-k="${k}" data-n="5" data-p="${pr * 5}"${S.gold < pr * 5 ? ' disabled' : ''}>×5</button></div></div>`; }).join('')}</div>`;
-      } else body = sellHtml(it);
+      }
       break;
     }
     case 'alch': {

@@ -9,7 +9,7 @@ const HINTS = {
   skill: { k: 'New skill', d: 'A new skill is ready on the action bar. Press its number key.', t: 'A new skill button has lit up by your thumb.' },
   stairs: { k: 'Going deeper', d: 'Stairs lead down; each depth is harder and richer. Read a Portal Scroll (T) to go home with your loot.', t: 'Stairs lead down. The scroll button opens a way home.' },
   boss: { k: 'Boss', d: 'Bosses warn before big attacks: red circles on the ground. Step out before they fill.', t: 'Bosses warn before big attacks: red circles on the ground. Step out before they fill.' },
-  home: { k: 'Back home', d: 'Sell spare loot at the Copper Lantern, craft at Home, and ask Elder Maren for work.', t: 'Sell spare loot at the Copper Lantern, craft at Home, and ask Elder Maren for work.' },
+  home: { k: 'Back home', d: 'Sell spare loot at Orla\'s Anvil, craft at Home, and ask Elder Maren for work.', t: 'Sell spare loot at Orla\'s Anvil, craft at Home, and ask Elder Maren for work.' },
   gem: { k: 'Gems', d: 'Gems go into sockets at your Home, on the Workshop tab.', t: 'Gems go into sockets at your Home, on the Workshop tab.' },
   set: { k: 'Set item', d: 'Set pieces (green) grant bonuses when you wear two or three of the same set.', t: 'Set pieces (green) grant bonuses when you wear two or three of the same set.' },
   rift: { k: 'Rifts', d: 'Rifts are three-floor trials with modifiers. Beat the clock for shards to spend at the caravan.', t: 'Rifts are three-floor trials with modifiers. Beat the clock for shards.' },
