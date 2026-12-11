@@ -259,7 +259,7 @@ function returnToTown(died) {
   const summary = !RUN ? '' : RUN.arena ? `Back from the Pit: ${RUN.arena.wave - (RUN.arena.exit ? 0 : 1)} waves won, ${fmt(RUN.gold)} gold.` : RUN.rift ? `Back from the rift${RUN.rift.done ? ` (sealed in ${fmtClock(riftTime())})` : ''} with ${RUN.gold} gold.` : `Back home from depth ${RUN.depth} with ${RUN.gold} gold and ${RUN.items} item${RUN.items === 1 ? '' : 's'}.`;
   const gl = S.home.garden;
   let grew = '';
-  if (gl) { addMat('herb', [0, 2, 4, 7][gl] + (S.decor && S.decor.flowers ? 2 : 0)); if (gl >= 2) addMat('essence', gl - 1); if (gl >= 3) addMat('spore', 2); grew = 'Your garden yielded fresh Bitterleaf.'; }
+  if (gl) { addMat('herb', [0, 2, 4, 7][gl]); if (gl >= 2) addMat('essence', gl - 1); if (gl >= 3) addMat('spore', 2); grew = 'Your garden yielded fresh Bitterleaf.'; }
   if (RUN) { // a line in the hall of records for every trip below
     S.records.push({ deep: RUN.depth, from: RUN.start, floors: RUN.floors, gold: RUN.gold, items: RUN.items, died: !!died, cls: S.cls, lvl: S.level, at: Date.now() });
     S.records.sort((a, b) => b.deep - a.deep || b.floors - a.floors); S.records.length = Math.min(S.records.length, 12);
@@ -610,6 +610,10 @@ function normalizeSave(s) {
   for (const k of ['tal', 'gems', 'stats', 'ach', 'bestiary', 'decor', 'hints']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
   if (!Array.isArray(s.records)) s.records = [];
   delete s.loadouts; // a feature that is gone
+  { // the yard upgrades are gone: anything built is paid back in full (the seasonal gourd lantern stays)
+    const YARD = { lanterns: { gold: 300, iron: 4 }, flowers: { gold: 220, herb: 6 }, banners: { gold: 450, chitin: 4 }, dummy: { gold: 600, iron: 8 }, fountain: { gold: 1800, shard: 6 }, statue: { gold: 4000, obsidian: 6, sigil: 1 } };
+    for (const [k, c] of Object.entries(YARD)) if (s.decor[k]) { delete s.decor[k]; for (const [m, v] of Object.entries(c)) { if (m === 'gold') s.gold = (s.gold || 0) + v; else { s.mats = s.mats || {}; s.mats[m] = (s.mats[m] || 0) + v; } } }
+  }
   if (!Array.isArray(s.learned)) s.learned = [];
   if (typeof s.para !== 'number' || !(s.para >= 0)) s.para = 0;
   if (typeof s.pxp !== 'number' || !(s.pxp >= 0)) s.pxp = 0;

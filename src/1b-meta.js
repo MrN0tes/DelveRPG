@@ -198,11 +198,6 @@ function applyMeta(s) {
   if (sc.ember >= 2) { s.burn += 25; s.burnM = 2; } if (sc.ember >= 3) s.skillM += 0.4;
   if (sc.warden >= 2) armM += 0.3; if (sc.warden >= 3) { hpM += 0.2; s.block += 10; }
   if (sc.wind >= 2) { s.move += 15; s.aspd += 15; } if (sc.wind >= 3) { s.crit += 10; s.critd += 40; }
-  // home decorations
-  const D = S.decor || {};
-  if (D.statue) dmgM += 0.03;
-  if (D.fountain) s.gold += 10;
-  if (D.banners) s.mf += 5;
   s.dmg *= dmgM; s.maxHp *= hpM; s.armor *= armM;
   s.cdr = Math.min(60, s.cdr); s.block = Math.min(40, s.block); s.evade = Math.min(40, s.evade);
   return s;

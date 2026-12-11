@@ -246,9 +246,8 @@ function renderPanel() {
     }
     case 'home': {
       title = 'Home'; sub = HOME.house.levels[S.home.house].n;
-      tabs = [['home', 'Upgrades'], ['decor', 'Yard'], ['craft', 'Workbench'], ['work', 'Workshop'], ['gems', 'Gems'], ['stash', 'Stash']];
+      tabs = [['home', 'Upgrades'], ['craft', 'Workbench'], ['work', 'Workshop'], ['gems', 'Gems'], ['stash', 'Stash']];
       if (p.tab === 'home') body = homeHtml();
-      else if (p.tab === 'decor') body = decorHtml();
       else if (p.tab === 'gems') body = gemsHtml();
       else if (p.tab === 'craft') body = craftHtml();
       else if (p.tab === 'work') body = workHtml(it);

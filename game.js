@@ -514,11 +514,6 @@ function applyMeta(s) {
   if (sc.ember >= 2) { s.burn += 25; s.burnM = 2; } if (sc.ember >= 3) s.skillM += 0.4;
   if (sc.warden >= 2) armM += 0.3; if (sc.warden >= 3) { hpM += 0.2; s.block += 10; }
   if (sc.wind >= 2) { s.move += 15; s.aspd += 15; } if (sc.wind >= 3) { s.crit += 10; s.critd += 40; }
-  // home decorations
-  const D = S.decor || {};
-  if (D.statue) dmgM += 0.03;
-  if (D.fountain) s.gold += 10;
-  if (D.banners) s.mf += 5;
   s.dmg *= dmgM; s.maxHp *= hpM; s.armor *= armM;
   s.cdr = Math.min(60, s.cdr); s.block = Math.min(40, s.block); s.evade = Math.min(40, s.evade);
   return s;
@@ -1864,7 +1859,6 @@ function buildHome(grp) {
     }
     if (S.home.garden === 3) { const gh = new THREE.Mesh(G.box, new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1 })); gh.scale.set(3.2, 2.2, rows * 0.9 + 0.6); gh.position.set(14.2, 1.1, 4.6 + (rows - 1) * 0.45); levelDisp.push(gh.material); grp.add(gh); }
   }
-  buildDecor(grp);
   if (S.home.trophy > 0) {
     const shown = S.slain.slice(-8);
     for (let k = 0; k < 8; k++) {
@@ -2914,7 +2908,6 @@ function healPlayer(n, quiet) {
   if (!quiet && P.hp - before >= 1) floatNum(P.x, 2, P.z, '+' + fmt(P.hp - before), 'heal');
 }
 function gainXP(x) {
-  if (S.decor && S.decor.dummy) x *= 1.05;
   x *= seasonXP() * XP_RATE;
   if (S.level >= LVL_CAP) { gainParagon(x); return; }
   S.xp += x;
@@ -3882,7 +3875,7 @@ function returnToTown(died) {
   const summary = !RUN ? '' : RUN.arena ? `Back from the Pit: ${RUN.arena.wave - (RUN.arena.exit ? 0 : 1)} waves won, ${fmt(RUN.gold)} gold.` : RUN.rift ? `Back from the rift${RUN.rift.done ? ` (sealed in ${fmtClock(riftTime())})` : ''} with ${RUN.gold} gold.` : `Back home from depth ${RUN.depth} with ${RUN.gold} gold and ${RUN.items} item${RUN.items === 1 ? '' : 's'}.`;
   const gl = S.home.garden;
   let grew = '';
-  if (gl) { addMat('herb', [0, 2, 4, 7][gl] + (S.decor && S.decor.flowers ? 2 : 0)); if (gl >= 2) addMat('essence', gl - 1); if (gl >= 3) addMat('spore', 2); grew = 'Your garden yielded fresh Bitterleaf.'; }
+  if (gl) { addMat('herb', [0, 2, 4, 7][gl]); if (gl >= 2) addMat('essence', gl - 1); if (gl >= 3) addMat('spore', 2); grew = 'Your garden yielded fresh Bitterleaf.'; }
   if (RUN) { // a line in the hall of records for every trip below
     S.records.push({ deep: RUN.depth, from: RUN.start, floors: RUN.floors, gold: RUN.gold, items: RUN.items, died: !!died, cls: S.cls, lvl: S.level, at: Date.now() });
     S.records.sort((a, b) => b.deep - a.deep || b.floors - a.floors); S.records.length = Math.min(S.records.length, 12);
@@ -4233,6 +4226,10 @@ function normalizeSave(s) {
   for (const k of ['tal', 'gems', 'stats', 'ach', 'bestiary', 'decor', 'hints']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
   if (!Array.isArray(s.records)) s.records = [];
   delete s.loadouts; // a feature that is gone
+  { // the yard upgrades are gone: anything built is paid back in full (the seasonal gourd lantern stays)
+    const YARD = { lanterns: { gold: 300, iron: 4 }, flowers: { gold: 220, herb: 6 }, banners: { gold: 450, chitin: 4 }, dummy: { gold: 600, iron: 8 }, fountain: { gold: 1800, shard: 6 }, statue: { gold: 4000, obsidian: 6, sigil: 1 } };
+    for (const [k, c] of Object.entries(YARD)) if (s.decor[k]) { delete s.decor[k]; for (const [m, v] of Object.entries(c)) { if (m === 'gold') s.gold = (s.gold || 0) + v; else { s.mats = s.mats || {}; s.mats[m] = (s.mats[m] || 0) + v; } } }
+  }
   if (!Array.isArray(s.learned)) s.learned = [];
   if (typeof s.para !== 'number' || !(s.para >= 0)) s.para = 0;
   if (typeof s.pxp !== 'number' || !(s.pxp >= 0)) s.pxp = 0;
@@ -5177,10 +5174,10 @@ function updTimeOfDay(dt) {
   if (!LV || LV.type !== 'town') return;
   if (inHome()) { updHome(); return; } // indoors: the fire, not the sky
   todT -= dt; if (todT <= 0) { todT = 0.25; applyTimeOfDay(); caravanSync(true); }
-  // after dark the lamp posts (and your lantern posts) get real lights, nearest first
+  // after dark the lamp posts get real lights, nearest first
   const lit = nightK > 0.25;
   if (lit) {
-    const spots = LAMPS.concat(S.decor && S.decor.lanterns ? [[3.1, 5.2], [3.1, 9.6]] : []);
+    const spots = LAMPS;
     const near = spots.map((s) => [s, (s[0] - P.x) ** 2 + (s[1] - P.z) ** 2]).sort((a, b) => a[1] - b[1]);
     torchPool.forEach((l, i) => {
       const s = i < Q.pool && near[i]; if (!s) { l.intensity = 0; return; }
@@ -5228,46 +5225,6 @@ function updVillagers(dt) {
     }
     v.mesh.position.set(v.x, spd ? Math.abs(Math.sin(v.u.uWalk.value)) * 0.04 : 0, v.z); v.mesh.rotation.y = v.face;
     v.u.uWalk.value += dt * 5.5 * (spd ? 1 : 0); v.u.uAmp.value = lerp(v.u.uAmp.value, spd ? 0.45 : 0, Math.min(1, dt * 6));
-  }
-}
-
-// ================= home decorations =================
-const DECOR = {
-  lanterns: { n: 'Lantern Posts', cost: { gold: 300, iron: 4 }, d: 'Iron lanterns by the house. They light the yard after dark.' },
-  flowers: { n: 'Flower Beds', cost: { gold: 220, herb: 6 }, d: 'Beds of colour along the front. The garden yields 2 more Bitterleaf each return.' },
-  banners: { n: 'House Banners', cost: { gold: 450, chitin: 4 }, d: 'Banners in your colours either side of the door. +5% magic find.' },
-  dummy: { n: 'Training Dummy', cost: { gold: 600, iron: 8 }, d: 'A straw opponent for idle afternoons. +5% experience.' },
-  fountain: { n: 'Stone Fountain', cost: { gold: 1800, shard: 6 }, d: 'A fountain in the green below the house. +10% gold found.' },
-  statue: { n: 'Hero Statue', cost: { gold: 4000, obsidian: 6, sigil: 1 }, d: 'You, in stone, looking braver than you felt. +3% damage.', need: () => S.bossKills >= 3, needT: 'Slay 3 bosses first' },
-};
-function buildDecor(grp) {
-  const D = S.decor || {}, W = worldMats(), C = clsOf();
-  if (D.lanterns) for (const [x, z] of [[3.1, 5.2], [3.1, 9.6]]) grp.add(mesh(G.cyl, W.iron, 0.1, 2.2, 0.1, x, 1.1, z), mesh(G.box, mat(0xffc878, 3.4), 0.22, 0.28, 0.22, x, 2.25, z), mesh(G.cone4, W.iron, 0.36, 0.18, 0.36, x, 2.5, z));
-  if (D.flowers) for (const x0 of [4.6, 9.4]) {
-    grp.add(mesh(G.box, W.soil, 2.2, 0.22, 0.6, x0 + 1.1, 0.11, 11.55));
-    for (let k = 0; k < 7; k++) grp.add(mesh(G.ico, mat(pick([0xff7aa0, 0xffd24a, 0xffffff, 0xa07aff, 0xff9a4a]), 1.2), 0.18, 0.18, 0.18, x0 + 0.2 + k * 0.3, 0.32, 11.55 + rand(-0.15, 0.15)));
-  }
-  if (D.banners) for (const x of [6.7, 9.3]) {
-    grp.add(mesh(G.cyl, W.iron, 0.06, 3, 0.06, x, 1.5, 11.5), mesh(G.box, W.iron, 0.8, 0.05, 0.05, x, 2.95, 11.5));
-    grp.add(mesh(G.box, new THREE.MeshStandardMaterial({ color: C.col, roughness: 0.9 }), 0.7, 1.3, 0.04, x, 2.25, 11.52), mesh(G.oct, mat(C.trim, 1.4), 0.22, 0.28, 0.05, x, 2.3, 11.56));
-  }
-  if (D.dummy) {
-    const x = 14.6, z = 17.2;
-    grp.add(mesh(G.cyl, W.timber, 0.12, 1.6, 0.12, x, 0.8, z), mesh(G.box, W.timber, 1.0, 0.1, 0.1, x, 1.25, z), mesh(G.sph, mat(0xd8c07a), 0.5, 0.62, 0.42, x, 1.2, z), mesh(G.sph, mat(0xd8c07a), 0.32, 0.34, 0.32, x, 1.72, z));
-    markSolid(x, z);
-  }
-  if (D.fountain) {
-    const x = 7, z = 18.6;
-    grp.add(mesh(G.cyl, W.stone, 2.6, 0.5, 2.6, x, 0.25, z), mesh(G.disc, W.water, 1.1, 1, 1.1, x, 0.47, z), mesh(G.cyl, W.stone, 0.4, 1.4, 0.4, x, 0.9, z), mesh(G.cyl, W.stone, 1.0, 0.16, 1.0, x, 1.6, z), mesh(G.disc, W.water, 0.42, 1, 0.42, x, 1.69, z));
-    for (const [i, j] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) markSolid(x + i + 0.5, z + j + 0.5);
-  }
-  if (D.statue) {
-    const x = 11.6, z = 18.6, st = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.8 });
-    grp.add(mesh(G.box, W.stone, 1.5, 0.9, 1.5, x, 0.45, z), mesh(G.box, W.stone, 1.7, 0.12, 1.7, x, 0.96, z));
-    grp.add(mesh(G.box, st, 0.26, 0.6, 0.3, x - 0.14, 1.32, z), mesh(G.box, st, 0.26, 0.6, 0.3, x + 0.14, 1.32, z), mesh(G.taper, st, 0.62, 0.6, 0.4, x, 1.92, z), mesh(G.sph, st, 0.38, 0.42, 0.38, x, 2.42, z));
-    const arm = mesh(G.box, st, 0.14, 0.7, 0.16, x + 0.38, 2.22, z); arm.rotation.z = -2.6; grp.add(arm);
-    const wp = mesh(G.box, st, 0.1, 1.2, 0.05, x + 0.62, 2.9, z); wp.rotation.z = -0.4; grp.add(wp);
-    markSolid(x, z);
   }
 }
 
@@ -5972,9 +5929,8 @@ function renderPanel() {
     }
     case 'home': {
       title = 'Home'; sub = HOME.house.levels[S.home.house].n;
-      tabs = [['home', 'Upgrades'], ['decor', 'Yard'], ['craft', 'Workbench'], ['work', 'Workshop'], ['gems', 'Gems'], ['stash', 'Stash']];
+      tabs = [['home', 'Upgrades'], ['craft', 'Workbench'], ['work', 'Workshop'], ['gems', 'Gems'], ['stash', 'Stash']];
       if (p.tab === 'home') body = homeHtml();
-      else if (p.tab === 'decor') body = decorHtml();
       else if (p.tab === 'gems') body = gemsHtml();
       else if (p.tab === 'craft') body = craftHtml();
       else if (p.tab === 'work') body = workHtml(it);
@@ -6324,15 +6280,6 @@ function gemsHtml() {
   return purseRow() + `<p class="hint" style="margin:0 0 12px">Gems drop from foes and chests. Set them into socketed gear at the Workshop; fuse three of a kind into the next cut here.</p><div class="rows">${rows}</div>`;
 }
 
-// ================= the yard =================
-function decorHtml() {
-  const D = S.decor;
-  return purseRow() + `<p class="hint" style="margin:0 0 12px">Dress up the yard. Every piece shows in the village, and most of them help a little.</p><div class="rows">${Object.entries(DECOR).map(([k, q]) => {
-    const has = D[k], locked = q.need && !q.need();
-    return `<div class="row${locked ? ' locked' : ''}"><div><div class="t">${q.n}${has ? '<small>built</small>' : locked ? `<small>${esc(q.needT)}</small>` : ''}</div><div class="d">${esc(q.d)}</div>${has ? '' : costChips(q.cost)}</div>${has ? '' : `<button class="btn" type="button" data-act="decor" data-k="${k}"${!locked && hasCost(q.cost) ? '' : ' disabled'}>Build</button>`}</div>`;
-  }).join('')}</div>`;
-}
-
 const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m`; };
 
 // ================= save slots =================
@@ -6354,11 +6301,6 @@ function metaAct(d, it) {
       S.tal[q.id] = tal(q.id) + 1; afterGear(); sfx('page'); break;
     }
     case 'respec': { const c = respecCost(); if (LV.type === 'town' && S.gold >= c) { S.gold -= c; S.tal = {}; afterGear(); toast('Your talents are yours to spend again.', 'var(--brass-2)'); sfx('shrine'); } break; }
-    case 'decor': {
-      const q = DECOR[d.k]; if (!q || S.decor[d.k] || (q.need && !q.need()) || !hasCost(q.cost)) break;
-      payCost(q.cost); S.decor[d.k] = 1; toast(`Built: ${q.n}`, 'var(--brass-2)', true); sfx('level');
-      const px = P.x, pz = P.z; loadTown(); P.x = px; P.z = pz; snapCamera(); ST = calcStats(); break;
-    }
     case 'socket': {
       if (!it || !it.sock || !(S.gems[d.k] > 0)) break;
       let i = it.gems.indexOf(null); if (i < 0) i = 0;

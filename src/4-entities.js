@@ -868,7 +868,6 @@ function healPlayer(n, quiet) {
   if (!quiet && P.hp - before >= 1) floatNum(P.x, 2, P.z, '+' + fmt(P.hp - before), 'heal');
 }
 function gainXP(x) {
-  if (S.decor && S.decor.dummy) x *= 1.05;
   x *= seasonXP() * XP_RATE;
   if (S.level >= LVL_CAP) { gainParagon(x); return; }
   S.xp += x;
