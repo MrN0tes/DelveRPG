@@ -212,6 +212,13 @@ function collide(o) {
       else { const cx = i + 0.5, cz = j + 0.5; const ax = o.x - cx, az = o.z - cz; if (Math.abs(ax) > Math.abs(az)) o.x = ax > 0 ? i + 1 + o.r : i - o.r; else o.z = az > 0 ? j + 1 + o.r : j - o.r; }
     }
   }
+  if (LV.boxes) for (const b of LV.boxes) { // furniture: blocks exactly its own size, not whole floor squares
+    const px = clamp(o.x, b.x0, b.x1), pz = clamp(o.z, b.z0, b.z1), dx = o.x - px, dz = o.z - pz, d2 = dx * dx + dz * dz;
+    if (d2 >= o.r * o.r) continue;
+    hit = true;
+    if (d2 > 1e-7) { const d = Math.sqrt(d2); o.x += (dx / d) * (o.r - d); o.z += (dz / d) * (o.r - d); }
+    else { const out = [[b.x0 - o.r - o.x, 0], [b.x1 + o.r - o.x, 0], [0, b.z0 - o.r - o.z], [0, b.z1 + o.r - o.z]].sort((p, q) => Math.abs(p[0] + p[1]) - Math.abs(q[0] + q[1]))[0]; o.x += out[0]; o.z += out[1]; }
+  }
   return hit;
 }
 // Never inside a wall: the nearest floor square to a point (searching outward a few squares), and a check that puts

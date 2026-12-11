@@ -11,7 +11,7 @@ function genHome() {
   const g = new Uint8Array(W * H); // 0 wall, 1 floor
   for (let j = 1; j <= ih; j++) for (let i = 1; i <= iw; i++) g[j * W + i] = 1;
   const door = Math.floor(W / 2);
-  return { type: 'town', home: true, depth: 0, w: W, h: H, g, iw, ih, door, start: { x: door + 0.5, z: ih + 0.3 }, explored: new Uint8Array(W * H).fill(1), homeLights: [] };
+  return { type: 'town', home: true, depth: 0, w: W, h: H, g, iw, ih, door, start: { x: door + 0.5, z: ih + 0.3 }, explored: new Uint8Array(W * H).fill(1), homeLights: [], boxes: [] };
 }
 function setHomeLights() {
   scene.background = new THREE.Color(0x0d0b0f); scene.fog = new THREE.Fog(0x0d0b0f, 40, 90);
@@ -24,7 +24,7 @@ function setHomeLights() {
 }
 function buildHomeInside() {
   const L = LV, W = worldMats(), grp = new THREE.Group(), iw = L.iw, ih = L.ih, x1 = iw + 1, z1 = ih + 1;
-  const solidAt = (x, z, w = 1, d = 1) => { for (let j = Math.floor(z); j < Math.ceil(z + d); j++) for (let i = Math.floor(x); i < Math.ceil(x + w); i++) if (L.g[j * L.w + i] === 1) L.g[j * L.w + i] = 3; };
+  const solidAt = (x, z, w = 1, d = 1) => L.boxes.push({ x0: x, z0: z, x1: x + w, z1: z + d }); // exact-size hitbox
   // floor boards and a rug
   grp.add(mesh(G.box, W.timber, iw, 0.1, ih, 1 + iw / 2, -0.05, 1 + ih / 2));
   for (let j = 1; j <= ih; j++) grp.add(mesh(G.box, W.beam, iw, 0.012, 0.03, 1 + iw / 2, 0.006, j));
@@ -45,7 +45,7 @@ function buildHomeInside() {
   // fireplace, back wall centre
   grp.add(mesh(G.box, W.stone, 2.2, 2.0, 0.8, cx, 1.0, 1.4), mesh(G.box, mat(0x120c0a), 1.2, 0.8, 0.3, cx, 0.45, 1.68), mesh(G.box, W.stone, 2.5, 0.16, 0.95, cx, 2.05, 1.45));
   grp.add(mesh(G.oct, mat(0xff8a2a, 3.2), 0.5, 0.5, 0.3, cx, 0.35, 1.7), mesh(G.oct, mat(0xffd06a, 3.5), 0.3, 0.4, 0.2, cx, 0.45, 1.75));
-  solidAt(cx - 1.1, 1, 2.2, 1); L.homeLights.push({ x: cx, y: 1.0, z: 2.2, col: 0xff9a4a, k: 1.4 });
+  solidAt(cx - 1.1, 1, 2.2, 0.85); L.homeLights.push({ x: cx, y: 1.0, z: 2.2, col: 0xff9a4a, k: 1.4 });
   const station = (x, z, label, verb, act, ly = 2.2) => addInteract({ x, z, r: 1.35, label, ly, cls: 'npc', verb, act });
   // the fire is the heart of the house: it opens the Home menu (every tab), as the front door did before
   station(cx, 2.9, 'Home', 'Open your home', () => openPanel('home'), 2.6);
