@@ -6546,7 +6546,7 @@ function fbRoom() {
       const code = String(name).replace(/^hd-party-/, ''), base = 'rooms/' + code;
       const meRef = D.ref(db, `${base}/peers/${FB.uid}`), peersRef = D.ref(db, base + '/peers'), msgsRef = D.ref(db, base + '/msgs');
       const cur = (await D.get(peersRef)).val() || {};
-      if (Object.keys(cur).filter((k) => k !== FB.uid).length >= SERVER_MAX - 1) { const e = new Error('full'); e.status = 409; throw e; }
+      if (livePeers(Object.fromEntries(Object.entries(cur).filter(([k]) => k !== FB.uid))) >= SERVER_MAX - 1) { const e = new Error('full'); e.status = 409; throw e; }
       const mk = (id, v) => ({ peer: id, by: id, isMe: id === FB.uid, presence: v || {} });
       const R = { known: new Map(), peersCb: null, handlers: {}, off: [], last: '', lastT: 0, gone: false, ready: false, timer: 0,
         onPeers(cb) { R.peersCb = cb; }, on(ev, cb) { R.handlers[ev] = cb; },
@@ -6764,7 +6764,7 @@ function serverPick(then) { // then: what to do once on a server (or at once, wh
   if (ONLINE.ready) serverWatch(); else serverDraw();
 }
 function serverWatch() { // each server's player list, live, while the picker is open
-  if (PICK.on && !PICK.off.length && FB.rtdb) for (const [code] of SERVERS) PICK.off.push(FB.D.onValue(FB.D.ref(FB.rtdb, `rooms/${code}/peers`), (s) => { PICK.counts[code] = s.exists() ? Object.keys(s.val()).length : 0; serverDraw(); }));
+  if (PICK.on && !PICK.off.length && FB.rtdb) for (const [code] of SERVERS) PICK.off.push(FB.D.onValue(FB.D.ref(FB.rtdb, `rooms/${code}/peers`), (s) => { PICK.counts[code] = s.exists() ? livePeers(s.val()) : 0; serverDraw(); }));
   serverDraw();
 }
 function serverJoined() { titleNote = ''; const f = PICK.then; PICK.then = null; serverClose(); if (f) f(); }
@@ -6793,7 +6793,23 @@ document.addEventListener('click', (ev) => {
   serverChoose(b.dataset.srv);
 });
 
-function onlineTick(dt) { updSpectate(dt); serverOutgrown(dt); if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
+// --- away from the game: a hero who has not moved for ten minutes is taken off the server, so idle players do not
+// hold its slots. Wall-clock time, so time with the app in the background counts too (checked again on return).
+const AFK_MS = 10 * 60 * 1000, STALE_MS = AFK_MS;
+const AFK = { t: Date.now(), x: 0, z: 0, busy: false };
+function afkCheck() {
+  if (!ONLINE.party || !started || AFK.busy) { AFK.t = Date.now(); if (P) { AFK.x = P.x; AFK.z = P.z; } return; }
+  if (Math.abs(P.x - AFK.x) > 0.05 || Math.abs(P.z - AFK.z) > 0.05) { AFK.x = P.x; AFK.z = P.z; AFK.t = Date.now(); return; }
+  if (Date.now() - AFK.t < AFK_MS) return;
+  AFK.busy = true;
+  titleNote = 'You were idle for 10 minutes, so you were taken off the server. Choose your hero to play again.';
+  Promise.resolve(partyLeave(true)).catch(() => {}).then(() => { backToTitle(); AFK.busy = false; AFK.t = Date.now(); });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) afkCheck(); }); // straight away on coming back
+// A player whose game stopped answering more than ten minutes ago (a phone that went to sleep) does not count
+// toward a server's places.
+const livePeers = (v) => Object.values(v || {}).filter((q) => !(q && typeof q.t === 'number' && Date.now() - q.t > STALE_MS)).length;
+function onlineTick(dt) { afkCheck(); updSpectate(dt); serverOutgrown(dt); if (!ONLINE.ready) return; updParty(dt); coopTick(dt); }
 // levelled past your server's band: once back in town you leave it and return to the main menu to pick the next one
 // Outgrowing your server's levels moves you to the one that fits, but only once you are standing in town with the
 // run over (never mid-delve, mid-load or with a menu open), after a few quiet seconds, and in place: no trip back to
@@ -6821,7 +6837,7 @@ function nameBox() { // drawn into the in-game menu (#mNameBox)
   if (!ONLINE.ready) { el.innerHTML = `<div class="nm-h">Your name</div><p class="hint">${ONLINE.failed ? 'The servers could not be reached, so names are off for now.' : 'Connecting…'}</p>`; return; }
   el.innerHTML = `<label class="nm-h" for="mName">Your name</label>
     <div class="nm-row"><input id="mName" class="txt-in" maxlength="16" value="${esc(ONLINE.typed || ONLINE.name)}" placeholder="2 to 16 letters" autocomplete="off" spellcheck="false"><button class="btn ghost" type="button" id="mNameSave">Save</button></div>
-    <p class="hint" id="mNameMsg" role="status">${ONLINE.msg ? esc(ONLINE.msg) : ONLINE.name ? '' : 'Pick a name so other players know who you are.'}</p>
+    <p class="hint" id="mNameMsg" role="status">${ONLINE.msg ? esc(ONLINE.msg) : ''}</p>
     <button class="btn ghost sm del-data" type="button" id="mDelData">${ONLINE.delAsk ? 'Tap again to delete for good' : 'Delete my online data'}</button>`;
 }
 // --- deleting your online data (App Store rule 5.1.1): your name, your place on a server, and the anonymous account
@@ -7359,7 +7375,7 @@ function slotLine(i) {
 let titleNote = ''; // a line shown above the hero slots, e.g. why you were sent back from a server
 function showTitle() {
   if (started && !titleSlots) {
-    $('#menuBtns').innerHTML = '<button class="btn" type="button" id="mResume">Resume</button><button class="btn ghost" type="button" id="mSettings">Settings</button><button class="btn ghost" type="button" id="mPlayers">Players</button><button class="btn ghost" type="button" id="mSlots">Change hero</button><div id="mNameBox" class="name-box"></div>'; ONLINE.typed = ''; ONLINE.msg = ''; nameBox();
+    $('#menuBtns').innerHTML = '<button class="btn" type="button" id="mResume">Resume</button><button class="btn ghost" type="button" id="mSettings">Settings</button><button class="btn ghost" type="button" id="mSlots">Change hero</button><div id="mNameBox" class="name-box"></div>'; ONLINE.typed = ''; ONLINE.msg = ''; nameBox();
   } else {
     $('#menuBtns').innerHTML = (titleNote ? `<p class="hint t-note" role="status">${esc(titleNote)}</p>` : '') + `<div class="slots">${[0, 1, 2].map((i) => { const l = slotLine(i); return `<div class="slotrow${i === SET.slot && started ? ' cur' : ''}"><button class="btn${l ? '' : ' ghost'} slotb" type="button" id="mSlot${i}"><b>Slot ${i + 1}</b><span>${l ? esc(l) : 'Empty'}</span></button>${l ? `<button class="btn ghost sm" type="button" id="mDel${i}" aria-label="Erase slot ${i + 1}">Erase</button>` : ''}</div>`; }).join('')}</div>`
       + (started ? '<button class="btn ghost" type="button" id="mBack">Back</button>' : '') + `<button class="btn ghost" type="button" id="mSound">${muted ? 'Sound off' : 'Sound on'}</button>`;
@@ -7402,7 +7418,6 @@ function freshHero() {
 $('#title').addEventListener('click', (ev) => {
   const id = ev.target.closest('button') && ev.target.closest('button').id;
   if (id === 'mResume') resume();
-  else if (id === 'mPlayers') { resume(); openPanel('online'); } // who is on your server: report or block them
   else if (id === 'mSlots') { partyLeave(true); backToTitle(); } // off the server and back to the main menu
   else if (id === 'mBack') { titleSlots = false; showTitle(); }
   else if (id && id.startsWith('mSlot')) {
