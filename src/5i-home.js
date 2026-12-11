@@ -52,10 +52,10 @@ function buildHomeInside() {
   // bed, back left
   grp.add(mesh(G.box, W.timber, 1.5, 0.45, 2.3, 2.0, 0.22, 2.3), mesh(G.box, mat(0xe8e0d0), 1.36, 0.14, 2.1, 2.0, 0.52, 2.35), mesh(G.box, mat(0x3a5a8a), 1.4, 0.16, 1.4, 2.0, 0.6, 2.75), mesh(G.box, mat(0xf4efe4), 1.0, 0.18, 0.45, 2.0, 0.66, 1.5), mesh(G.box, W.timber, 1.6, 0.9, 0.12, 2.0, 0.45, 1.1));
   solidAt(1.25, 1.15, 1.5, 2.3);
-  // a writing desk with a candle, left wall nearer the front
+  // a desk, left wall nearer the front
   const dx0 = 1.6, dz0 = 1 + ih * 0.78;
-  grp.add(mesh(G.box, W.timber, 1.0, 0.1, 1.4, dx0, 0.78, dz0), mesh(G.box, W.beam, 0.9, 0.75, 0.1, dx0, 0.38, dz0 - 0.6), mesh(G.box, W.beam, 0.9, 0.75, 0.1, dx0, 0.38, dz0 + 0.6), mesh(G.box, mat(0xe8dcb8), 0.7, 0.02, 0.9, dx0, 0.84, dz0), mesh(G.cyl, mat(0xffd27a, 3), 0.08, 0.16, 0.08, dx0 - 0.3, 0.92, dz0 - 0.5));
-  solidAt(dx0 - 0.5, dz0 - 0.7, 1, 1.4); L.homeLights.push({ x: dx0 + 0.6, y: 1.4, z: dz0, col: 0xffc878, k: 0.55 });
+  grp.add(mesh(G.box, W.timber, 1.0, 0.1, 1.4, dx0, 0.78, dz0), mesh(G.box, W.beam, 0.9, 0.75, 0.1, dx0, 0.38, dz0 - 0.6), mesh(G.box, W.beam, 0.9, 0.75, 0.1, dx0, 0.38, dz0 + 0.6));
+  solidAt(dx0 - 0.5, dz0 - 0.7, 1, 1.4);
   // the door out
   station(L.door + 0.5, z1 - 0.35, 'Door', 'Go outside', () => leaveHome(), 1.4);
   world.add(grp);
