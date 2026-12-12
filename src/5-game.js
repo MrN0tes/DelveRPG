@@ -610,8 +610,11 @@ function normalizeSave(s) {
   for (const k of ['tal', 'gems', 'stats', 'ach', 'bestiary', 'decor', 'hints']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
   if (!Array.isArray(s.records)) s.records = [];
   delete s.loadouts; // a feature that is gone
-  { // the yard upgrades are gone: anything built is paid back in full (the seasonal gourd lantern stays)
+  { // the yard upgrades and the Trophy Hall are gone: anything built is paid back in full (the seasonal gourd lantern stays)
     const YARD = { lanterns: { gold: 300, iron: 4 }, flowers: { gold: 220, herb: 6 }, banners: { gold: 450, chitin: 4 }, dummy: { gold: 600, iron: 8 }, fountain: { gold: 1800, shard: 6 }, statue: { gold: 4000, obsidian: 6, sigil: 1 } };
+    const tr = s.home.trophy || 0; delete s.home.trophy; // the Trophy Hall is gone too: both its levels are paid back
+    if (tr >= 1) s.decor.trophyRefund1 = 1; if (tr >= 2) s.decor.trophyRefund2 = 1;
+    Object.assign(YARD, { trophyRefund1: { gold: 600, bone: 12 }, trophyRefund2: { gold: 5000, sigil: 2, obsidian: 8 } });
     for (const [k, c] of Object.entries(YARD)) if (s.decor[k]) { delete s.decor[k]; for (const [m, v] of Object.entries(c)) { if (m === 'gold') s.gold = (s.gold || 0) + v; else { s.mats = s.mats || {}; s.mats[m] = (s.mats[m] || 0) + v; } } }
   }
   if (!Array.isArray(s.learned)) s.learned = [];

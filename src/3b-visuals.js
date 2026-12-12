@@ -313,14 +313,6 @@ function buildHome(grp) {
     }
     if (S.home.garden === 3) { const gh = new THREE.Mesh(G.box, new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1 })); gh.scale.set(3.2, 2.2, rows * 0.9 + 0.6); gh.position.set(14.2, 1.1, 4.6 + (rows - 1) * 0.45); levelDisp.push(gh.material); grp.add(gh); }
   }
-  if (S.home.trophy > 0) {
-    const shown = S.slain.slice(-8);
-    for (let k = 0; k < 8; k++) {
-      const x = 3.6 + k * 1.05, z = 14.6;
-      grp.add(mesh(G.box, W.stone, 0.5, 0.9, 0.5, x, 0.45, z), mesh(G.box, W.stone, 0.62, 0.1, 0.62, x, 0.92, z));
-      if (shown[k]) grp.add(mesh(G.oct, mat(shown[k].c, 2.2), 0.36, 0.5, 0.36, x, 1.3, z));
-    }
-  }
 }
 function buildTownVisuals() {
   const L = LV, W = worldMats();

@@ -244,11 +244,6 @@ const HOME = {
     { n: 'Hound Kennel', cost: { gold: 2200, chitin: 8, iron: 12 } },
     { n: 'Wolf Den', cost: { gold: 7000, pelt: 8, ember: 6, sigil: 1 } },
   ], fx: (l) => (l === 0 ? 'No companion yet. Build a doghouse and a hound will follow you into the deep.' : `Your ${['', 'hound', 'hound', 'dire wolf'][l]} fights beside you, biting for ${[0, 30, 45, 65][l]}% of your damage.`) },
-  trophy: { n: 'Trophy Hall', levels: [
-    { n: 'Empty Wall' },
-    { n: 'Trophy Hall', cost: { gold: 600, bone: 12 } },
-    { n: 'Hall of Legends', cost: { gold: 5000, sigil: 2, obsidian: 8 } },
-  ], fx: (l) => (l === 0 ? 'Boss trophies gather dust.' : `Every boss you have slain grants +${l === 1 ? 3 : 5}% damage and max health.`) },
 };
 const benchCap = () => [3, 6, 8, 10][S.home.bench];
 const stashCap = () => 12 + 12 * S.home.house;
@@ -259,7 +254,7 @@ function newSave() {
   const s = {
     v: 1, gold: 40, level: 1, xp: 0, potions: 3, gpotions: 0, scrolls: 2,
     inv: [], equip: { weapon: null, helm: null, chest: null, boots: null, ring: null, amulet: null }, stash: [],
-    mats: { herb: 2, iron: 2 }, home: { house: 0, bench: 0, garden: 0, kennel: 0, trophy: 0 },
+    mats: { herb: 2, iron: 2 }, home: { house: 0, bench: 0, garden: 0, kennel: 0 },
     bossKills: 0, slain: [], best: 0, kills: 0, deaths: 0, waypoints: [1], shop: null,
     elixirs: { might: 0, stone: 0, swift: 0 }, rested: false, runs: 0,
     quest: null, questOffers: null, questsDone: 0,
@@ -290,7 +285,6 @@ function calcStats() {
   if (s.wk === 'fists') s.dmg += 5;
   s.wm = WEAPONS[s.wk].dmg; // basic attacks hit for damage × this; skills and powers use plain damage, so slow heavy weapons don't inflate them
   if (WEAPONS[s.wk].crit) s.crit += WEAPONS[s.wk].crit;
-  if (S.home.trophy > 0) { const b = (S.home.trophy === 1 ? 0.03 : 0.05) * S.bossKills; s.dmg *= 1 + b; s.maxHp *= 1 + b; }
   applyMeta(s);
   { const q = applyParagon(s); s.dmg *= 1 + q.dmg; s.maxHp *= 1 + q.hp; s.armor *= 1 + q.arm; s.aspd += q.aspd; s.move += q.move; s.mf += q.mf; s.gold += q.gold; }
   if (S.decor && S.decor.gourd) s.gold += 3;
@@ -1858,14 +1852,6 @@ function buildHome(grp) {
       for (let p = 0; p < 5; p++) grp.add(mesh(G.ico, mat(pick([0x5aa04a, 0x6ab85a, 0x8ac05a, 0x4a9040])), 0.32, rand(0.3, 0.45), 0.32, 13.2 + p * 0.5, 0.32, 4.6 + k * 0.9));
     }
     if (S.home.garden === 3) { const gh = new THREE.Mesh(G.box, new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1 })); gh.scale.set(3.2, 2.2, rows * 0.9 + 0.6); gh.position.set(14.2, 1.1, 4.6 + (rows - 1) * 0.45); levelDisp.push(gh.material); grp.add(gh); }
-  }
-  if (S.home.trophy > 0) {
-    const shown = S.slain.slice(-8);
-    for (let k = 0; k < 8; k++) {
-      const x = 3.6 + k * 1.05, z = 14.6;
-      grp.add(mesh(G.box, W.stone, 0.5, 0.9, 0.5, x, 0.45, z), mesh(G.box, W.stone, 0.62, 0.1, 0.62, x, 0.92, z));
-      if (shown[k]) grp.add(mesh(G.oct, mat(shown[k].c, 2.2), 0.36, 0.5, 0.36, x, 1.3, z));
-    }
   }
 }
 function buildTownVisuals() {
@@ -4226,8 +4212,11 @@ function normalizeSave(s) {
   for (const k of ['tal', 'gems', 'stats', 'ach', 'bestiary', 'decor', 'hints']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
   if (!Array.isArray(s.records)) s.records = [];
   delete s.loadouts; // a feature that is gone
-  { // the yard upgrades are gone: anything built is paid back in full (the seasonal gourd lantern stays)
+  { // the yard upgrades and the Trophy Hall are gone: anything built is paid back in full (the seasonal gourd lantern stays)
     const YARD = { lanterns: { gold: 300, iron: 4 }, flowers: { gold: 220, herb: 6 }, banners: { gold: 450, chitin: 4 }, dummy: { gold: 600, iron: 8 }, fountain: { gold: 1800, shard: 6 }, statue: { gold: 4000, obsidian: 6, sigil: 1 } };
+    const tr = s.home.trophy || 0; delete s.home.trophy; // the Trophy Hall is gone too: both its levels are paid back
+    if (tr >= 1) s.decor.trophyRefund1 = 1; if (tr >= 2) s.decor.trophyRefund2 = 1;
+    Object.assign(YARD, { trophyRefund1: { gold: 600, bone: 12 }, trophyRefund2: { gold: 5000, sigil: 2, obsidian: 8 } });
     for (const [k, c] of Object.entries(YARD)) if (s.decor[k]) { delete s.decor[k]; for (const [m, v] of Object.entries(c)) { if (m === 'gold') s.gold = (s.gold || 0) + v; else { s.mats = s.mats || {}; s.mats[m] = (s.mats[m] || 0) + v; } } }
   }
   if (!Array.isArray(s.learned)) s.learned = [];
